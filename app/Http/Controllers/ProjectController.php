@@ -7,6 +7,7 @@ use App\Enums\ApprovalType;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
+use App\Models\Approval;
 use App\Models\CalendarEvent;
 use App\Models\Document;
 use App\Models\Project;
@@ -15,6 +16,8 @@ use App\Models\User;
 use App\Support\Present;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -29,7 +32,7 @@ class ProjectController extends Controller
         $user = $request->user();
 
         $projects = Project::visibleTo($user)->withHealth()->with(['unit', 'manager', 'members'])
-            ->withCount(['approvals as waiting_count' => fn ($q) => $q->where('status', ApprovalStatus::Menunggu)])
+            ->withCount(['openFeedback', 'approvals as waiting_count' => fn ($q) => $q->where('status', ApprovalStatus::Menunggu)])
             ->orderBy('name')->get()->loadMissing('tasks.assignee');
         $meetings = CalendarEvent::visibleTo($user)->whereIn('project_id', $projects->modelKeys())
             ->where('type', 'meeting')->where('ends_at', '>=', now())->orderBy('starts_at')->get()
@@ -43,10 +46,9 @@ class ProjectController extends Controller
                     ->map(fn (Task $t) => Present::task($t->setRelation('project', $p), $user)),
                 'meeting' => $meetings->get($p->id)?->starts_at->format('Y-m-d H:i'),
                 'waiting' => $p->waiting_count,
+                'openFeedback' => $p->open_feedback_count,
             ]),
-            'managers' => $user->role === Role::KepalaUnit
-                ? User::where('role', Role::Manajer)->where('unit_id', $user->unit_id)->orderBy('name')->get()->map(Present::person(...))
-                : [],
+            'managers' => self::managersOf($user),
         ]);
     }
 
@@ -56,18 +58,24 @@ class ProjectController extends Controller
         $user = $request->user();
         $manage = $user->can('manage', $project);
         $schedule = $user->can('addEvent', $project);
-        $project = Project::withHealth()->with(['unit', 'manager', 'members', 'documents.adder', 'feedback.author'])->findOrFail($project->id);
+        $project = Project::withHealth()->with(['unit', 'manager', 'members', 'documents.adder', 'feedback.author', 'feedback.handler'])->findOrFail($project->id);
+
+        $answers = $user->can('answerFeedback', $project);
+        $proposal = $project->approvals()->where('type', ApprovalType::ProyekBaru)->with('decider')->latest('id')->first();
 
         $tasks = $project->tasks->load('assignee')->each(fn (Task $t) => $t->setRelation('project', $project));
 
         return Inertia::render($section ? 'project-section' : 'project', [
             'section' => $section,
-            'project' => Present::project($project) + ['description' => $project->description, 'managerId' => $project->manager_id],
+            'project' => Present::project($project) + ['description' => $project->description, 'managerId' => $project->manager_id, 'budgetLimit' => $project->budgetLimit()],
             'tasks' => $tasks->map(fn (Task $t) => Present::task($t, $user)),
             'documents' => $project->documents->sortByDesc('id')->values()->map(Present::document(...)),
             'feedback' => $project->feedback->sortByDesc('id')->values()->map(fn ($f) => [
                 'id' => $f->id, 'body' => $f->body, 'author' => $f->author->name,
                 'role' => $f->author->role->label(), 'at' => $f->created_at->format('Y-m-d H:i'),
+                'reply' => $f->reply, 'handler' => $f->handler?->name, 'handledAt' => $f->handled_at?->format('Y-m-d H:i'),
+                // Tulisan manajer proyek sendiri tidak perlu ditindaklanjuti.
+                'open' => ! $f->handled_at && $f->author_id !== $project->manager_id,
             ]),
             // Nama proyek sudah tampil di halamannya. Tanpa relasi ini, Present tidak memeriksa akses proyek satu per satu.
             'meetings' => CalendarEvent::where('project_id', $project->id)->where('type', 'meeting')
@@ -81,6 +89,13 @@ class ProjectController extends Controller
                 : [],
             'kinds' => Document::KINDS,
             'canManage' => $manage,
+            'canAnswer' => $answers,
+            'nextStatuses' => $user->can('changeStatus', $project) ? array_column($project->status->next(), 'value') : [],
+            'canResubmit' => $user->can('resubmit', $project),
+            'canAssignManager' => $user->can('assignManager', $project),
+            'managers' => self::managersOf($user),
+            // Pengajuan proyek yang terakhir, untuk menampilkan catatan penolakan dan mengisi ulang formulirnya.
+            'proposal' => $proposal ? ['reason' => $proposal->reason, 'note' => $proposal->note, 'decider' => $proposal->decider?->name] : null,
         ]);
     }
 
@@ -88,8 +103,43 @@ class ProjectController extends Controller
     {
         Gate::authorize('create', Project::class);
         $user = $request->user();
-        $picksManager = $user->role === Role::KepalaUnit;
+        [$data, $reason] = $this->proposal($request);
 
+        [$project, $approval] = DB::transaction(function () use ($data, $reason, $user) {
+            $project = Project::create($data + ['manager_id' => $user->id, 'unit_id' => $user->unit_id, 'status' => ProjectStatus::Diajukan]);
+            $project->members()->attach($project->manager_id);
+
+            return [$project, $this->propose($project, $user, $reason)];
+        });
+
+        return redirect("/proyek/{$project->id}")->with('message', 'Proyek diajukan ke '.$approval->decidingRole()->label().'.');
+    }
+
+    /** Memperbaiki proyek yang ditolak atau ditarik, lalu mengajukannya lagi. */
+    public function resubmit(Request $request, Project $project): RedirectResponse
+    {
+        Gate::authorize('resubmit', $project);
+        [$data, $reason] = $this->proposal($request);
+
+        $approval = DB::transaction(function () use ($project, $data, $reason, $request) {
+            $current = Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
+            if ($current->status !== $project->status) {
+                throw ValidationException::withMessages(['reason' => 'Proyek ini sudah diajukan lagi.']);
+            }
+            // Belum pernah berjalan, jadi anggaran awalnya ikut angka yang baru.
+            $current->update($data + ['initial_budget' => $data['budget'], 'status' => ProjectStatus::Diajukan]);
+            $current->assignManager($current->manager_id);
+
+            return $this->propose($current, $request->user(), $reason);
+        });
+
+        return back()->with('message', 'Proyek diajukan lagi ke '.$approval->decidingRole()->label().'.');
+    }
+
+    /** @return array{array<string, mixed>, string} Isian proyek dan alasannya. Hanya Kepala Unit yang memilih manajer. */
+    private function proposal(Request $request): array
+    {
+        $user = $request->user();
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:2000',
@@ -97,28 +147,41 @@ class ProjectController extends Controller
             'end_date' => 'required|date_format:Y-m-d|after:start_date|before:2100-01-01',
             'budget' => 'required|integer|min:1|max:1000000000000000',
             'reason' => 'required|string|max:1000',
-            'manager_id' => $picksManager
-                ? ['required', Rule::exists('users', 'id')->where('role', Role::Manajer->value)->where('unit_id', $user->unit_id)]
-                : 'exclude',
+            'manager_id' => $user->role === Role::KepalaUnit ? self::managerRule($user) : 'exclude',
         ]);
 
-        $project = DB::transaction(function () use ($data, $user) {
-            $project = Project::create([
-                ...collect($data)->except('reason'),
-                'manager_id' => $data['manager_id'] ?? $user->id,
-                'unit_id' => $user->unit_id,
-                'status' => ProjectStatus::Diajukan,
-            ]);
-            $project->members()->attach($project->manager_id);
-            $project->approvals()->create([
-                'requested_by' => $user->id, 'type' => ApprovalType::ProyekBaru,
-                'reason' => $data['reason'], 'status' => ApprovalStatus::Menunggu,
-            ]);
+        return [Arr::except($data, 'reason'), $data['reason']];
+    }
 
-            return $project;
-        });
+    private function propose(Project $project, User $by, string $reason): Approval
+    {
+        return $project->approvals()->create([
+            'requested_by' => $by->id, 'type' => ApprovalType::ProyekBaru,
+            // Dicatat di sini karena anggaran proyek bisa berubah sesudahnya.
+            'new_value' => $project->budget, 'reason' => $reason, 'status' => ApprovalStatus::Menunggu,
+        ]);
+    }
 
-        return redirect("/proyek/{$project->id}")->with('message', 'Proyek diajukan ke Direksi.');
+    private static function managerRule(User $head): array
+    {
+        return ['required', Rule::exists('users', 'id')->where('role', Role::Manajer->value)->where('unit_id', $head->unit_id)];
+    }
+
+    /** Manajer di unit Kepala Unit ini, untuk pilihan di formulir. */
+    private static function managersOf(User $user): Collection
+    {
+        return $user->role === Role::KepalaUnit
+            ? User::where('role', Role::Manajer)->where('unit_id', $user->unit_id)->orderBy('name')->get()->map(Present::person(...))
+            : collect();
+    }
+
+    public function changeManager(Request $request, Project $project): RedirectResponse
+    {
+        Gate::authorize('assignManager', $project);
+        $data = $request->validate(['manager_id' => self::managerRule($request->user())]);
+        DB::transaction(fn () => $project->assignManager((int) $data['manager_id']));
+
+        return back()->with('message', 'Manajer proyek diganti.');
     }
 
     public function updateSpent(Request $request, Project $project): RedirectResponse

@@ -11,8 +11,18 @@ class Feedback extends Model
 
     protected $guarded = [];
 
+    protected function casts(): array
+    {
+        return ['handled_at' => 'datetime'];
+    }
+
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'author_id');
+    }
+
+    public function handler(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'handled_by');
     }
 }

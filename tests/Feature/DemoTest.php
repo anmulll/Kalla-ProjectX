@@ -51,7 +51,7 @@ class DemoTest extends TestCase
 
     public function test_sample_approvals_are_requested_before_they_are_decided(): void
     {
-        $this->assertSame(2, Approval::whereColumn('created_at', '<', 'decided_at')->count());
+        $this->assertSame(4, Approval::whereColumn('created_at', '<', 'decided_at')->count());
         $this->assertSame(0, Approval::whereColumn('created_at', '>=', 'decided_at')->count());
     }
 

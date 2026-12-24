@@ -1,13 +1,14 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import clsx from 'clsx';
 import { ArrowRight, Check, ClipboardCheck, X } from 'lucide-react';
 import { useState } from 'react';
 import { date, dateTime, daysBetween, rupiah, rupiahShort } from '../format';
-import type { Approval } from '../types';
-import { Badge, Button, Card, Empty, Field, FormActions, Modal, PageHeader, type Tone } from '../ui';
+import type { Approval, Project, SharedProps } from '../types';
+import { Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, PageHeader, projectStatuses, type Tone } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
-const TYPES = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran' };
-const STATES: Record<Approval['status'], [Tone, string]> = { menunggu: ['info', 'Menunggu'], disetujui: ['success', 'Disetujui'], ditolak: ['danger', 'Ditolak'] };
+const TYPES = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status' };
+const STATES: Record<Approval['status'], [Tone, string]> = { menunggu: ['info', 'Menunggu'], disetujui: ['success', 'Disetujui'], ditolak: ['danger', 'Ditolak'], ditarik: ['neutral', 'Ditarik'] };
 
 export default function Approvals({ approvals: all }: { approvals: Approval[] }) {
     const filter = useUnitFilter(all);
@@ -23,7 +24,7 @@ export default function Approvals({ approvals: all }: { approvals: Approval[] })
             {approvals.length === 0 && (
                 <Card>
                     <Empty icon={ClipboardCheck} title="Belum ada pengajuan">
-                        Proyek baru serta perubahan jadwal dan anggaran akan muncul di sini.
+                        Proyek baru serta perubahan jadwal, anggaran, dan status akan muncul di sini.
                     </Empty>
                 </Card>
             )}
@@ -46,14 +47,17 @@ export default function Approvals({ approvals: all }: { approvals: Approval[] })
     );
 }
 
+const statusName = (v: string) => projectStatuses[v as Project['status']];
+
 function Change({ a }: { a: Approval }) {
     if (a.type === 'proyek_baru')
         return (
             <>
-                {rupiahShort(a.budget)}, {date(a.start)} – {date(a.end)}
+                {rupiahShort(Number(a.new ?? a.budget))}
+                {a.status === 'menunggu' && `, ${date(a.start)} – ${date(a.end)}`}
             </>
         );
-    const show = (v: string) => (a.type === 'jadwal' ? date(v) : rupiahShort(Number(v)));
+    const show = (v: string) => (a.type === 'jadwal' ? date(v) : a.type === 'status' ? statusName(v) : rupiahShort(Number(v)));
     return (
         <span className="inline-flex flex-wrap items-center gap-1.5">
             {show(a.old!)} <ArrowRight aria-label="menjadi" className="size-3.5" /> <strong className="font-semibold text-foreground">{show(a.new!)}</strong>
@@ -61,7 +65,7 @@ function Change({ a }: { a: Approval }) {
     );
 }
 
-/** Persetujuan Kepala Unit pada perubahan anggaran. */
+/** Persetujuan Kepala Unit pada pengajuan yang diteruskan ke Direksi. */
 function Endorsed({ a }: { a: Approval }) {
     return (
         a.endorser && (
@@ -96,8 +100,20 @@ function Rows({ items }: { items: Approval[] }) {
                         )}
                         {a.note && <p className="mt-1 text-foreground">Catatan: {a.note}</p>}
                     </div>
-                    <div className="md:justify-self-end">
+                    <div className="flex flex-wrap items-center gap-2 md:flex-col md:items-end">
                         <Badge tone={STATES[a.status][0]}>{a.waitingFor ? `Menunggu ${a.waitingFor}` : STATES[a.status][1]}</Badge>
+                        {a.canWithdraw && (
+                            <ConfirmButton
+                                variant="ghost"
+                                url={`/persetujuan/${a.id}`}
+                                errorKey="approval"
+                                title="Tarik pengajuan?"
+                                body={a.type === 'proyek_baru' ? `"${a.project}" tidak lagi menunggu keputusan. Anda bisa memperbaiki dan mengajukannya lagi dari halaman proyek.` : `Pengajuan untuk "${a.project}" tidak lagi menunggu keputusan. Anda bisa mengajukannya lagi.`}
+                                confirm="Tarik pengajuan"
+                            >
+                                Tarik pengajuan
+                            </ConfirmButton>
+                        )}
                     </div>
                 </li>
             ))}
@@ -108,6 +124,8 @@ function Rows({ items }: { items: Approval[] }) {
 function Decision({ approval: a }: { approval: Approval }) {
     const [rejecting, setRejecting] = useState(false);
     const form = useForm({ approve: true, note: '' });
+    const { today } = usePage<SharedProps>().props;
+    const waited = daysBetween(a.endorsedAt ?? a.requestedAt, today);
     const facts: [string, string][] =
         a.type === 'jadwal'
             ? [
@@ -121,11 +139,24 @@ function Decision({ approval: a }: { approval: Approval }) {
                     ['Anggaran baru', rupiah(Number(a.new))],
                     ['Perubahan', `${Number(a.new) > Number(a.old) ? 'naik' : 'turun'} ${Math.abs(Math.round((Number(a.new) / Number(a.old) - 1) * 100))}%`],
                 ]
-              : [
+              : a.type === 'status'
+                ? [
+                      ['Status sekarang', statusName(a.old!)],
+                      ['Status baru', statusName(a.new!)],
+                  ]
+                : [
                     ['Anggaran', rupiah(a.budget)],
                     ['Jadwal', `${date(a.start)} – ${date(a.end)}`],
                     ['Lama', `${daysBetween(a.start, a.end)} hari`],
                 ];
+    // Keadaan proyek sekarang, supaya bisa memutuskan tanpa membuka halamannya. Proyek baru belum punya.
+    const state: [string, string][] =
+        a.type === 'proyek_baru'
+            ? []
+            : [
+                  ['Realisasi', `${rupiahShort(a.spent)}, ${Math.round((a.spent / a.budget) * 100)}% anggaran`],
+                  ['Progres', a.tasks ? `${a.progress}%, ${a.done} dari ${a.tasks} tugas` : 'Belum ada tugas'],
+              ];
     const error = Object.values(form.errors)[0];
     return (
         <Card>
@@ -134,11 +165,14 @@ function Decision({ approval: a }: { approval: Approval }) {
                     <p className="text-xs text-caption-foreground">
                         {TYPES[a.type]}, {a.unit}
                     </p>
-                    <h2 className="text-base font-semibold">
-                        <Link href={`/proyek/${a.projectId}`} className="underline-offset-4 hover:underline">
-                            {a.project}
-                        </Link>
-                    </h2>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <h2 className="text-base font-semibold">
+                            <Link href={`/proyek/${a.projectId}`} className="underline-offset-4 hover:underline">
+                                {a.project}
+                            </Link>
+                        </h2>
+                        <Badge tone="info">{waited > 0 ? `Menunggu ${waited} hari` : 'Masuk hari ini'}</Badge>
+                    </div>
                 </div>
                 <div className="flex gap-2">
                     <Button onClick={() => setRejecting(true)} disabled={form.processing}>
@@ -149,9 +183,9 @@ function Decision({ approval: a }: { approval: Approval }) {
                     </Button>
                 </div>
             </div>
-            <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3">
-                {facts.map(([label, value]) => (
-                    <div key={label}>
+            <dl className="mt-4 grid max-w-3xl gap-x-6 gap-y-3 sm:grid-cols-3">
+                {[...facts, ...state].map(([label, value], i) => (
+                    <div key={label} className={clsx(i === facts.length && 'sm:col-start-1')}>
                         <dt className="text-xs text-caption-foreground">{label}</dt>
                         <dd className="font-semibold tabular-nums">{value}</dd>
                     </div>
@@ -163,7 +197,8 @@ function Decision({ approval: a }: { approval: Approval }) {
             </p>
             <Endorsed a={a} />
             {a.type === 'jadwal' && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, tenggat semua tugas yang belum selesai ikut mundur.</p>}
-            {a.type === 'anggaran' && !a.endorser && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, pengajuan diteruskan ke Direksi untuk keputusan akhir.</p>}
+            {a.forwards && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, pengajuan diteruskan ke Direksi untuk keputusan akhir.</p>}
+            {a.type === 'status' && a.new === 'dibatalkan' && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, pengajuan lain untuk proyek ini ikut ditarik.</p>}
             {error && !rejecting && (
                 <p role="alert" className="mt-3 text-destructive-text">
                     {error}

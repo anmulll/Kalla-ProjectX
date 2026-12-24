@@ -36,6 +36,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/kalender/{event}', [CalendarController::class, 'destroy']);
     Route::get('/persetujuan', [ApprovalController::class, 'index']);
     Route::post('/persetujuan/{approval}', [ApprovalController::class, 'decide']);
+    Route::delete('/persetujuan/{approval}', [ApprovalController::class, 'withdraw']);
 
     // scopeBindings: tugas, anggota, dan dokumen harus milik proyek di alamatnya.
     Route::prefix('/proyek/{project}')->scopeBindings()->group(function () {
@@ -44,7 +45,10 @@ Route::middleware('auth')->group(function () {
         Route::patch('/realisasi', [ProjectController::class, 'updateSpent']);
         Route::post('/selesai', [ProjectController::class, 'complete']);
         Route::post('/pengajuan', [ApprovalController::class, 'store']);
-        Route::post('/feedback', FeedbackController::class);
+        Route::post('/ajukan-ulang', [ProjectController::class, 'resubmit']);
+        Route::patch('/manajer', [ProjectController::class, 'changeManager']);
+        Route::post('/feedback', [FeedbackController::class, 'store']);
+        Route::patch('/feedback/{feedback}', [FeedbackController::class, 'answer']);
         Route::post('/tugas', [TaskController::class, 'store']);
         Route::get('/tugas/{task}', [TaskController::class, 'show']);
         Route::put('/tugas/{task}', [TaskController::class, 'update']);

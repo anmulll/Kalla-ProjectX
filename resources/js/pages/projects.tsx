@@ -1,16 +1,17 @@
-import { Head, Link, useForm, usePage, useRemember } from '@inertiajs/react';
+import { Head, Link, usePage, useRemember } from '@inertiajs/react';
 import clsx from 'clsx';
 import { Banknote, CalendarClock, FolderKanban, LayoutGrid, ListChecks, Plus, Rows3, Search, SearchX, Users, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { date, dueIn, rupiahShort, time } from '../format';
 import { TaskLink } from '../project-parts';
+import { ProposeModal } from '../propose-modal';
 import { TaskStatusControl } from '../task-status';
 import type { Person, Project, SharedProps, Task } from '../types';
-import { AvatarStack, Badge, Button, Card, Empty, Field, FormActions, Modal, MoneyInput, PageHeader, Pill, projectState, StepBar, StepLegend, teamLabel } from '../ui';
+import { AvatarStack, Badge, Button, Card, Empty, PageHeader, Pill, projectState, StepBar, StepLegend, teamLabel } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
-/** next: tiga tugas terbuka dengan tenggat terdekat. waiting: pengajuan yang menunggu keputusan. */
-type Listed = Project & { description: string | null; next: Task[]; meeting: string | null; waiting: number };
+/** next: tiga tugas terbuka dengan tenggat terdekat. waiting: pengajuan yang menunggu keputusan. openFeedback: feedback yang belum dijawab manajer. */
+type Listed = Project & { description: string | null; next: Task[]; meeting: string | null; waiting: number; openFeedback: number };
 
 const CONDITIONS: Record<string, [string, (p: Project) => boolean]> = {
     '': ['Semua', () => true],
@@ -19,9 +20,10 @@ const CONDITIONS: Record<string, [string, (p: Project) => boolean]> = {
     berisiko: ['Berisiko', (p) => p.condition === 'berisiko'],
     sesuai: ['Sesuai jadwal', (p) => p.condition === 'sesuai'],
     anggaran: ['Melebihi anggaran', (p) => p.overBudget && p.status === 'berjalan'],
+    ditunda: ['Ditunda', (p) => p.status === 'ditunda'],
     diajukan: ['Menunggu', (p) => p.status === 'diajukan'],
     selesai: ['Selesai', (p) => p.status === 'selesai'],
-    ditolak: ['Ditolak', (p) => p.status === 'ditolak'],
+    ditolak: ['Tidak dilanjutkan', (p) => ['ditolak', 'ditarik', 'dibatalkan'].includes(p.status)],
 };
 const VIEWS = { kartu: ['Kartu', LayoutGrid], tabel: ['Tabel', Rows3] } as const;
 
@@ -164,14 +166,14 @@ export default function Projects({ projects, managers }: { projects: Listed[]; m
     );
 }
 
-const NOT_RUNNING = { diajukan: 'Belum dimulai', selesai: 'Sudah selesai', ditolak: 'Tidak dilanjutkan' };
+const NOT_RUNNING = { diajukan: 'Belum dimulai', ditunda: 'Sedang dihentikan', selesai: 'Sudah selesai', ditolak: 'Tidak dilanjutkan', ditarik: 'Belum diajukan lagi', dibatalkan: 'Tidak dilanjutkan' };
 
 /** Lima baris kartu memakai subgrid, jadi batang progres dan daftar tugas sejajar dengan kartu di sebelahnya. */
 function ProjectCard({ project: p, today }: { project: Listed; today: string }) {
     const running = p.status === 'berjalan';
     const state = projectState(p);
     const late = running && p.end < today;
-    const pending = [p.blocked && `${p.blocked} hambatan`, p.waiting && `${p.waiting} pengajuan`].filter(Boolean).join(', ');
+    const pending = [p.blocked && `${p.blocked} hambatan`, p.waiting && `${p.waiting} pengajuan`, p.openFeedback && `${p.openFeedback} feedback`].filter(Boolean).join(', ');
     return (
         <li className="row-span-5 grid grid-rows-subgrid gap-y-0 rounded-xl border bg-card p-5 text-card-foreground">
             <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
@@ -262,59 +264,5 @@ function Info({ icon: Icon, label, muted, danger, children }: { icon: LucideIcon
             </dt>
             <dd className={clsx('text-right tabular-nums', muted ? 'text-caption-foreground' : 'font-semibold', danger && 'text-destructive-text')}>{children}</dd>
         </div>
-    );
-}
-
-function ProposeModal({ managers, picksManager, onClose }: { managers: Person[]; picksManager: boolean; onClose: () => void }) {
-    const form = useForm({ name: '', description: '', start_date: '', end_date: '', budget: '', manager_id: '', reason: '' });
-    const { data, setData, errors } = form;
-    return (
-        <Modal title="Ajukan proyek baru" onClose={onClose}>
-            <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    form.post('/proyek');
-                }}
-            >
-                <Field label="Nama proyek" error={errors.name}>
-                    {(p) => <input {...p} required maxLength={255} value={data.name} onChange={(e) => setData('name', e.target.value)} />}
-                </Field>
-                <Field label="Deskripsi singkat" error={errors.description}>
-                    {(p) => <textarea {...p} rows={2} maxLength={2000} value={data.description} onChange={(e) => setData('description', e.target.value)} />}
-                </Field>
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Tanggal mulai" error={errors.start_date}>
-                        {(p) => <input {...p} type="date" required value={data.start_date} onChange={(e) => setData('start_date', e.target.value)} />}
-                    </Field>
-                    <Field label="Tenggat" error={errors.end_date}>
-                        {(p) => <input {...p} type="date" required min={data.start_date} value={data.end_date} onChange={(e) => setData('end_date', e.target.value)} />}
-                    </Field>
-                </div>
-                <Field label="Anggaran" error={errors.budget}>
-                    {(p) => <MoneyInput {...p} required value={data.budget} onValue={(v) => setData('budget', v)} />}
-                </Field>
-                {picksManager && (
-                    <Field label="Manajer proyek" error={errors.manager_id}>
-                        {(p) => (
-                            <select {...p} required value={data.manager_id} onChange={(e) => setData('manager_id', e.target.value)}>
-                                <option value="">Pilih manajer</option>
-                                {managers.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                        {m.name}
-                                    </option>
-                                ))}
-                            </select>
-                        )}
-                    </Field>
-                )}
-                <Field label="Alasan pengajuan" error={errors.reason} hint="Dibaca Direksi saat memutuskan.">
-                    {(p) => <textarea {...p} rows={3} required maxLength={1000} value={data.reason} onChange={(e) => setData('reason', e.target.value)} />}
-                </Field>
-                <FormActions onCancel={onClose} busy={form.processing}>
-                    Ajukan ke Direksi
-                </FormActions>
-            </form>
-        </Modal>
     );
 }

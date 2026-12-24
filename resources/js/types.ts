@@ -34,7 +34,7 @@ export type Project = {
     sector: string;
     manager: string;
     team: Member[];
-    status: 'diajukan' | 'berjalan' | 'selesai' | 'ditolak';
+    status: 'diajukan' | 'berjalan' | 'ditunda' | 'selesai' | 'ditolak' | 'ditarik' | 'dibatalkan';
     condition: Condition | null;
     daysLate: number;
     progress: number;
@@ -86,8 +86,8 @@ export type CalendarEvent = {
 
 export type Approval = {
     id: number;
-    type: 'proyek_baru' | 'jadwal' | 'anggaran';
-    status: 'menunggu' | 'disetujui' | 'ditolak';
+    type: 'proyek_baru' | 'jadwal' | 'anggaran' | 'status';
+    status: 'menunggu' | 'disetujui' | 'ditolak' | 'ditarik';
     projectId: number;
     project: string;
     unit: string;
@@ -95,11 +95,17 @@ export type Approval = {
     start: string;
     end: string;
     budget: number;
+    spent: number;
+    tasks: number;
+    done: number;
+    progress: number;
     old: string | null;
     new: string | null;
     reason: string;
     requester: string;
     requestedAt: string;
+    /** Persetujuan Kepala Unit masih diteruskan ke Direksi. */
+    forwards: boolean;
     waitingFor: string | null;
     endorser: string | null;
     endorsedAt: string | null;
@@ -107,4 +113,5 @@ export type Approval = {
     decidedAt: string | null;
     note: string | null;
     canDecide: boolean;
+    canWithdraw: boolean;
 };

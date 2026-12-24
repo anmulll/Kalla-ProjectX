@@ -114,7 +114,7 @@ class AccessTest extends TestCase
     public function test_who_decides(): void
     {
         [$project, , $people] = $this->cast();
-        $change = $this->approval($project, ApprovalType::Anggaran, '5');
+        $change = $this->approval($project, ApprovalType::Anggaran, '1500000');
         // Tanpa isian: yang berhak mendapat galat validasi, yang lain 403.
         $this->assertOnly(['kepala'], $people, fn ($as) => $as->post("/persetujuan/{$change->id}"));
 
@@ -123,7 +123,55 @@ class AccessTest extends TestCase
         $this->assertOnly(['direksi'], $people, fn ($as) => $as->post("/persetujuan/{$change->id}"));
 
         $new = $this->approval($this->project(['status' => ProjectStatus::Diajukan]), ApprovalType::ProyekBaru);
-        $this->assertOnly(['direksi'], $people, fn ($as) => $as->post("/persetujuan/{$new->id}"));
+        $this->assertOnly(['kepala'], $people, fn ($as) => $as->post("/persetujuan/{$new->id}"));
+        $own = $new->project->approvals()->create(['requested_by' => $people['kepala']->id] + $new->only('type', 'reason', 'status'));
+        $this->assertOnly(['direksi'], $people, fn ($as) => $as->post("/persetujuan/{$own->id}"));
+
+        $status = $this->approval($project, ApprovalType::Status, 'ditunda');
+        $this->assertOnly(['direksi'], $people, fn ($as) => $as->post("/persetujuan/{$status->id}"));
+    }
+
+    public function test_nobody_decides_their_own_request(): void
+    {
+        [$project, , $people] = $this->cast();
+        $approval = $this->approval($project, ApprovalType::Jadwal, '2027-02-10');
+        $promoted = $people['manajer'];
+
+        // Manajer yang naik menjadi Kepala Unit: Direksi menggantikannya.
+        $promoted->forceFill(['role' => Role::KepalaUnit])->save();
+        $this->assertOnly(['direksi'], $people, fn ($as) => $as->post("/persetujuan/{$approval->id}"));
+        // Menjadi Direksi: Kepala Unit yang memutuskan.
+        $promoted->forceFill(['role' => Role::Direksi])->save();
+        $this->assertOnly(['kepala'], $people, fn ($as) => $as->post("/persetujuan/{$approval->id}"));
+        $approval->update(['endorsed_by' => $people['kepala']->id]);
+        $this->assertOnly(['direksi'], $people, fn ($as) => $as->post("/persetujuan/{$approval->id}"));
+    }
+
+    public function test_who_withdraws_a_request(): void
+    {
+        [$project, , $people] = $this->cast();
+        $can = fn ($approval) => array_keys(array_filter($people, fn ($p) => $p->can('withdraw', $approval)));
+        $budget = $this->approval($project, ApprovalType::Anggaran, '5');
+        $this->assertSame(['manajer'], $can($budget));
+
+        // Pengaju sudah diganti: manajer yang sekarang juga boleh, kecuali untuk proyek baru.
+        $project->update(['manager_id' => $people['manajer lain']->id]);
+        $this->assertSame(['manajer', 'manajer lain'], $can($budget->fresh()));
+        $this->assertSame(['manajer lain'], $can($this->approval($project, ApprovalType::ProyekBaru)));
+        $this->actingAs($people['kepala'])->delete("/persetujuan/{$budget->id}")->assertForbidden();
+    }
+
+    public function test_who_changes_the_manager_and_answers_feedback(): void
+    {
+        [$project, , $people] = $this->cast();
+        $feedback = $project->feedback()->create(['author_id' => $people['direksi']->id, 'body' => 'Kapan?']);
+        $this->assertOnly(['manajer'], $people, fn ($as) => $as->patch("/proyek/{$project->id}/feedback/{$feedback->id}"));
+        $this->assertOnly(['kepala'], $people, fn ($as) => $as->patch("/proyek/{$project->id}/manajer"));
+
+        $project->update(['status' => ProjectStatus::Ditolak]);
+        $this->assertOnly(['kepala', 'manajer'], $people, fn ($as) => $as->post("/proyek/{$project->id}/ajukan-ulang"));
+        $project->update(['status' => ProjectStatus::Berjalan]);
+        $this->assertOnly([], $people, fn ($as) => $as->post("/proyek/{$project->id}/ajukan-ulang"));
     }
 
     public function test_who_creates_events(): void

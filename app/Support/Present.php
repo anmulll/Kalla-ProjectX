@@ -110,6 +110,7 @@ class Present
         ];
     }
 
+    /** Butuh Project::withProgress() pada relasi project. */
     public static function approval(Approval $approval, User $viewer): array
     {
         return [
@@ -123,12 +124,17 @@ class Present
             'start' => $approval->project->start_date->toDateString(),
             'end' => $approval->project->end_date->toDateString(),
             'budget' => $approval->project->budget,
+            'spent' => $approval->project->spent,
+            'tasks' => $approval->project->tasks_count,
+            'done' => $approval->project->done_count,
+            'progress' => $approval->project->progress(),
             'old' => $approval->old_value,
             'new' => $approval->new_value,
             'reason' => $approval->reason,
             'requester' => $approval->requester->name,
             'requestedAt' => $approval->created_at->format('Y-m-d H:i'),
             // null bila sudah diputuskan.
+            'forwards' => $approval->status === ApprovalStatus::Menunggu && $approval->forwards(),
             'waitingFor' => $approval->status === ApprovalStatus::Menunggu ? $approval->decidingRole()->label() : null,
             'endorser' => $approval->endorser?->name,
             'endorsedAt' => $approval->endorsed_at?->format('Y-m-d H:i'),
@@ -136,6 +142,7 @@ class Present
             'decidedAt' => $approval->decided_at?->format('Y-m-d H:i'),
             'note' => $approval->note,
             'canDecide' => $approval->status === ApprovalStatus::Menunggu && $viewer->can('decide', $approval),
+            'canWithdraw' => $approval->status === ApprovalStatus::Menunggu && $viewer->can('withdraw', $approval),
         ];
     }
 }

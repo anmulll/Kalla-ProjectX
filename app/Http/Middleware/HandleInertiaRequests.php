@@ -41,7 +41,7 @@ class HandleInertiaRequests extends Middleware
                 'unit' => $user->unit?->name,
                 'canPropose' => $user->can('create', Project::class),
                 // Pengajuan yang menunggu keputusan pengguna ini.
-                'toDecide' => Approval::awaiting($user)->count(),
+                'toDecide' => Approval::countFor($user),
             ] : null,
         ];
     }

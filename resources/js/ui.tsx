@@ -43,10 +43,18 @@ export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; 
     );
 }
 
+export const projectStatuses: Record<Project['status'], string> = {
+    diajukan: 'Menunggu persetujuan',
+    berjalan: 'Berjalan',
+    ditunda: 'Ditunda',
+    selesai: 'Selesai',
+    ditolak: 'Ditolak',
+    ditarik: 'Ditarik',
+    dibatalkan: 'Dibatalkan',
+};
+
 export function projectState(p: Pick<Project, 'status' | 'condition' | 'daysLate'>): { tone: Tone; label: string } {
-    if (p.status === 'diajukan') return { tone: 'info', label: 'Menunggu persetujuan' };
-    if (p.status === 'selesai') return { tone: 'neutral', label: 'Selesai' };
-    if (p.status === 'ditolak') return { tone: 'neutral', label: 'Ditolak' };
+    if (p.status !== 'berjalan') return { tone: p.status === 'diajukan' ? 'info' : p.status === 'ditunda' ? 'warning' : 'neutral', label: projectStatuses[p.status] };
     if (p.condition === 'terlambat') return { tone: 'danger', label: `Terlambat ${p.daysLate} hari` };
     if (p.condition === 'berisiko') return { tone: 'warning', label: 'Berisiko' };
     return { tone: 'success', label: 'Sesuai jadwal' };

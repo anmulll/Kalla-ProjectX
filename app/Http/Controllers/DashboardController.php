@@ -64,7 +64,7 @@ class DashboardController extends Controller
                 ->with(['project', 'creator', 'attendees'])->orderBy('starts_at')->get()
                 ->map(fn (CalendarEvent $e) => Present::event($e, $user)),
             'waiting' => Approval::where('status', ApprovalStatus::Menunggu)
-                ->whereIn('project_id', (clone $visible)->select('id'))->with('project.unit')->get()
+                ->whereIn('project_id', (clone $visible)->select('id'))->with(['project.unit', 'requester'])->get()
                 ->map(fn (Approval $a) => [
                     'type' => $a->type->value,
                     'unit' => $a->project->unit->name,

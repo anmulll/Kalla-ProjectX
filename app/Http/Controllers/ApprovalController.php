@@ -24,40 +24,50 @@ class ApprovalController extends Controller
 
         return Inertia::render('approvals', [
             'approvals' => Approval::whereIn('project_id', Project::visibleTo($user)->select('id'))
-                ->with(['project.unit', 'requester', 'endorser', 'decider'])->latest('id')->get()
+                ->with(['project' => fn ($q) => $q->withProgress()->with('unit'), 'requester', 'endorser', 'decider'])->latest('id')->get()
                 ->map(fn (Approval $a) => Present::approval($a, $user)),
         ]);
     }
 
-    /** Manajer mengajukan perubahan jadwal atau anggaran. */
+    /** Manajer mengajukan perubahan jadwal, anggaran, atau status proyek. */
     public function store(Request $request, Project $project): RedirectResponse
     {
-        Gate::authorize('manage', $project);
-        $isSchedule = $request->input('type') === ApprovalType::Jadwal->value;
+        $type = ApprovalType::tryFrom((string) $request->input('type'));
+        Gate::authorize($type === ApprovalType::Status ? 'changeStatus' : 'manage', $project);
         $data = $request->validate([
-            'type' => ['required', Rule::in([ApprovalType::Jadwal->value, ApprovalType::Anggaran->value])],
-            'new_value' => $isSchedule
-                ? ['required', 'date_format:Y-m-d', 'after:'.$project->end_date->toDateString(), 'before:2100-01-01']
-                : ['required', 'integer', 'min:1', 'max:1000000000000000', Rule::notIn([$project->budget])],
+            'type' => ['required', Rule::in([ApprovalType::Jadwal->value, ApprovalType::Anggaran->value, ApprovalType::Status->value])],
+            'new_value' => match ($type) {
+                ApprovalType::Jadwal => ['required', 'date_format:Y-m-d', 'after:'.$project->end_date->toDateString(), 'before:2100-01-01'],
+                ApprovalType::Status => ['required', Rule::in(array_column($project->status->next(), 'value'))],
+                default => ['required', 'integer', 'min:'.max(1, $project->spent), 'max:1000000000000000', Rule::notIn([$project->budget])],
+            },
             'reason' => 'required|string|max:1000',
         ], [
             'new_value.after' => 'Tenggat baru harus setelah tenggat sekarang.',
+            'new_value.min' => 'Anggaran baru tidak boleh di bawah realisasi, Rp '.number_format($project->spent, 0, ',', '.').'.',
             'new_value.not_in' => 'Anggaran baru sama dengan anggaran sekarang.',
         ]);
 
-        DB::transaction(function () use ($project, $data, $isSchedule, $request) {
-            Project::whereKey($project->id)->lockForUpdate()->first();
+        $approval = DB::transaction(function () use ($project, $data, $type, $request) {
+            if (Project::whereKey($project->id)->lockForUpdate()->first()->status !== $project->status) {
+                throw ValidationException::withMessages(['type' => 'Status proyek baru saja berubah. Muat ulang halaman ini.']);
+            }
             if ($project->approvals()->where('type', $data['type'])->where('status', ApprovalStatus::Menunggu)->exists()) {
                 throw ValidationException::withMessages(['type' => 'Masih ada pengajuan sejenis yang menunggu keputusan.']);
             }
-            $project->approvals()->create($data + [
+
+            return $project->approvals()->create($data + [
                 'requested_by' => $request->user()->id,
-                'old_value' => $isSchedule ? $project->end_date->toDateString() : $project->budget,
+                'old_value' => match ($type) {
+                    ApprovalType::Jadwal => $project->end_date->toDateString(),
+                    ApprovalType::Status => $project->status->value,
+                    default => $project->budget,
+                },
                 'status' => ApprovalStatus::Menunggu,
             ]);
         });
 
-        return back()->with('message', 'Pengajuan dikirim ke Kepala Unit.');
+        return back()->with('message', 'Pengajuan dikirim ke '.$approval->decidingRole()->label().'.');
     }
 
     public function decide(Request $request, Approval $approval): RedirectResponse
@@ -72,7 +82,15 @@ class ApprovalController extends Controller
         return back()->with('message', match ($approval->status) {
             ApprovalStatus::Menunggu => 'Pengajuan disetujui dan diteruskan ke Direksi.',
             ApprovalStatus::Disetujui => 'Pengajuan disetujui.',
-            ApprovalStatus::Ditolak => 'Pengajuan ditolak.',
+            default => 'Pengajuan ditolak.',
         });
+    }
+
+    public function withdraw(Approval $approval): RedirectResponse
+    {
+        Gate::authorize('withdraw', $approval);
+        $approval->withdraw();
+
+        return back()->with('message', 'Pengajuan ditarik.');
     }
 }

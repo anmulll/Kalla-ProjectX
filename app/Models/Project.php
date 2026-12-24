@@ -16,6 +16,11 @@ class Project extends Model
 {
     protected $guarded = [];
 
+    protected static function booted(): void
+    {
+        static::creating(fn (Project $p) => $p->initial_budget ??= $p->budget);
+    }
+
     protected function casts(): array
     {
         return [
@@ -23,6 +28,7 @@ class Project extends Model
             'start_date' => 'date',
             'end_date' => 'date',
             'budget' => 'integer',
+            'initial_budget' => 'integer',
             'spent' => 'integer',
         ];
     }
@@ -35,6 +41,18 @@ class Project extends Model
     public function manager(): BelongsTo
     {
         return $this->belongsTo(User::class, 'manager_id');
+    }
+
+    public function isManagedBy(User $user): bool
+    {
+        return $user->role === Role::Manajer && $this->manager_id === $user->id;
+    }
+
+    /** Manajer lama tetap di tim, supaya tugas yang masih dipegangnya tidak kehilangan penanggung jawab. */
+    public function assignManager(int $id): void
+    {
+        $this->update(['manager_id' => $id]);
+        $this->members()->syncWithoutDetaching([$id]);
     }
 
     public function members(): BelongsToMany
@@ -62,6 +80,13 @@ class Project extends Model
         return $this->hasMany(Feedback::class);
     }
 
+    /** Feedback dari orang lain yang belum dijawab manajer proyek. */
+    public function openFeedback(): HasMany
+    {
+        return $this->feedback()->whereNull('handled_at')
+            ->whereRaw('feedback.author_id <> (SELECT p.manager_id FROM projects p WHERE p.id = feedback.project_id)');
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): void
     {
         match ($user->role) {
@@ -87,9 +112,21 @@ class Project extends Model
             ->withMin(['tasks as oldest_due' => fn (Builder $q) => $q->where('status', '!=', TaskStatus::Selesai)], 'due_date');
     }
 
+    /** Cukup untuk progress(), tanpa memuat semua tugas. */
+    public function scopeWithProgress(Builder $query): void
+    {
+        $query->withCount(['tasks', 'tasks as done_count' => fn (Builder $q) => $q->where('status', TaskStatus::Selesai)]);
+    }
+
     public function progress(): int
     {
         return $this->tasks_count ? (int) floor($this->done_count / $this->tasks_count * 100) : 0;
+    }
+
+    /** Anggaran tertinggi yang cukup disetujui Kepala Unit. Dihitung dari anggaran awal, supaya kenaikan besar tidak bisa dipecah. */
+    public function budgetLimit(): int
+    {
+        return max($this->budget, intdiv($this->initial_budget * (100 + config('projectx.budget_limit_percent')), 100));
     }
 
     /** Selisih hari terbesar antara hari ini dan tenggat proyek atau tugas yang terlewati. */

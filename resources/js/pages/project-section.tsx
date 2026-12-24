@@ -14,7 +14,7 @@ import type { CalendarEvent, Member, Person, Project, SharedProps, Task } from '
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, PageHeader, taskStates } from '../ui';
 
 /** Halaman detail satu bagian proyek: /proyek/22/tugas dan seterusnya. */
-export default function ProjectSection({ section, project, tasks, documents, feedback, meetings, people, canSchedule, candidates, kinds, canManage }: ProjectProps & { section: Section }) {
+export default function ProjectSection({ section, project, tasks, documents, feedback, meetings, people, canSchedule, candidates, kinds, canManage, canAnswer }: ProjectProps & { section: Section }) {
     const { today } = usePage<SharedProps>().props;
     const [modal, setModal] = useState<'task' | 'document' | Task | null>(null);
     const [meeting, setMeeting] = useState<string | CalendarEvent | null>(null);
@@ -56,7 +56,7 @@ export default function ProjectSection({ section, project, tasks, documents, fee
             {section === 'meeting' && <MeetingsCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setMeeting(tomorrow(today)) : undefined} onEdit={setMeeting} />}
             {section === 'tim' && <TeamCard project={project} tasks={tasks} today={today} candidates={candidates} canManage={canManage} />}
             {section === 'dokumen' && <DocumentsCard project={project} documents={documents} canManage={canManage} onAdd={() => setModal('document')} />}
-            {section === 'feedback' && <FeedbackCard project={project} feedback={feedback} />}
+            {section === 'feedback' && <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />}
 
             {meeting && <EventModal project={project} people={people} on={meeting} onClose={() => setMeeting(null)} />}
             {modal === 'document' && <DocumentModal url={`/proyek/${project.id}/dokumen`} kinds={kinds} onClose={close} />}
@@ -334,7 +334,7 @@ function DocumentsCard({ project, documents, canManage, onAdd }: { project: Proj
     );
 }
 
-function FeedbackCard({ project, feedback }: { project: Project; feedback: Feedback[] }) {
+function FeedbackCard({ project, feedback, canAnswer }: { project: Project; feedback: Feedback[]; canAnswer: boolean }) {
     return (
         <Card title="Feedback" flush>
             <div className="px-5 pb-5 sm:px-6">
@@ -343,7 +343,7 @@ function FeedbackCard({ project, feedback }: { project: Project; feedback: Feedb
             {feedback.length ? (
                 <ul>
                     {feedback.map((f) => (
-                        <FeedbackItem key={f.id} feedback={f} />
+                        <FeedbackItem key={f.id} feedback={f} answerUrl={canAnswer ? `/proyek/${project.id}/feedback` : undefined} />
                     ))}
                 </ul>
             ) : (

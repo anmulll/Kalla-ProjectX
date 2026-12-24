@@ -22,8 +22,7 @@ class ProjectPolicy
     /** Mengelola tugas, tim, dokumen, realisasi, dan mengajukan perubahan. */
     public function manage(User $user, Project $project): bool
     {
-        return $user->role === Role::Manajer
-            && $project->manager_id === $user->id
+        return $project->isManagedBy($user)
             && $project->status === ProjectStatus::Berjalan;
     }
 
@@ -31,5 +30,28 @@ class ProjectPolicy
     {
         return $this->manage($user, $project)
             || ($user->role === Role::KepalaUnit && $user->unit_id === $project->unit_id && $project->status === ProjectStatus::Berjalan);
+    }
+
+    /** Menunda, melanjutkan, membatalkan, atau membuka lagi proyek. */
+    public function changeStatus(User $user, Project $project): bool
+    {
+        return $project->isManagedBy($user) && $project->status->next() !== [];
+    }
+
+    /** Memperbaiki proyek yang ditolak atau ditarik, lalu mengajukannya lagi. */
+    public function resubmit(User $user, Project $project): bool
+    {
+        return in_array($project->status, [ProjectStatus::Ditolak, ProjectStatus::Ditarik], true)
+            && ($project->isManagedBy($user) || $this->assignManager($user, $project));
+    }
+
+    public function assignManager(User $user, Project $project): bool
+    {
+        return $user->role === Role::KepalaUnit && $user->unit_id === $project->unit_id;
+    }
+
+    public function answerFeedback(User $user, Project $project): bool
+    {
+        return $project->isManagedBy($user);
     }
 }

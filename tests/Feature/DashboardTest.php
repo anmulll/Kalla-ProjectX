@@ -83,17 +83,17 @@ class DashboardTest extends TestCase
     {
         $change = $this->project();
         $this->approval($change, ApprovalType::Anggaran, '5');
-        $this->approval($change, ApprovalType::Anggaran, '6')->decide($this->user(Role::KepalaUnit, $change->unit), true, null);
+        $this->approval($change, ApprovalType::Anggaran, '1500000')->decide($this->user(Role::KepalaUnit, $change->unit), true, null);
         $this->approval($this->project(['status' => ProjectStatus::Diajukan, 'budget' => 7]), ApprovalType::ProyekBaru);
+        $this->approval($change, ApprovalType::Status, 'ditunda');
 
         $decides = fn (User $user) => function (Page $page) use ($user) {
-            $page->has('waiting', 3)->where('waiting', fn ($waiting) => $waiting->where('canDecide', true)->pluck('type')->all() === match ($user->role) {
-                Role::Direksi => ['anggaran', 'proyek_baru'],
-                Role::KepalaUnit => ['anggaran'],
+            $page->has('waiting', 4)->where('waiting', fn ($waiting) => $waiting->where('canDecide', true)->pluck('type')->all() === match ($user->role) {
+                Role::Direksi => ['anggaran', 'status'],
+                Role::KepalaUnit => ['anggaran', 'proyek_baru'],
                 default => [],
             })->where('user.toDecide', match ($user->role) {
-                Role::Direksi => 2,
-                Role::KepalaUnit => 1,
+                Role::Direksi, Role::KepalaUnit => 2,
                 default => 0,
             });
         };

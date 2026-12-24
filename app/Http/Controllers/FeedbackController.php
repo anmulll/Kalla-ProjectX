@@ -2,18 +2,35 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Feedback;
 use App\Models\Project;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class FeedbackController extends Controller
 {
-    public function __invoke(Request $request, Project $project): RedirectResponse
+    public function store(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('view', $project);
         $project->feedback()->create($request->validate(['body' => 'required|string|max:2000']) + ['author_id' => $request->user()->id]);
 
         return back()->with('message', 'Feedback terkirim.');
+    }
+
+    /** Manajer menandai feedback sudah ditindaklanjuti, sekali saja. */
+    public function answer(Request $request, Project $project, Feedback $feedback): RedirectResponse
+    {
+        Gate::authorize('answerFeedback', $project);
+        $data = $request->validate(['reply' => 'required|string|max:500']);
+        abort_if($feedback->author_id === $project->manager_id, 403);
+        $answered = Feedback::whereKey($feedback->id)->whereNull('handled_at')
+            ->update($data + ['handled_by' => $request->user()->id, 'handled_at' => now()]);
+        if (! $answered) {
+            throw ValidationException::withMessages(['reply' => 'Feedback ini sudah ditindaklanjuti.']);
+        }
+
+        return back()->with('message', 'Feedback ditandai sudah ditindaklanjuti.');
     }
 }

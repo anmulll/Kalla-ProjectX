@@ -196,6 +196,12 @@ class DemoData
             ['Peluncuran', 'Peluncuran ke semua bengkel', 'dedi', 49, 60, 'belum'],
         ]],
         'Dealer Baru Palopo' => ['toyota', 'dedi', 'diajukan', 21, 260, 18500, 0, 'Dealer dan bengkel baru untuk melayani wilayah Luwu Raya.', []],
+        'Kantor Cabang Parepare' => ['logistik', 'rahmat', 'ditolak', 14, 150, 2400, 0, 'Kantor dan gudang transit untuk pengiriman ke wilayah Ajatappareng.', []],
+        'Taman Rekreasi Karyawan' => ['karsa', 'andi', 'ditunda', -45, 100, 1500, 310, 'Taman dan lapangan olahraga di lahan bekas gudang.', [
+            ['Persiapan', 'Pembersihan lahan', 'andi', -45, -25, 'selesai'],
+            ['Persiapan', 'Gambar kerja taman', 'andi', -24, 10, 'berjalan'],
+            ['Konstruksi', 'Pekerjaan lapangan olahraga', 'andi', 11, 100, 'belum'],
+        ]],
         'Renovasi Lobi Gedung Kantor' => ['properti', 'nadia', 'berjalan', -70, 22, 1250, 1348, 'Pembaruan lobi, area tunggu, dan akses kursi roda.', [
             ['Desain', 'Desain interior', 'bayu', -70, -52, 'selesai'],
             ['Konstruksi', 'Pembongkaran lantai lama', 'bayu', -51, -40, 'selesai'],
@@ -460,14 +466,31 @@ class DemoData
             'old_value' => $scale->budget, 'new_value' => 860_000_000,
             'reason' => 'Sewa alat angkat 25 ton belum masuk anggaran awal.',
         ]);
-        $projects['Dealer Baru Palopo']->approvals()->create([
-            'requested_by' => $people['fitriani'], 'type' => ApprovalType::ProyekBaru, 'status' => ApprovalStatus::Menunggu,
+        // Diajukan manajer, jadi melewati Kepala Unit lebih dulu.
+        $projects['Dealer Baru Palopo']->approvals()->forceCreate([
+            'endorsed_by' => $people['fitriani'], 'endorsed_at' => now()->subDays(2), 'created_at' => now()->subDays(4),
+            'requested_by' => $people['dedi'], 'type' => ApprovalType::ProyekBaru, 'status' => ApprovalStatus::Menunggu,
             'reason' => 'Pelanggan di Luwu Raya harus menempuh lebih dari 5 jam ke bengkel terdekat.',
         ]);
 
         $projects['Pusat Data Cadangan']->approvals()->create([
             'requested_by' => $people['anwar'], 'type' => ApprovalType::ProyekBaru, 'status' => ApprovalStatus::Menunggu,
             'reason' => 'Semua unit bergantung pada satu lokasi server. Gangguan di sana menghentikan layanan seluruh grup.',
+        ]);
+
+        $projects['Kantor Cabang Parepare']->approvals()->forceCreate([
+            'requested_by' => $people['rahmat'], 'type' => ApprovalType::ProyekBaru, 'status' => ApprovalStatus::Ditolak,
+            'new_value' => $projects['Kantor Cabang Parepare']->budget,
+            'reason' => 'Kiriman ke Parepare dan sekitarnya masih bergantung pada gudang sewaan.',
+            'endorsed_by' => $people['syamsul'], 'endorsed_at' => now()->subDays(9), 'created_at' => now()->subDays(12),
+            'decided_by' => $people['nurhayati'], 'decided_at' => now()->subDays(4),
+            'note' => 'Bandingkan dulu biaya membangun dengan biaya sewa selama lima tahun.',
+        ]);
+        $projects['Taman Rekreasi Karyawan']->approvals()->forceCreate([
+            'requested_by' => $people['andi'], 'type' => ApprovalType::Status, 'status' => ApprovalStatus::Disetujui,
+            'old_value' => 'berjalan', 'new_value' => 'ditunda',
+            'reason' => 'Lahan dipakai sementara untuk material proyek pelabuhan.',
+            'decided_by' => $people['nurhayati'], 'decided_at' => now()->subDays(3), 'created_at' => now()->subDays(5),
         ]);
 
         $road = $projects['Pelebaran Jalan Akses Pelabuhan'];
@@ -497,13 +520,18 @@ class DemoData
     private static function conversation(array $projects, $people): void
     {
         $notes = [
-            ['Pelebaran Jalan Akses Pelabuhan', 'ridwan', 'Mohon foto kondisi KM 1,8 ditambahkan di dokumen.'],
-            ['Pelebaran Jalan Akses Pelabuhan', 'andi', 'Sudah dijadwalkan bersama pemilik pipa pekan ini.'],
+            ['Pelebaran Jalan Akses Pelabuhan', 'ridwan', 'Mohon foto kondisi KM 1,8 ditambahkan di dokumen.', 'Foto sudah saya tambahkan di Laporan bulan terakhir.'],
+            ['Pelebaran Jalan Akses Pelabuhan', 'hasnah', 'Kapan pemindahan pipa di KM 1,8 dimulai?', 'Sudah dijadwalkan bersama pemilik pipa pekan ini.'],
             ['Renovasi Lobi Gedung Kantor', 'nurhayati', 'Realisasi sudah di atas anggaran. Apa rencana penutupannya?'],
             ['Aplikasi Booking Servis', 'fitriani', 'Layar pemesanannya mudah dipahami. Lanjutkan ke uji coba.'],
         ];
-        foreach ($notes as $i => [$project, $author, $body]) {
-            $projects[$project]->feedback()->forceCreate(['author_id' => $people[$author], 'body' => $body, 'created_at' => now()->subDays(5 - $i)]);
+        foreach ($notes as $i => $note) {
+            [$project, $author, $body] = $note;
+            $reply = $note[3] ?? null;
+            $projects[$project]->feedback()->forceCreate([
+                'author_id' => $people[$author], 'body' => $body, 'created_at' => now()->subDays(5 - $i),
+                'reply' => $reply, 'handled_by' => $reply ? $projects[$project]->manager_id : null, 'handled_at' => $reply ? now()->subDays(4 - $i) : null,
+            ]);
         }
 
         foreach ($projects as $project) {

@@ -1,17 +1,17 @@
-import { Link } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import clsx from 'clsx';
 import { CalendarClock, ExternalLink, FileText, ListChecks } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { date, dateTime, dayNumber, dueIn, fromDayNumber, longDate, time } from './format';
 import type { Approval, CalendarEvent, Person, Project, Task } from './types';
-import { Avatar, Badge, Empty } from './ui';
+import { Avatar, Badge, Button, Empty, Field, FormActions, Modal } from './ui';
 
 export type Document = { id: number; name: string; kind: string; url: string; adder: string; at: string };
-export type Feedback = { id: number; body: string; author: string; role: string; at: string };
+export type Feedback = { id: number; body: string; author: string; role: string; at: string; reply: string | null; handler: string | null; handledAt: string | null; open: boolean };
 export type Section = 'timeline' | 'tugas' | 'meeting' | 'tim' | 'dokumen' | 'feedback';
 export type ProjectProps = {
     section: Section | null;
-    project: Project & { description: string | null; managerId: number };
+    project: Project & { description: string | null; managerId: number; budgetLimit: number };
     tasks: Task[];
     documents: Document[];
     feedback: Feedback[];
@@ -22,6 +22,12 @@ export type ProjectProps = {
     candidates: Person[];
     kinds: string[];
     canManage: boolean;
+    canAnswer: boolean;
+    nextStatuses: Project['status'][];
+    canResubmit: boolean;
+    canAssignManager: boolean;
+    managers: Person[];
+    proposal: { reason: string; note: string | null; decider: string | null } | null;
 };
 
 export const phasesOf = (tasks: Task[]) => [...new Set(tasks.map((t) => t.phase))];
@@ -156,19 +162,64 @@ export function DocumentItem({ document: d, children }: { document: Document; ch
     );
 }
 
-export function FeedbackItem({ feedback: f }: { feedback: Feedback }) {
+/** answerUrl: hanya ada bila pengguna mengelola proyeknya, jadi boleh menandai feedback sudah ditindaklanjuti. */
+export function FeedbackItem({ feedback: f, answerUrl }: { feedback: Feedback; answerUrl?: string }) {
+    const [answering, setAnswering] = useState(false);
     return (
         <li className="flex gap-3 border-t border-border-faint px-5 py-4 sm:px-6">
             <Avatar name={f.author} />
-            <div className="min-w-0">
-                <p>
-                    <span className="font-semibold">{f.author}</span>{' '}
-                    <span className="text-xs text-caption-foreground">
-                        {f.role}, {dateTime(f.at)}
-                    </span>
-                </p>
+            <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                    <p>
+                        <span className="font-semibold">{f.author}</span>{' '}
+                        <span className="text-xs text-caption-foreground">
+                            {f.role}, {dateTime(f.at)}
+                        </span>
+                    </p>
+                    {f.open && <Badge tone="warning">Belum ditindaklanjuti</Badge>}
+                    {f.handledAt && <Badge tone="success">Ditindaklanjuti</Badge>}
+                </div>
                 <p className="mt-0.5 max-w-[70ch] break-words whitespace-pre-line">{f.body}</p>
+                {f.reply && (
+                    <div className="mt-3 rounded-lg bg-secondary px-3.5 py-2.5">
+                        <p className="text-xs text-caption-foreground">
+                            Jawaban {f.handler}, {dateTime(f.handledAt!)}
+                        </p>
+                        <p className="mt-0.5 max-w-[70ch] break-words whitespace-pre-line">{f.reply}</p>
+                    </div>
+                )}
+                {f.open && answerUrl && (
+                    <Button className="mt-3" onClick={() => setAnswering(true)}>
+                        Tandai ditindaklanjuti
+                    </Button>
+                )}
             </div>
+            {answering && <AnswerModal feedback={f} url={`${answerUrl}/${f.id}`} onClose={() => setAnswering(false)} />}
         </li>
+    );
+}
+
+function AnswerModal({ feedback: f, url, onClose }: { feedback: Feedback; url: string; onClose: () => void }) {
+    const form = useForm({ reply: '' });
+    return (
+        <Modal title="Tandai ditindaklanjuti" onClose={onClose}>
+            <form
+                className="space-y-4"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.patch(url, { preserveScroll: true, onSuccess: onClose });
+                }}
+            >
+                <p className="break-words whitespace-pre-line text-secondary-foreground">
+                    <span className="font-semibold text-foreground">{f.author}:</span> {f.body}
+                </p>
+                <Field label="Jawaban singkat" error={form.errors.reply} hint="Jelaskan apa yang sudah dilakukan. Jawaban tidak bisa diubah setelah disimpan.">
+                    {(p) => <textarea {...p} rows={3} required maxLength={500} value={form.data.reply} onChange={(e) => form.setData('reply', e.target.value)} />}
+                </Field>
+                <FormActions onCancel={onClose} busy={form.processing}>
+                    Simpan jawaban
+                </FormActions>
+            </form>
+        </Modal>
     );
 }

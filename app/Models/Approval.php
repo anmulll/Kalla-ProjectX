@@ -7,7 +7,6 @@ use App\Enums\ApprovalType;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -44,36 +43,64 @@ class Approval extends Model
         return $this->belongsTo(User::class, 'endorsed_by');
     }
 
-    /** Peran yang mendapat giliran memutuskan. Pasangannya untuk kueri: scopeAwaiting. */
-    public function decidingRole(): Role
+    /** Pengajuan dari Kepala Unit sendiri dan perubahan status langsung ke Direksi. */
+    public function awaitsUnitHead(): bool
     {
-        return $this->type === ApprovalType::ProyekBaru || $this->endorsed_by ? Role::Direksi : Role::KepalaUnit;
+        return ! $this->endorsed_by
+            && $this->type !== ApprovalType::Status
+            && ! ($this->requester->role === Role::KepalaUnit && $this->requester->unit_id === $this->project->unit_id);
     }
 
-    /** Pengajuan yang menunggu keputusan pengguna ini. */
-    public function scopeAwaiting(Builder $query, User $user): void
+    public function decidingRole(): Role
     {
-        $query->where('status', ApprovalStatus::Menunggu);
-        match ($user->role) {
-            Role::Direksi => $query->where(fn (Builder $q) => $q->where('type', ApprovalType::ProyekBaru)->orWhereNotNull('endorsed_by')),
-            Role::KepalaUnit => $query->where('type', '!=', ApprovalType::ProyekBaru)->whereNull('endorsed_by')
-                ->whereHas('project', fn (Builder $q) => $q->where('unit_id', $user->unit_id)),
-            default => $query->whereRaw('false'),
+        return $this->awaitsUnitHead() ? Role::KepalaUnit : Role::Direksi;
+    }
+
+    /** Persetujuan Kepala Unit masih diteruskan ke Direksi. */
+    public function forwards(): bool
+    {
+        return $this->awaitsUnitHead() && match ($this->type) {
+            ApprovalType::ProyekBaru => true,
+            ApprovalType::Anggaran => (int) $this->new_value > $this->project->budgetLimit(),
+            default => false,
         };
+    }
+
+    /** Jumlah pengajuan yang menunggu keputusan pengguna ini. */
+    public static function countFor(User $user): int
+    {
+        if (! in_array($user->role, [Role::Direksi, Role::KepalaUnit], true)) {
+            return 0;
+        }
+
+        return self::where('status', ApprovalStatus::Menunggu)
+            ->whereIn('project_id', Project::visibleTo($user)->select('id'))->with(['requester', 'project'])->get()
+            ->filter(fn (self $a) => $user->can('decide', $a))->count();
+    }
+
+    /** Mengunci pengajuan dan memastikan belum diputuskan orang lain sejak halaman dibuka. */
+    private function lockWaiting(): void
+    {
+        $current = self::whereKey($this->id)->lockForUpdate()->firstOrFail();
+        // Tahapnya juga dibandingkan, supaya dua Kepala Unit tidak bersama-sama melewati Direksi.
+        if ($current->status !== ApprovalStatus::Menunggu || $current->endorsed_by !== $this->endorsed_by) {
+            throw ValidationException::withMessages(['approval' => 'Pengajuan ini sudah diputuskan atau ditarik.']);
+        }
     }
 
     /** Menyimpan keputusan beserta akibatnya sekaligus. Tiap tahap hanya bisa diputuskan satu kali. */
     public function decide(User $by, bool $approve, ?string $note): void
     {
         DB::transaction(function () use ($by, $approve, $note) {
-            // Baris dikunci supaya dua keputusan bersamaan tidak menggeser jadwal dua kali.
-            $current = self::whereKey($this->id)->lockForUpdate()->firstOrFail();
-            // Tahapnya juga dibandingkan, supaya dua Kepala Unit tidak bersama-sama melewati Direksi.
-            if ($current->status !== ApprovalStatus::Menunggu || $current->endorsed_by !== $this->endorsed_by) {
-                throw ValidationException::withMessages(['approval' => 'Pengajuan ini sudah diputuskan.']);
-            }
+            // Proyek dikunci lebih dulu, urutannya sama dengan saat pengajuan dibuat.
+            $project = Project::whereKey($this->project_id)->lockForUpdate()->firstOrFail();
+            $this->lockWaiting();
+            $this->setRelation('project', $project);
 
-            if ($approve && $this->type === ApprovalType::Anggaran && ! $this->endorsed_by) {
+            if ($approve && $this->type === ApprovalType::Anggaran && (int) $this->new_value < $project->spent) {
+                throw ValidationException::withMessages(['approval' => 'Realisasi proyek sudah melebihi anggaran yang diajukan. Tolak pengajuan ini supaya manajer mengajukan angka baru.']);
+            }
+            if ($approve && $this->forwards()) {
                 $this->update(['endorsed_by' => $by->id, 'endorsed_at' => now()]);
 
                 return;
@@ -86,16 +113,37 @@ class Approval extends Model
                 'note' => $note,
             ]);
 
-            $project = Project::whereKey($this->project_id)->lockForUpdate()->firstOrFail();
-
             if ($this->type === ApprovalType::ProyekBaru) {
                 $project->update(['status' => $approve ? ProjectStatus::Berjalan : ProjectStatus::Ditolak]);
-            } elseif ($approve && $this->type === ApprovalType::Anggaran) {
-                $project->update(['budget' => (int) $this->new_value]);
             } elseif ($approve) {
-                self::postpone($project, Carbon::parse($this->new_value), $by);
+                match ($this->type) {
+                    ApprovalType::Anggaran => $project->update(['budget' => (int) $this->new_value]),
+                    ApprovalType::Jadwal => self::postpone($project, Carbon::parse($this->new_value), $by),
+                    ApprovalType::Status => self::moveTo($project, ProjectStatus::from($this->new_value)),
+                };
             }
         });
+    }
+
+    public function withdraw(): void
+    {
+        DB::transaction(function () {
+            $project = Project::whereKey($this->project_id)->lockForUpdate()->firstOrFail();
+            $this->lockWaiting();
+            $this->update(['status' => ApprovalStatus::Ditarik]);
+            if ($this->type === ApprovalType::ProyekBaru) {
+                $project->update(['status' => ProjectStatus::Ditarik]);
+            }
+        });
+    }
+
+    private static function moveTo(Project $project, ProjectStatus $status): void
+    {
+        $project->update(['status' => $status]);
+        if ($status === ProjectStatus::Dibatalkan) {
+            $project->approvals()->where('status', ApprovalStatus::Menunggu)
+                ->update(['status' => ApprovalStatus::Ditarik, 'note' => 'Proyek dibatalkan.']);
+        }
     }
 
     private static function postpone(Project $project, Carbon $end, User $by): void

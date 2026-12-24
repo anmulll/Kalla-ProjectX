@@ -180,7 +180,7 @@ function WaitingCard({ waiting, decides, query }: { waiting: Waiting[]; decides:
     const atDireksi = others.filter((w) => w.waitingFor === 'Direksi').length;
     const elsewhere = [atDireksi && `${atDireksi} di Direksi`, others.length - atDireksi && `${others.length - atDireksi} di kepala unit`].filter(Boolean).join(', ');
     const text = mine.length
-        ? [fresh.length && `${fresh.length} proyek baru senilai ${rupiahShort(sum(fresh, (w) => w.budget))}`, count('jadwal', 'perubahan jadwal'), count('anggaran', 'perubahan anggaran')].filter(Boolean).join(', ')
+        ? [fresh.length && `${fresh.length} proyek baru senilai ${rupiahShort(sum(fresh, (w) => w.budget))}`, count('jadwal', 'perubahan jadwal'), count('anggaran', 'perubahan anggaran'), count('status', 'perubahan status')].filter(Boolean).join(', ')
         : elsewhere
           ? `${decides ? 'Pengajuan lain: ' : ''}${elsewhere}`
           : 'Tidak ada pengajuan yang menunggu';

@@ -60,7 +60,7 @@ class RulesTest extends TestCase
 
     public function test_condition_only_applies_to_running_projects(): void
     {
-        foreach ([ProjectStatus::Diajukan, ProjectStatus::Selesai, ProjectStatus::Ditolak] as $status) {
+        foreach (array_filter(ProjectStatus::cases(), fn ($s) => $s !== ProjectStatus::Berjalan) as $status) {
             $project = $this->project(['status' => $status, 'end_date' => '2026-12-01']);
             $this->assertNull($this->fresh($project)->condition());
         }
@@ -139,7 +139,10 @@ class RulesTest extends TestCase
     {
         foreach ([[true, ProjectStatus::Berjalan], [false, ProjectStatus::Ditolak]] as [$approve, $expected]) {
             $project = $this->project(['status' => ProjectStatus::Diajukan]);
-            $this->approval($project, ApprovalType::ProyekBaru)->decide($this->user(Role::Direksi), $approve, 'Catatan');
+            $approval = $this->approval($project, ApprovalType::ProyekBaru);
+            $approval->decide($this->user(Role::KepalaUnit), true, null);
+            $this->assertSame(ProjectStatus::Diajukan, $project->fresh()->status);
+            $approval->decide($this->user(Role::Direksi), $approve, 'Catatan');
             $this->assertSame($expected, $project->fresh()->status);
         }
     }

@@ -26,15 +26,15 @@ ProjectX adalah aplikasi web yang memusatkan pengelolaan proyek seluruh grup dal
 - Memusatkan informasi proyek dari seluruh unit bisnis dan departemen Kalla Group dalam satu sistem.
 - Memberikan transparansi kepada pimpinan mengenai proyek yang terlambat, berisiko, atau melebihi anggaran.
 - Memperjelas siapa mengerjakan apa dan kapan tenggatnya, di setiap proyek.
-- Mempercepat persetujuan proyek baru, perubahan jadwal, dan perubahan anggaran.
+- Mempercepat persetujuan proyek baru serta perubahan jadwal, anggaran, dan status proyek.
 - Mengurangi dokumen proyek yang tercecer.
 - Menyediakan dasar bagi direksi untuk memutuskan kelanjutan ProjectX.
 
 # 3. Pengguna & Peran (Users & Roles)
 
-- **Direksi :** melihat semua proyek di seluruh unit, memberi feedback, menyetujui atau menolak proyek baru, mengambil keputusan akhir atas perubahan anggaran, dan membuat acara umum.
-- **Kepala Unit :** melihat proyek di unitnya, mengajukan proyek baru, memutuskan perubahan jadwal, menyetujui atau menolak perubahan anggaran sebelum diteruskan ke Direksi, membuat acara, dan memberi feedback.
-- **Manajer Proyek :** mengelola tugas, tim, dokumen, dan acara pada proyeknya, serta mengajukan proyek baru dan perubahan jadwal atau anggaran.
+- **Direksi :** melihat semua proyek di seluruh unit, memberi feedback, mengambil keputusan akhir atas proyek baru, memutuskan perubahan status proyek dan perubahan anggaran di atas batas, serta membuat acara umum.
+- **Kepala Unit :** melihat proyek di unitnya, mengajukan proyek baru, memeriksa proyek baru dari Manajer Proyek, memutuskan perubahan jadwal dan anggaran, mengganti Manajer Proyek, membuat acara, dan memberi feedback.
+- **Manajer Proyek :** mengelola tugas, tim, dokumen, dan acara pada proyeknya, menindaklanjuti feedback, serta mengajukan proyek baru dan perubahan jadwal, anggaran, atau status proyek.
 - **Anggota :** melihat proyek yang diikuti, memperbarui status tugasnya sendiri, dan memberi feedback.
 - **Pemantau :** melihat progres semua proyek dan memberi feedback, tanpa hak mengubah data lain.
 
@@ -47,7 +47,7 @@ ProjectX adalah aplikasi web yang memusatkan pengelolaan proyek seluruh grup dal
 - Pengelolaan proyek, timeline, dan tugas per individu.
 - Pengelolaan tim proyek.
 - Kalender yang memuat meeting, event, dan tenggat tugas.
-- Persetujuan proyek baru, perubahan jadwal, dan perubahan anggaran.
+- Persetujuan proyek baru serta perubahan jadwal, anggaran, dan status proyek.
 - Daftar dokumen proyek berupa tautan.
 - Halaman detail tugas dengan unggah bukti, dokumen terkait, catatan, dan riwayat.
 - Feedback pada proyek.
@@ -113,6 +113,8 @@ Unggah dokumen proyek, impor Excel, notifikasi, layar pengelolaan akun, RAB rinc
 | **PRJ-11** | Pengguna dapat membuka halaman detail untuk timeline, tugas, meeting, tim, dokumen, dan feedback dari ringkasan proyek. | **Wajib** |
 | **PRJ-12** | Sistem menampilkan daftar proyek sebagai kartu berisi kondisi, progres, tiga tugas terdekat, tim, meeting berikutnya, anggaran, dan tindak lanjut. Pengguna dapat beralih ke tampilan tabel. | **Penting** |
 | **PRJ-13** | Sistem menampilkan batang progres tugas yang terpotong per tugas. Warna potongan mengikuti keadaan tugas, dan saat disorot potongan menampilkan nama, tahap, keadaan, dan tenggat tugas itu. | **Penting** |
+| **PRJ-14** | Kepala Unit dapat mengganti Manajer Proyek pada proyek di unitnya. Manajer sebelumnya tetap menjadi anggota tim. | **Wajib** |
+| **PRJ-15** | Selama proyek ditunda, selesai, atau dibatalkan, tugas, tim, meeting, dokumen, dan realisasinya tidak dapat diubah. Tenggat tidak ikut bergeser. | **Wajib** |
 
 ## 6.4 Manajer Proyek & Anggota — Manajemen Tugas
 
@@ -158,13 +160,19 @@ Unggah dokumen proyek, impor Excel, notifikasi, layar pengelolaan akun, RAB rinc
 | **ID** | **Kebutuhan Fungsional** | **Prioritas** |
 | --- | --- | --- |
 | **APR-1** | Kepala Unit dan Manajer Proyek dapat mengajukan proyek baru. | **Wajib** |
-| **APR-2** | Direksi dapat menyetujui atau menolak proyek baru. | **Wajib** |
-| **APR-3** | Manajer Proyek dapat mengajukan perubahan jadwal atau anggaran disertai alasan. | **Wajib** |
+| **APR-2** | Proyek baru dari Manajer Proyek diputuskan Kepala Unit lebih dulu, lalu Direksi. Proyek baru dari Kepala Unit langsung ke Direksi. | **Wajib** |
+| **APR-3** | Manajer Proyek dapat mengajukan perubahan jadwal, anggaran, atau status proyek disertai alasan. | **Wajib** |
 | **APR-4** | Kepala Unit dapat menyetujui atau menolak perubahan jadwal di unitnya. | **Wajib** |
 | **APR-5** | Sistem memperbarui jadwal proyek dan tugas yang belum selesai segera setelah perubahan jadwal disetujui. | **Wajib** |
 | **APR-6** | Sistem mewajibkan catatan pada setiap penolakan. | **Wajib** |
 | **APR-7** | Sistem menampilkan riwayat pengajuan beserta nilai lama, nilai baru, pemutus, dan waktunya. | **Wajib** |
-| **APR-8** | Perubahan anggaran diputuskan dua tahap: Kepala Unit lebih dulu, lalu Direksi. Anggaran baru berlaku setelah Direksi menyetujui, dan keduanya dapat menolak. | **Wajib** |
+| **APR-8** | Perubahan anggaran diputuskan Kepala Unit. Bila anggaran baru lebih dari 10% di atas anggaran awal proyek, Direksi mengambil keputusan akhir. Batas dihitung dari anggaran awal, sehingga beberapa kenaikan kecil tetap terjumlah, dan persentasenya dapat diatur. | **Wajib** |
+| **APR-9** | Sistem menolak anggaran baru yang lebih kecil dari realisasi. | **Wajib** |
+| **APR-10** | Pengaju tidak dapat memutuskan pengajuannya sendiri. Bila pengajunya Kepala Unit, Direksi yang memutuskan. | **Wajib** |
+| **APR-11** | Pengaju dapat menarik pengajuan yang belum diputuskan. | **Wajib** |
+| **APR-12** | Proyek baru yang ditolak atau ditarik dapat diperbaiki dan diajukan ulang. Catatan penolakan terlihat di halaman proyek. | **Wajib** |
+| **APR-13** | Direksi memutuskan pengajuan untuk menunda, melanjutkan, membatalkan, atau membuka lagi proyek. Bila proyek dibatalkan, pengajuan lain yang masih menunggu ikut ditarik. | **Wajib** |
+| **APR-14** | Sistem menampilkan realisasi, progres, dan lama menunggu pada setiap pengajuan yang perlu diputuskan. | **Penting** |
 
 ## 6.8 Manajer Proyek — Dokumen
 
@@ -180,6 +188,7 @@ Unggah dokumen proyek, impor Excel, notifikasi, layar pengelolaan akun, RAB rinc
 | --- | --- | --- |
 | **FDB-1** | Pengguna dapat menulis feedback pada proyek yang boleh dilihatnya. | **Wajib** |
 | **FDB-2** | Sistem menampilkan feedback beserta penulis, peran, dan waktunya, dengan yang terbaru di atas. | **Wajib** |
+| **FDB-3** | Manajer Proyek dapat menandai feedback sudah ditindaklanjuti dengan jawaban singkat. Sistem menampilkan jumlah feedback yang belum ditindaklanjuti. | **Wajib** |
 
 ## 6.10 Direksi — Mode Demo
 
@@ -209,9 +218,10 @@ Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use
 
 ## 7.3 Pengajuan Proyek Baru
 
-1. Kepala Unit atau Manajer Proyek mengisi data proyek dan mengirimkannya. Proyek berstatus "Diajukan".
-2. Direksi memeriksa pengajuan dan menyetujuinya. Proyek berstatus "Berjalan".
-3. Manajer Proyek menyusun tim dan tugas.
+1. Manajer Proyek mengisi data proyek dan mengirimkannya. Proyek berstatus "Diajukan".
+2. Kepala Unit memeriksa dan menyetujuinya. Pengajuan diteruskan ke Direksi. Bila pengajunya Kepala Unit, langkah ini dilewati.
+3. Direksi menyetujui. Proyek berstatus "Berjalan".
+4. Manajer Proyek menyusun tim dan tugas.
 
 ## 7.4 Memperbarui Tugas
 
@@ -224,13 +234,26 @@ Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use
 
 1. Pihak yang berwenang membuka pengajuan dan memilih menolak.
 2. Sistem meminta catatan penolakan.
-3. Pengajuan berstatus "Ditolak". Pada perubahan jadwal atau anggaran, data proyek tidak berubah. Pada proyek baru, proyek berstatus "Ditolak".
+3. Pengajuan berstatus "Ditolak". Pada perubahan jadwal, anggaran, atau status, data proyek tidak berubah. Pada proyek baru, proyek berstatus "Ditolak".
+4. Pengaju membaca catatan di halaman proyek, memperbaiki datanya, lalu mengajukannya ulang.
 
 ## 7.6 Perubahan Anggaran
 
 1. Manajer Proyek mengajukan anggaran baru disertai alasan. Pengajuan berstatus "Menunggu Kepala Unit".
-2. Kepala Unit menyetujui. Pengajuan berstatus "Menunggu Direksi" dan anggaran proyek belum berubah.
-3. Direksi menyetujui. Pengajuan berstatus "Disetujui" dan sistem mengganti anggaran proyek.
+2. Kepala Unit menyetujui. Bila anggaran baru masih dalam batas 10% dari anggaran awal, pengajuan berstatus "Disetujui" dan sistem mengganti anggaran proyek.
+3. Bila melewati batas, pengajuan berstatus "Menunggu Direksi" dan anggaran proyek belum berubah sampai Direksi menyetujui.
+
+## 7.7 Menunda, Membatalkan, dan Melanjutkan Proyek
+
+1. Manajer Proyek memilih status baru dan menulis alasannya. Pengajuan berstatus "Menunggu Direksi".
+2. Direksi menyetujui. Status proyek berganti, dan selama ditunda atau dibatalkan data proyek hanya bisa dibaca.
+3. Untuk melanjutkan, Manajer Proyek mengajukan status "Berjalan". Bila tenggatnya perlu mundur, perubahan jadwal diajukan setelah proyek berjalan lagi.
+
+## 7.8 Menindaklanjuti Feedback
+
+1. Manajer Proyek melihat jumlah feedback yang belum ditindaklanjuti di daftar proyek dan halaman proyek.
+2. Manajer Proyek menandainya sudah ditindaklanjuti dengan jawaban singkat.
+3. Penulis feedback membaca jawaban itu di halaman proyek.
 
 # 8. Model Data (High-Level)
 
@@ -238,7 +261,7 @@ Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use
 | --- | --- | --- |
 | **unit** | id, name, sector | Unit bisnis pemilik proyek |
 | **user** | id, name, email, role, unit_id | Akun pengguna dengan satu peran |
-| **project** | id, name, description, unit_id, manager_id, status, start_date, end_date, budget, spent | Status: diajukan, berjalan, selesai, ditolak |
+| **project** | id, name, description, unit_id, manager_id, status, start_date, end_date, budget, initial_budget, spent | Status: diajukan, berjalan, ditunda, selesai, ditolak, ditarik, dibatalkan |
 | **project_member** | project_id, user_id, duty | Keanggotaan tim proyek |
 | **task** | id, project_id, phase, title, description, assignee_id, start_date, due_date, status, blocked_reason, [depends_on] | Satu penanggung jawab per tugas |
 | **task_file** | id, task_id, user_id, name, path, mime, size, note | Bukti pengerjaan, berkasnya disimpan di server ProjectX |
@@ -246,9 +269,9 @@ Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use
 | **document_task** | document_id, task_id | Dokumen proyek yang terkait dengan tugas |
 | **event** | id, project_id, type, title, starts_at, ends_at, location, created_by | Meeting atau event, project_id kosong untuk acara umum |
 | **event_attendee** | event_id, user_id | Peserta acara |
-| **approval** | id, type, project_id, requested_by, reason, old_value, new_value, status, decided_by, note, decided_at, endorsed_by, endorsed_at | Jenis: proyek baru, jadwal, anggaran |
+| **approval** | id, type, project_id, requested_by, reason, old_value, new_value, status, decided_by, note, decided_at, endorsed_by, endorsed_at | Jenis: proyek baru, jadwal, anggaran, status. Status: menunggu, disetujui, ditolak, ditarik |
 | **document** | id, project_id, name, kind, url, added_by, [file_key] | Tautan ke berkas di penyimpanan lain |
-| **feedback** | id, project_id, author_id, body, created_at | Komentar pada proyek |
+| **feedback** | id, project_id, author_id, body, created_at, reply, handled_by, handled_at | Komentar pada proyek beserta tindak lanjutnya |
 
 **Catatan:** field dalam [tanda kurung siku] merupakan bagian dari fitur usulan/Fase Lanjutan (Bab 11).
 
@@ -288,7 +311,7 @@ Fitur berikut diusulkan pengembang dan belum dibahas rinci dengan klien.
 - Apakah Kepala Unit perlu melihat proyek ICT yang dikerjakan untuk unitnya? Saat ini hanya anggota timnya yang bisa.
 - Apakah ProjectX nama final, dan apakah tanda K di KALLA Design System sudah boleh dipakai sebagai logo?
 - Kapan tanggal presentasi kepada direksi? Sejauh ini hanya disebutkan "secepatnya".
-- Apakah pembagian kewenangan persetujuan sudah sesuai aturan Kalla? Apakah diperlukan persetujuan bertingkat berdasarkan nilai anggaran?
+- Apakah pembagian kewenangan persetujuan sudah sesuai aturan Kalla? Berapa batas kenaikan anggaran yang boleh diputuskan Kepala Unit? Angka 10% dari anggaran awal adalah usulan pengembang.
 - Apakah Pemantau boleh melihat semua proyek, atau hanya proyek tertentu?
 - Apakah batas 5 tugas aktif tepat sebagai tanda kelebihan beban?
 - Di mana proyek dicatat saat ini, dan apakah data lamanya perlu dipindahkan?
@@ -305,7 +328,10 @@ Fitur berikut diusulkan pengembang dan belum dibahas rinci dengan klien.
 - **Tahap :** pengelompokan tugas di dalam timeline.
 - **Timeline :** tampilan jadwal proyek dan tugas pada garis waktu.
 - **Acara :** meeting atau event di kalender.
-- **Pengajuan :** permintaan persetujuan untuk proyek baru, perubahan jadwal, atau perubahan anggaran.
+- **Pengajuan :** permintaan persetujuan untuk proyek baru atau perubahan jadwal, anggaran, atau status proyek.
+- **Anggaran awal :** anggaran proyek saat disetujui pertama kali, menjadi dasar batas kenaikan anggaran.
+- **Ditunda :** proyek dihentikan sementara dan bisa dilanjutkan lagi.
+- **Ditarik :** pengajuan yang dibatalkan sendiri oleh pengajunya sebelum diputuskan.
 - **Realisasi :** biaya proyek yang sudah terpakai.
 - **Terhambat :** status tugas yang tidak bisa dilanjutkan karena suatu kendala.
 - **MVP :** versi awal dengan fitur minimum yang sudah dapat dipakai.

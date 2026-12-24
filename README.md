@@ -45,6 +45,7 @@ npx tsc --noEmit
 
 - Isi `APP_ENV=production` dan `APP_DEBUG=false`. Mode demo mati sendiri di production. Selama mode demo menyala, siapa pun yang bisa membuka alamatnya bisa masuk sebagai Direksi.
 - Jangan jalankan `db:seed`, karena isinya data contoh.
+- Batas kenaikan anggaran yang cukup diputuskan Kepala Unit ada di `config/projectx.php` (`budget_limit_percent`, sekarang 10% dari anggaran awal). Sesuaikan dengan aturan Kalla.
 - Belum ada: pengelolaan akun, SSO, notifikasi email, unggah dokumen proyek, dan riwayat perubahan di luar tugas.
 - Bukti tugas disimpan di `storage/app/private/bukti`. Sertakan folder ini dalam cadangan bersama database, dan atur `upload_max_filesize` minimal 10M serta `post_max_size` minimal 55M di `php.ini`.
 

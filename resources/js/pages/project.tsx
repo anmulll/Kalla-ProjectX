@@ -1,6 +1,6 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { Check, CheckCircle2, MessageSquare } from 'lucide-react';
+import { Check, CheckCircle2, MessageSquare, Users } from 'lucide-react';
 import { useState } from 'react';
 import { date, daysBetween, rupiah, rupiahShort, shortDate } from '../format';
 import { FeedbackForm } from '../feedback-form';
@@ -8,15 +8,16 @@ import { EventModal } from '../event-modal';
 import { DocumentItem, FeedbackItem, GRID, isCurrent, isLate, LEFT, MeetingItem, NoDocuments, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, tomorrow, WIDE, type Document, type Feedback, type ProjectProps } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
-import type { Approval, CalendarEvent, Project, SharedProps, Task } from '../types';
-import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, Figure, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, StepBar, StepLegend, taskStates } from '../ui';
+import { ProposeModal } from '../propose-modal';
+import type { Approval, CalendarEvent, Person, Project, SharedProps, Task } from '../types';
+import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, Figure, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, StepBar, StepLegend, taskStates } from '../ui';
 
-const PENDING = { proyek_baru: 'proyek baru', jadwal: 'perubahan jadwal', anggaran: 'perubahan anggaran' };
+const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status' };
 
 /** Ringkasan satu proyek. Setiap kartu menampilkan yang terpenting dan menuju halaman detailnya. */
-export default function ProjectPage({ project, tasks, documents, feedback, meetings, people, canSchedule, pending, canManage }: ProjectProps) {
-    const { today } = usePage<SharedProps>().props;
-    const [modal, setModal] = useState<'change' | 'spent' | 'meeting' | null>(null);
+export default function ProjectPage({ project, tasks, documents, feedback, meetings, people, canSchedule, pending, canManage, canAnswer, nextStatuses, canResubmit, canAssignManager, managers, proposal }: ProjectProps) {
+    const { today, user } = usePage<SharedProps>().props;
+    const [modal, setModal] = useState<'change' | 'spent' | 'meeting' | 'resubmit' | 'manager' | null>(null);
     const close = () => setModal(null);
     const allDone = tasks.length > 0 && tasks.every((t) => t.status === 'selesai');
 
@@ -26,12 +27,24 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
             <PageHeader
                 title={project.name}
                 actions={
-                    canManage && (
+                    (nextStatuses.length > 0 || canResubmit || canAssignManager) && (
                         <>
-                            <Button variant="outline" onClick={() => setModal('change')}>
-                                Ajukan perubahan
-                            </Button>
-                            {allDone && (
+                            {canAssignManager && (
+                                <Button variant="outline" onClick={() => setModal('manager')}>
+                                    Ganti manajer
+                                </Button>
+                            )}
+                            {canResubmit && (
+                                <Button variant="primary" onClick={() => setModal('resubmit')}>
+                                    Perbaiki dan ajukan ulang
+                                </Button>
+                            )}
+                            {nextStatuses.length > 0 && (
+                                <Button variant="outline" onClick={() => setModal('change')}>
+                                    {canManage ? 'Ajukan perubahan' : 'Ajukan perubahan status'}
+                                </Button>
+                            )}
+                            {canManage && allDone && (
                                 <ConfirmButton
                                     variant="primary"
                                     method="post"
@@ -52,7 +65,7 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
 
             {/* Satu grid untuk semua kartu, supaya garis kolom dan tinggi baris sama. dense mengisi tempat Timeline bila proyek belum punya tugas. */}
             <div className={GRID}>
-                <StateCard project={project} pending={pending} />
+                <StateCard project={project} pending={pending} openFeedback={feedback.filter((f) => f.open).length} rejection={project.status === 'ditolak' ? proposal : null} />
                 <ProgressCard project={project} />
                 <BudgetCard project={project} onUpdate={canManage ? () => setModal('spent') : undefined} />
                 <ScheduleCard project={project} today={today} />
@@ -60,26 +73,39 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
                 <MeetingCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setModal('meeting') : undefined} />
                 <TaskCard project={project} tasks={tasks} today={today} />
                 <TeamCard project={project} tasks={tasks} today={today} />
-                <FeedbackCard project={project} feedback={feedback} tall={tasks.length === 0} />
+                <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} tall={tasks.length === 0} />
                 <DocumentCard project={project} documents={documents} />
             </div>
 
-            {modal === 'change' && <ChangeModal project={project} pending={pending} onClose={close} />}
+            {modal === 'change' && <ChangeModal project={project} pending={pending} types={canManage ? ['jadwal', 'anggaran', 'status'] : ['status']} nextStatuses={nextStatuses} onClose={close} />}
+            {modal === 'manager' && <ManagerModal project={project} managers={managers} onClose={close} />}
+            {modal === 'resubmit' && <ProposeModal managers={managers} picksManager={user!.role === 'kepala_unit'} draft={{ ...project, reason: proposal?.reason ?? '' }} onClose={close} />}
             {modal === 'spent' && <SpentModal project={project} onClose={close} />}
             {modal === 'meeting' && <EventModal project={project} people={people} on={tomorrow(today)} onClose={close} />}
         </>
     );
 }
 
-function StateCard({ project, pending }: { project: ProjectProps['project']; pending: Approval['type'][] }) {
+/** rejection: catatan penolakan, untuk proyek yang ditolak. */
+function StateCard({ project, pending, openFeedback, rejection }: { project: ProjectProps['project']; pending: Approval['type'][]; openFeedback: number; rejection: ProjectProps['proposal'] }) {
     const notes = [
         project.blocked > 0 && (['warning', `${project.blocked} tugas terhambat`] as const),
         project.overBudget && (['danger', 'Melebihi anggaran'] as const),
-        ...pending.map((type) => ['info', `Pengajuan ${PENDING[type]} menunggu keputusan`] as const),
+        ...pending.map((type) => ['info', `${PENDING[type]} menunggu`] as const),
+        openFeedback > 0 && (['warning', `${openFeedback} feedback belum ditindaklanjuti`] as const),
     ].filter((n) => !!n);
     return (
         <Figure label="Kondisi" value={projectState(project).label} className="col-span-2 md:col-span-6 xl:col-span-1">
-            {project.description && <p className="max-w-[70ch] grow text-secondary-foreground">{project.description}</p>}
+            {(project.description || rejection?.note) && (
+                <div className="max-w-[70ch] grow space-y-2 text-secondary-foreground">
+                    <p>{project.description}</p>
+                    {rejection?.note && (
+                        <p>
+                            <span className="font-semibold text-foreground">Catatan {rejection.decider}:</span> {rejection.note}
+                        </p>
+                    )}
+                </div>
+            )}
             {notes.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                     {notes.map(([tone, text]) => (
@@ -317,7 +343,7 @@ function TeamCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
 }
 
 /** tall: setinggi Tim dan Dokumen di sebelahnya, untuk proyek tanpa Timeline. */
-function FeedbackCard({ project, feedback, tall }: { project: Project; feedback: Feedback[]; tall: boolean }) {
+function FeedbackCard({ project, feedback, canAnswer, tall }: { project: Project; feedback: Feedback[]; canAnswer: boolean; tall: boolean }) {
     const [writing, setWriting] = useState(false);
     return (
         <Card
@@ -335,7 +361,7 @@ function FeedbackCard({ project, feedback, tall }: { project: Project; feedback:
             {feedback.length ? (
                 <ul>
                     {feedback.slice(0, 2).map((f) => (
-                        <FeedbackItem key={f.id} feedback={f} />
+                        <FeedbackItem key={f.id} feedback={f} answerUrl={canAnswer ? `/proyek/${project.id}/feedback` : undefined} />
                     ))}
                 </ul>
             ) : tall ? (
@@ -373,11 +399,20 @@ function DocumentCard({ project, documents }: { project: Project; documents: Doc
     );
 }
 
-function ChangeModal({ project, pending, onClose }: { project: Project; pending: Approval['type'][]; onClose: () => void }) {
-    const form = useForm({ type: pending.includes('jadwal') && !pending.includes('anggaran') ? 'anggaran' : 'jadwal', new_value: '', reason: '' });
+const CHANGES = { jadwal: 'Jadwal', anggaran: 'Anggaran', status: 'Status proyek' };
+/** Akibat setiap status, dibaca manajer sebelum mengajukan. */
+const EFFECTS: Partial<Record<Project['status'], string>> = {
+    berjalan: 'Tenggat tidak ikut berubah. Bila perlu, ajukan perubahan jadwal setelah proyek berjalan lagi.',
+    ditunda: 'Tugas, tim, dan anggaran tidak bisa diubah selama ditunda. Tenggat tidak ikut berubah.',
+    dibatalkan: 'Proyek berhenti, dan pengajuan lain yang masih menunggu ikut ditarik.',
+};
+type Change = keyof typeof CHANGES;
+
+function ChangeModal({ project, pending, types, nextStatuses, onClose }: { project: ProjectProps['project']; pending: Approval['type'][]; types: Change[]; nextStatuses: Project['status'][]; onClose: () => void }) {
+    const form = useForm({ type: types.find((t) => !pending.includes(t)) ?? types[0], new_value: '', reason: '' });
     const { data, setData, errors } = form;
     return (
-        <Modal title="Ajukan perubahan" onClose={onClose}>
+        <Modal title={types.length > 1 ? 'Ajukan perubahan' : 'Ajukan perubahan status'} onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -385,28 +420,86 @@ function ChangeModal({ project, pending, onClose }: { project: Project; pending:
                     form.post(`/proyek/${project.id}/pengajuan`, { preserveScroll: true, onSuccess: onClose });
                 }}
             >
-                <Field label="Yang diubah" error={errors.type}>
-                    {(p) => (
-                        <select {...p} value={data.type} onChange={(e) => setData({ ...data, type: e.target.value, new_value: '' })}>
-                            <option value="jadwal">Jadwal</option>
-                            <option value="anggaran">Anggaran</option>
-                        </select>
-                    )}
-                </Field>
+                {types.length > 1 && (
+                    <Field label="Yang diubah" error={errors.type}>
+                        {(p) => (
+                            <select {...p} value={data.type} onChange={(e) => setData({ ...data, type: e.target.value as Change, new_value: '' })}>
+                                {types.map((t) => (
+                                    <option key={t} value={t}>
+                                        {CHANGES[t]}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
+                    </Field>
+                )}
                 {data.type === 'jadwal' ? (
                     <Field label="Tenggat baru" error={errors.new_value} hint={`Tenggat sekarang ${date(project.end)}. Tugas yang belum selesai ikut mundur.`}>
                         {(p) => <input {...p} type="date" required value={data.new_value} onChange={(e) => setData('new_value', e.target.value)} />}
                     </Field>
+                ) : data.type === 'status' ? (
+                    <Field label="Status baru" error={errors.new_value} hint={EFFECTS[data.new_value as Project['status']] ?? `Status sekarang ${projectStatuses[project.status].toLowerCase()}.`}>
+                        {(p) => (
+                            <select {...p} required value={data.new_value} onChange={(e) => setData('new_value', e.target.value)}>
+                                <option value="">Pilih status</option>
+                                {nextStatuses.map((s) => (
+                                    <option key={s} value={s}>
+                                        {projectStatuses[s]}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
+                    </Field>
                 ) : (
-                    <Field label="Anggaran baru" error={errors.new_value} hint={`Anggaran sekarang ${rupiah(project.budget)}`}>
+                    <Field label="Anggaran baru" error={errors.new_value} hint={`Anggaran sekarang ${rupiah(project.budget)}. Di atas ${rupiah(project.budgetLimit)}, Direksi ikut memutuskan.`}>
                         {(p) => <MoneyInput {...p} required value={data.new_value} onValue={(v) => setData('new_value', v)} />}
                     </Field>
                 )}
-                <Field label="Alasan" error={errors.reason} hint={data.type === 'jadwal' ? 'Dibaca Kepala Unit saat memutuskan.' : 'Dibaca Kepala Unit, lalu Direksi, saat memutuskan.'}>
+                <Field label="Alasan" error={errors.reason} hint={`Dibaca ${data.type === 'status' ? 'Direksi' : data.type === 'anggaran' && Number(data.new_value) > project.budgetLimit ? 'Kepala Unit, lalu Direksi,' : 'Kepala Unit'} saat memutuskan.`}>
                     {(p) => <textarea {...p} rows={3} required maxLength={1000} value={data.reason} onChange={(e) => setData('reason', e.target.value)} />}
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing}>
                     Kirim pengajuan
+                </FormActions>
+            </form>
+        </Modal>
+    );
+}
+
+function ManagerModal({ project, managers, onClose }: { project: ProjectProps['project']; managers: Person[]; onClose: () => void }) {
+    const form = useForm({ manager_id: '' });
+    const others = managers.filter((m) => m.id !== project.managerId);
+    if (!others.length)
+        return (
+            <Modal title="Ganti manajer" onClose={onClose}>
+                <Empty icon={Users} title="Belum ada manajer lain">
+                    {project.unit} baru punya satu Manajer Proyek.
+                </Empty>
+            </Modal>
+        );
+    return (
+        <Modal title="Ganti manajer" onClose={onClose}>
+            <form
+                className="space-y-4"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.patch(`/proyek/${project.id}/manajer`, { preserveScroll: true, onSuccess: onClose });
+                }}
+            >
+                <Field label="Manajer baru" error={form.errors.manager_id} hint={`${project.manager} tetap di tim sebagai anggota, bersama tugas yang masih dipegangnya.`}>
+                    {(p) => (
+                        <select {...p} required value={form.data.manager_id} onChange={(e) => form.setData('manager_id', e.target.value)}>
+                            <option value="">Pilih manajer</option>
+                            {others.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                    {m.name}
+                                </option>
+                            ))}
+                        </select>
+                    )}
+                </Field>
+                <FormActions onCancel={onClose} busy={form.processing}>
+                    Ganti manajer
                 </FormActions>
             </form>
         </Modal>
