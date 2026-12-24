@@ -1,9 +1,82 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
+/* Salinan persis dari KALLA Design System di FigCraft. Ubah nilainya di sana, bukan di sini. */
+@import './kalla-tokens.css';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@custom-variant dark (&:is(.dark *));
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+    :root {
+        color-scheme: light;
+    }
+
+    .dark {
+        color-scheme: dark;
+    }
+
+    *,
+    ::after,
+    ::before,
+    ::backdrop {
+        border-color: var(--color-border);
+    }
+
+    /* page-glow dari KALLA: latar seluruh halaman, satu kali. */
+    body {
+        @apply min-h-dvh bg-background text-sm text-foreground antialiased;
+        background-image:
+            radial-gradient(circle at 12% 0, color-mix(in srgb, var(--green-600) 8%, transparent), transparent 45%),
+            radial-gradient(circle at 92% 100%, color-mix(in srgb, var(--gold-500) 5%, transparent), transparent 40%);
+        background-attachment: fixed;
+        scrollbar-color: var(--color-border-strong) transparent;
+    }
+
+    ::selection {
+        background: var(--color-primary);
+        color: var(--color-primary-foreground);
+    }
+
+    button:not(:disabled),
+    select:not(:disabled) {
+        cursor: pointer;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-primary-icon);
+        outline-offset: 2px;
+    }
+}
+
+/* Bagian yang sudah lewat tenggat: arsiran, supaya terbaca tanpa bergantung pada warna. */
+@utility late-hatch {
+    background-image: repeating-linear-gradient(
+        -45deg,
+        color-mix(in srgb, var(--color-destructive-hover) 55%, transparent) 0 3px,
+        transparent 3px 7px
+    );
+}
+
+@utility control {
+    @apply w-full rounded-lg border border-input bg-field px-3.5 py-2.5 text-sm text-foreground transition-colors placeholder:text-placeholder hover:border-border-green focus-visible:border-ring focus-visible:outline-1 focus-visible:outline-offset-0 aria-invalid:border-destructive-hover;
+}
+
+dialog {
+    @apply m-auto text-foreground;
+}
+
+dialog::backdrop {
+    background: var(--color-overlay);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
 }

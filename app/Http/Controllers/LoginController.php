@@ -17,13 +17,7 @@ class LoginController extends Controller
 {
     public function create(): Response
     {
-        return Inertia::render('login', [
-            'accounts' => config('projectx.demo')
-                ? User::with('unit')->whereIn('email', DemoData::QUICK_LOGIN)->get()
-                    ->sortBy(fn (User $u) => array_search($u->email, DemoData::QUICK_LOGIN, true))->values()
-                    ->map(fn (User $u) => ['email' => $u->email, 'name' => $u->name, 'role' => $u->role->label(), 'unit' => $u->unit?->name])
-                : [],
-        ]);
+        return Inertia::render('login');
     }
 
     public function store(Request $request): RedirectResponse

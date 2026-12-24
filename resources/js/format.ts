@@ -1,0 +1,34 @@
+const DAY = 86_400_000;
+
+/** Tanggal dari server selalu Y-m-d. Dihitung sebagai UTC supaya zona waktu perangkat tidak menggesernya. */
+export const dayNumber = (date: string) => Date.parse(date.slice(0, 10)) / DAY;
+export const fromDayNumber = (n: number) => new Date(n * DAY).toISOString().slice(0, 10);
+export const daysBetween = (from: string, to: string) => dayNumber(to) - dayNumber(from);
+
+const format = (options: Intl.DateTimeFormatOptions) => {
+    const f = new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', ...options });
+    return (date: string) => f.format(Date.parse(date.slice(0, 10)));
+};
+export const date = format({ day: 'numeric', month: 'short', year: 'numeric' });
+export const shortDate = format({ day: 'numeric', month: 'short' });
+export const longDate = format({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+export const monthName = format({ month: 'long', year: 'numeric' });
+export const shortMonth = format({ month: 'short' });
+
+export const time = (dateTime: string) => dateTime.slice(11, 16).replace(':', '.');
+export const dateTime = (value: string) => `${date(value)}, ${time(value)}`;
+
+const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
+export const thousands = (n: number | string) => (n === '' ? '' : number.format(Number(n)));
+export const rupiah = (n: number) => `Rp ${thousands(n)}`;
+/** Rp 8,4 M (miliar) atau Rp 950 jt. */
+export const rupiahShort = (n: number) =>
+    n >= 1e12 ? `Rp ${number.format(n / 1e12)} T` : n >= 1e9 ? `Rp ${number.format(n / 1e9)} M` : n >= 1e6 ? `Rp ${number.format(n / 1e6)} jt` : rupiah(n);
+
+export const initials = (name: string) =>
+    name
+        .split(' ')
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase();

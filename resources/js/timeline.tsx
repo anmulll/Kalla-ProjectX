@@ -1,0 +1,143 @@
+import { Link } from '@inertiajs/react';
+import clsx from 'clsx';
+import type { ReactNode } from 'react';
+import { date, dayNumber, daysBetween, fromDayNumber, shortDate, shortMonth } from './format';
+import type { Tone } from './ui';
+
+export type Bar = {
+    id: number;
+    label: string;
+    note: ReactNode;
+    start: string;
+    end: string;
+    tone: Tone;
+    state: string;
+    /** Tenggat yang sudah lewat. Arsiran digambar dari sini sampai hari ini. */
+    lateSince?: string;
+    progress?: number;
+    href?: string;
+    alert?: string | null;
+};
+
+const barTones: Record<Tone, [string, string]> = {
+    neutral: ['border-border-strong bg-muted', 'bg-muted-hover'],
+    success: ['border-primary-soft-border bg-primary-soft', 'bg-primary/60'],
+    info: ['border-info/45 bg-info-soft', 'bg-info/45'],
+    warning: ['border-accent/50 bg-warning-soft', 'bg-accent/45'],
+    danger: ['border-destructive-hover/55 bg-destructive-soft', 'bg-destructive-hover/45'],
+};
+
+/** Linimasa KALLA: kapsul di atas sumbu bulan yang sama, dengan garis emas untuk hari ini. */
+export function Timeline({ groups, today, deadline }: { groups: { name: string; bars: Bar[] }[]; today: string; deadline?: string }) {
+    const bars = groups.flatMap((g) => g.bars);
+    const first = Math.min(dayNumber(today), ...bars.map((b) => dayNumber(b.start)));
+    const last = Math.max(dayNumber(today), ...bars.map((b) => dayNumber(b.end)), deadline ? dayNumber(deadline) : 0);
+    const pad = Math.max(3, Math.round((last - first) * 0.03));
+    const from = first - pad;
+    const span = last + pad - from;
+    const at = (d: string) => ((dayNumber(d) - from) / span) * 100;
+
+    const months: string[] = [];
+    for (let m = fromDayNumber(from).slice(0, 7); ; ) {
+        const [y, mm] = m.split('-').map(Number);
+        m = mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, '0')}`;
+        if (dayNumber(`${m}-01`) > from + span) break;
+        months.push(`${m}-01`);
+    }
+    const every = Math.ceil(months.length / 9);
+
+    const lines = (
+        <>
+            {months.map((m) => (
+                <span key={m} className="absolute inset-y-0 w-px bg-border-faint" style={{ left: `${at(m)}%` }} />
+            ))}
+            {deadline && <span className="absolute inset-y-0 w-px border-l border-dashed border-foreground/50" style={{ left: `${at(deadline)}%` }} />}
+            <span className="absolute inset-y-0 w-px bg-accent" style={{ left: `${at(today)}%` }} />
+        </>
+    );
+    const row = 'grid md:grid-cols-[minmax(13rem,17rem)_minmax(0,1fr)] md:gap-x-5';
+
+    return (
+        <div>
+            <div className={clsx(row, 'sticky top-0 z-10 bg-card')} aria-hidden>
+                <span className="hidden md:block" />
+                <div className="relative h-12 border-b text-xs text-caption-foreground">
+                    {months.map((m, i) => i % every === 0 && at(m) < 95 && (
+                        <span key={m} className="absolute bottom-1.5 pl-1.5" style={{ left: `${at(m)}%` }}>
+                            {shortMonth(m)}
+                            {m.slice(5, 7) === '01' && ` ${m.slice(0, 4)}`}
+                        </span>
+                    ))}
+                    <span className="absolute top-0 -translate-x-1/2 rounded-full bg-accent px-2 py-0.5 font-semibold whitespace-nowrap text-accent-foreground" style={{ left: `clamp(2rem, ${at(today)}%, calc(100% - 2rem))` }}>
+                        Hari ini
+                    </span>
+                </div>
+            </div>
+            {groups.map((group) => (
+                <section key={group.name} aria-label={group.name}>
+                    <div className={row}>
+                        <h3 className="pt-4 pb-1 text-xs font-semibold text-caption-foreground">{group.name}</h3>
+                        <div aria-hidden className="relative hidden md:block">{lines}</div>
+                    </div>
+                    <ul>
+                        {group.bars.map((bar) => (
+                            <BarRow key={bar.id} bar={bar} row={row} at={at} today={today} lines={lines} />
+                        ))}
+                    </ul>
+                </section>
+            ))}
+            {deadline && (
+                <p className="mt-4 flex items-center gap-2 text-xs text-caption-foreground">
+                    <span aria-hidden className="h-4 border-l border-dashed border-foreground/50" /> Tenggat proyek {date(deadline)}
+                </p>
+            )}
+        </div>
+    );
+}
+
+function BarRow({ bar, row, at, today, lines }: { bar: Bar; row: string; at: (d: string) => number; today: string; lines: ReactNode }) {
+    const [shell, fill] = barTones[bar.tone];
+    const left = at(bar.start);
+    const width = at(bar.end) - left;
+    const body = (
+        <>
+            <div className="min-w-0 py-2">
+                <p className={clsx('text-sm font-medium', bar.href && 'group-hover:text-primary-text')}>{bar.label}</p>
+                <p className="text-xs text-caption-foreground">{bar.note}</p>
+            </div>
+            <div className="relative flex min-h-11 items-center" title={`${bar.state}, ${date(bar.start)} – ${date(bar.end)}`}>
+                <span aria-hidden>{lines}</span>
+                <span aria-hidden className={clsx('absolute h-7 min-w-2 overflow-hidden border', shell, bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%` }}>
+                    {!!bar.progress && <span className={clsx('block h-full', fill)} style={{ width: `${bar.progress}%` }} />}
+                </span>
+                {bar.lateSince && (
+                    <span
+                        aria-hidden
+                        className={clsx('late-hatch absolute h-7', bar.lateSince === bar.end && 'rounded-r-full border border-l-0 border-destructive-hover/45')}
+                        style={{ left: `${at(bar.lateSince)}%`, width: `${at(today) - at(bar.lateSince)}%` }}
+                    />
+                )}
+                <span className="sr-only">
+                    {bar.state}. {shortDate(bar.start)} sampai {date(bar.end)}
+                    {bar.lateSince && `, lewat ${daysBetween(bar.lateSince, today)} hari`}.
+                </span>
+            </div>
+        </>
+    );
+    return (
+        <li className="border-t border-border-faint first:border-t-0">
+            {bar.href ? (
+                <Link href={bar.href} className={clsx(row, 'group rounded-md hover:bg-secondary')}>
+                    {body}
+                </Link>
+            ) : (
+                <div className={row}>{body}</div>
+            )}
+            {bar.alert && (
+                <p className="mb-3 rounded-lg border border-accent-border bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground">
+                    <strong className="font-semibold">Terhambat:</strong> {bar.alert}
+                </p>
+            )}
+        </li>
+    );
+}

@@ -1,0 +1,272 @@
+import { Link, router } from '@inertiajs/react';
+import clsx from 'clsx';
+import { X, type LucideIcon } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import { initials, thousands } from './format';
+import type { Project, TaskStatus } from './types';
+
+const buttonBase =
+    'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-sm transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0';
+const buttonVariants = {
+    primary: 'border-transparent bg-primary font-semibold text-primary-foreground shadow-glow-action hover:bg-primary-hover',
+    outline: 'border-border-green bg-card font-medium text-foreground hover:bg-muted-hover',
+    secondary: 'border-border-control bg-card font-medium text-caption-foreground hover:bg-muted-hover hover:text-foreground',
+    danger: 'border-transparent bg-destructive font-semibold text-primary-foreground hover:bg-destructive-hover',
+    ghost: 'border-transparent font-medium text-caption-foreground hover:bg-muted-hover hover:text-foreground',
+};
+type Look = { variant?: keyof typeof buttonVariants; icon?: boolean };
+const buttonClass = ({ variant = 'secondary', icon }: Look) => clsx(buttonBase, buttonVariants[variant], icon ? 'size-9' : 'min-h-9 px-3.5 py-1.5');
+
+export function Button({ variant, icon, className, type = 'button', ...props }: ComponentProps<'button'> & Look) {
+    return <button type={type} className={clsx(buttonClass({ variant, icon }), className)} {...props} />;
+}
+
+export function LinkButton({ variant, icon, className, ...props }: ComponentProps<typeof Link> & Look) {
+    return <Link className={clsx(buttonClass({ variant, icon }), className as string)} {...props} />;
+}
+
+export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
+const badgeTones: Record<Tone, string> = {
+    neutral: 'bg-muted text-secondary-foreground',
+    success: 'bg-success-soft text-success-soft-foreground',
+    warning: 'bg-warning-soft text-warning-soft-foreground',
+    danger: 'bg-destructive-soft text-destructive-soft-foreground',
+    info: 'bg-info-soft text-info-soft-foreground',
+};
+
+export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
+    return (
+        <span className={clsx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold', badgeTones[tone], className)}>
+            <span aria-hidden className="size-1.5 rounded-full bg-current" />
+            {children}
+        </span>
+    );
+}
+
+export function projectState(p: Pick<Project, 'status' | 'condition' | 'daysLate'>): { tone: Tone; label: string } {
+    if (p.status === 'diajukan') return { tone: 'info', label: 'Menunggu persetujuan' };
+    if (p.status === 'selesai') return { tone: 'neutral', label: 'Selesai' };
+    if (p.status === 'ditolak') return { tone: 'neutral', label: 'Ditolak' };
+    if (p.condition === 'terlambat') return { tone: 'danger', label: `Terlambat ${p.daysLate} hari` };
+    if (p.condition === 'berisiko') return { tone: 'warning', label: 'Berisiko' };
+    return { tone: 'success', label: 'Sesuai jadwal' };
+}
+
+export const taskStates: Record<TaskStatus, { tone: Tone; label: string }> = {
+    belum: { tone: 'neutral', label: 'Belum mulai' },
+    berjalan: { tone: 'info', label: 'Berjalan' },
+    terhambat: { tone: 'warning', label: 'Terhambat' },
+    selesai: { tone: 'success', label: 'Selesai' },
+};
+
+export function Card({ title, note, action, children, className, flush }: { title?: string; note?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; flush?: boolean }) {
+    return (
+        <section className={clsx('rounded-xl border bg-card text-card-foreground', className)}>
+            {title && (
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-5 pb-4 sm:px-6">
+                    <div className="flex flex-wrap items-baseline gap-x-3">
+                        <h2 className="text-base font-semibold">{title}</h2>
+                        {note && <span className="text-sm text-caption-foreground">{note}</span>}
+                    </div>
+                    {action}
+                </div>
+            )}
+            <div className={flush ? undefined : clsx('px-5 pb-5 sm:px-6 sm:pb-6', !title && 'pt-5 sm:pt-6')}>{children}</div>
+        </section>
+    );
+}
+
+export function PageHeader({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
+    return (
+        <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+                <h1 className="text-xl font-semibold tracking-tight text-balance">{title}</h1>
+                {children && <div className="mt-1 text-sm text-caption-foreground">{children}</div>}
+            </div>
+            {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        </header>
+    );
+}
+
+export function Progress({ value, label, tone = 'success', className }: { value: number; label: string; tone?: 'success' | 'danger'; className?: string }) {
+    const shown = Math.min(100, Math.max(0, value));
+    return (
+        <div role="progressbar" aria-label={label} aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100} className={clsx('h-1.5 overflow-hidden rounded-full bg-track', className)}>
+            <div className={clsx('h-full rounded-full transition-[width] duration-300', tone === 'danger' ? 'bg-destructive-hover' : 'bg-primary-icon')} style={{ width: `${shown}%` }} />
+        </div>
+    );
+}
+
+export function Avatar({ name }: { name: string }) {
+    return (
+        <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-primary-soft-border bg-primary-soft text-xs font-bold">
+            {initials(name)}
+        </span>
+    );
+}
+
+export function Empty({ icon: Icon, title, children, action }: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) {
+    return (
+        <div className="flex flex-col items-center px-4 py-10 text-center">
+            <span className="mb-3 flex size-10 items-center justify-center rounded-lg border border-primary-soft-border bg-primary-soft text-primary-icon">
+                <Icon className="size-5" aria-hidden />
+            </span>
+            <p className="font-semibold">{title}</p>
+            {children && <p className="mt-1 max-w-[46ch] text-caption-foreground">{children}</p>}
+            {action && <div className="mt-4">{action}</div>}
+        </div>
+    );
+}
+
+type ControlProps = { id: string; 'aria-invalid': boolean; 'aria-describedby'?: string; className: string };
+
+export function Field({ label, error, hint, children }: { label: string; error?: string; hint?: ReactNode; children: (props: ControlProps) => ReactNode }) {
+    const id = useId();
+    const described = error || hint ? `${id}-note` : undefined;
+    return (
+        <div>
+            <label htmlFor={id} className="mb-1.5 block text-xs font-medium text-caption-foreground">
+                {label}
+            </label>
+            {children({ id, 'aria-invalid': !!error, 'aria-describedby': described, className: 'control' })}
+            {(error || hint) && (
+                <p id={described} role={error ? 'alert' : undefined} className={clsx('mt-1.5 text-xs', error ? 'text-destructive-text' : 'text-caption-foreground')}>
+                    {error ?? hint}
+                </p>
+            )}
+        </div>
+    );
+}
+
+/** Angka rupiah dengan pemisah ribuan. Nilainya string digit saja. */
+export function MoneyInput({ value, onValue, ...props }: Omit<ComponentProps<'input'>, 'value' | 'onChange'> & { value: string; onValue: (digits: string) => void }) {
+    return (
+        <span className="relative block">
+            <span aria-hidden className="absolute inset-y-0 left-3.5 flex items-center text-caption-foreground">
+                Rp
+            </span>
+            <input {...props} inputMode="numeric" autoComplete="off" value={thousands(value)} onChange={(e) => onValue(e.target.value.replace(/\D/g, '').slice(0, 15))} className={clsx(props.className, 'pl-10 tabular-nums')} />
+        </span>
+    );
+}
+
+export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+    const ref = useRef<HTMLDialogElement>(null);
+    const id = useId();
+    useEffect(() => {
+        const dialog = ref.current!;
+        dialog.showModal();
+        return () => dialog.close();
+    }, []);
+    return (
+        <dialog
+            ref={ref}
+            aria-labelledby={id}
+            onCancel={(e) => {
+                e.preventDefault();
+                onClose();
+            }}
+            className="w-[min(32rem,calc(100vw-2rem))] rounded-xl border bg-popover p-0 shadow-overlay"
+        >
+            <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-4">
+                <h2 id={id} className="text-base font-semibold">
+                    {title}
+                </h2>
+                <Button variant="ghost" icon onClick={onClose} aria-label="Tutup" className="-mr-2">
+                    <X />
+                </Button>
+            </div>
+            <div className="px-6 pb-6">{children}</div>
+        </dialog>
+    );
+}
+
+export function FormActions({ onCancel, busy, children, danger }: { onCancel: () => void; busy: boolean; children: ReactNode; danger?: boolean }) {
+    return (
+        <div className="flex justify-end gap-2 pt-2">
+            <Button onClick={onCancel}>Batal</Button>
+            <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={busy}>
+                {busy ? 'Menyimpan…' : children}
+            </Button>
+        </div>
+    );
+}
+
+export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (id: T) => void; label: string }) {
+    const move = (e: KeyboardEvent<HTMLDivElement>) => {
+        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        const next = (tabs.findIndex((t) => t.id === value) + step + tabs.length) % tabs.length;
+        onChange(tabs[next].id);
+        (e.currentTarget.children[next] as HTMLElement).focus();
+    };
+    return (
+        <div role="tablist" aria-label={label} onKeyDown={move} className="flex gap-2 overflow-x-auto p-0.5">
+            {tabs.map((t) => (
+                <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    id={`tab-${t.id}`}
+                    aria-controls="panel"
+                    aria-selected={t.id === value}
+                    tabIndex={t.id === value ? 0 : -1}
+                    onClick={() => onChange(t.id)}
+                    className={clsx(
+                        'min-h-9 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors',
+                        t.id === value ? 'border-primary-soft-border bg-primary-soft text-primary-text' : 'border-border-control bg-secondary text-caption-foreground hover:bg-muted-hover hover:text-foreground',
+                    )}
+                >
+                    {t.label}
+                    {t.count !== undefined && <span className="ml-1.5 tabular-nums">{t.count}</span>}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+/** Tombol yang meminta kepastian sebelum menghapus atau mengembalikan data. */
+export function ConfirmButton({
+    title,
+    body,
+    confirm,
+    method = 'delete',
+    url,
+    errorKey,
+    ...button
+}: Omit<ComponentProps<typeof Button>, 'title' | 'onClick'> & { title: string; body: string; confirm: string; method?: 'delete' | 'post'; url: string; errorKey?: string }) {
+    const [open, setOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string>();
+    const close = () => {
+        setOpen(false);
+        setError(undefined);
+    };
+    const run = () =>
+        router[method](
+            url,
+            {},
+            { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: close, onError: (errors) => setError((errorKey && errors[errorKey]) || Object.values(errors)[0]) },
+        );
+    return (
+        <>
+            <Button {...button} onClick={() => setOpen(true)} />
+            {open && (
+                <Modal title={title} onClose={close}>
+                    <p className="mb-4 text-caption-foreground">{body}</p>
+                    {error && (
+                        <p role="alert" className="mb-4 rounded-lg bg-destructive-soft px-3 py-2 text-destructive-soft-foreground">
+                            {error}
+                        </p>
+                    )}
+                    <div className="flex justify-end gap-2">
+                        <Button onClick={close}>Batal</Button>
+                        <Button variant={method === 'delete' ? 'danger' : 'primary'} disabled={busy} onClick={run}>
+                            {confirm}
+                        </Button>
+                    </div>
+                </Modal>
+            )}
+        </>
+    );
+}

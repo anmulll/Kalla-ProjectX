@@ -6,6 +6,8 @@ use App\Enums\ApprovalStatus;
 use App\Enums\Role;
 use App\Models\Approval;
 use App\Models\Project;
+use App\Models\User;
+use App\Support\DemoData;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -22,6 +24,12 @@ class HandleInertiaRequests extends Middleware
             'demo' => config('projectx.demo'),
             'today' => today()->toDateString(),
             'message' => fn () => $request->session()->get('message'),
+            // Akun untuk tombol masuk cepat, satu per peran. Kosong di luar mode demo.
+            'accounts' => fn () => config('projectx.demo')
+                ? User::with('unit')->whereIn('email', DemoData::QUICK_LOGIN)->get()
+                    ->sortBy(fn (User $u) => array_search($u->email, DemoData::QUICK_LOGIN, true))->values()
+                    ->map(fn (User $u) => ['email' => $u->email, 'name' => $u->name, 'role' => $u->role->label(), 'unit' => $u->unit?->name])
+                : [],
             'user' => $user ? [
                 'id' => $user->id,
                 'name' => $user->name,

@@ -1,0 +1,91 @@
+export type Account = { email: string; name: string; role: string; unit: string | null };
+
+export type SharedProps = {
+    demo: boolean;
+    today: string;
+    message: string | null;
+    accounts: Account[];
+    user: {
+        id: number;
+        name: string;
+        role: 'direksi' | 'kepala_unit' | 'manajer' | 'anggota' | 'pemantau';
+        roleLabel: string;
+        unit: string | null;
+        canPropose: boolean;
+        toDecide: number;
+    } | null;
+};
+
+export type Person = { id: number; name: string; role: string };
+
+export type Condition = 'terlambat' | 'berisiko' | 'sesuai';
+
+export type Project = {
+    id: number;
+    name: string;
+    unit: string;
+    manager: string;
+    status: 'diajukan' | 'berjalan' | 'selesai' | 'ditolak';
+    condition: Condition | null;
+    daysLate: number;
+    progress: number;
+    tasks: number;
+    done: number;
+    blocked: number;
+    start: string;
+    end: string;
+    budget: number;
+    spent: number;
+    overBudget: boolean;
+};
+
+export type TaskStatus = 'belum' | 'berjalan' | 'terhambat' | 'selesai';
+
+export type Task = {
+    id: number;
+    projectId: number;
+    project: string;
+    phase: string;
+    title: string;
+    assigneeId: number;
+    assignee: string;
+    start: string;
+    due: string;
+    status: TaskStatus;
+    reason: string | null;
+    canUpdate: boolean;
+};
+
+export type CalendarEvent = {
+    id: number;
+    type: 'meeting' | 'event';
+    title: string;
+    start: string;
+    end: string;
+    location: string | null;
+    project: { id: number; name: string } | null;
+    creator: string;
+    attendees: string[];
+    canDelete: boolean;
+};
+
+export type Approval = {
+    id: number;
+    type: 'proyek_baru' | 'jadwal' | 'anggaran';
+    status: 'menunggu' | 'disetujui' | 'ditolak';
+    projectId: number;
+    project: string;
+    unit: string;
+    start: string;
+    end: string;
+    budget: number;
+    old: string | null;
+    new: string | null;
+    reason: string;
+    requester: string;
+    requestedAt: string;
+    decider: string | null;
+    decidedAt: string | null;
+    note: string | null;
+    canDecide: boolean;
+};
