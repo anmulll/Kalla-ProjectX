@@ -1,0 +1,186 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ApprovalType;
+use App\Enums\ProjectStatus;
+use App\Enums\Role;
+use App\Enums\TaskStatus;
+use App\Models\CalendarEvent;
+use App\Models\Project;
+use App\Models\User;
+use Inertia\Testing\AssertableInertia as Page;
+use Tests\TestCase;
+
+class AccessTest extends TestCase
+{
+    /** Satu proyek di Bumi Karsa beserta orang dari setiap peran, di dalam dan di luar proyek. */
+    private function cast(): array
+    {
+        $ours = $this->unit();
+        $other = $this->unit('Kalla Aspal');
+        $project = $this->project();
+        $task = $this->task($project);
+
+        return [$project, $task, [
+            'direksi' => $this->user(Role::Direksi),
+            'pemantau' => $this->user(Role::Pemantau),
+            'kepala' => $this->user(Role::KepalaUnit, $ours),
+            'kepala lain' => $this->user(Role::KepalaUnit, $other),
+            'manajer' => $project->manager,
+            'manajer lain' => $this->user(Role::Manajer, $ours),
+            'anggota' => $task->assignee,
+            'anggota lain' => $this->user(Role::Anggota, $ours),
+        ]];
+    }
+
+    /** Memastikan hanya nama yang disebut yang tidak ditolak. */
+    private function assertOnly(array $allowed, array $people, callable $request): void
+    {
+        foreach ($people as $name => $person) {
+            $status = $request($this->actingAs($person))->getStatusCode();
+            $this->assertSame(in_array($name, $allowed), $status !== 403, "$name mendapat $status");
+        }
+    }
+
+    public function test_guests_are_sent_to_login(): void
+    {
+        foreach (['/', '/proyek', '/proyek/1', '/tugas', '/kalender', '/persetujuan'] as $url) {
+            $this->get($url)->assertRedirect('/masuk');
+        }
+    }
+
+    public function test_who_sees_a_project(): void
+    {
+        [$project, , $people] = $this->cast();
+        $allowed = ['direksi', 'pemantau', 'kepala', 'manajer', 'anggota'];
+
+        $this->assertOnly($allowed, $people, fn ($as) => $as->get("/proyek/{$project->id}"));
+        foreach ($people as $name => $person) {
+            $this->assertSame(in_array($name, $allowed), Project::visibleTo($person)->exists(), $name);
+        }
+    }
+
+    public function test_who_gives_feedback(): void
+    {
+        [$project, , $people] = $this->cast();
+        $this->assertOnly(['direksi', 'pemantau', 'kepala', 'manajer', 'anggota'], $people,
+            fn ($as) => $as->post("/proyek/{$project->id}/feedback", ['body' => 'Bagus']));
+    }
+
+    public function test_only_the_manager_runs_the_project(): void
+    {
+        [$project, $task, $people] = $this->cast();
+        $base = "/proyek/{$project->id}";
+        $requests = [
+            fn ($as) => $as->post("$base/tugas"),
+            fn ($as) => $as->put("$base/tugas/{$task->id}"),
+            fn ($as) => $as->post("$base/tim"),
+            fn ($as) => $as->post("$base/dokumen"),
+            fn ($as) => $as->patch("$base/realisasi"),
+            fn ($as) => $as->post("$base/selesai"),
+            fn ($as) => $as->post("$base/pengajuan"),
+            fn ($as) => $as->delete("$base/tim/{$people['anggota']->id}"),
+        ];
+        foreach ($requests as $request) {
+            $this->assertOnly(['manajer'], $people, $request);
+        }
+
+        // Manajer terakhir, karena setelah itu tugasnya sudah tidak ada.
+        foreach (collect($people)->except('manajer') as $person) {
+            $this->actingAs($person)->delete("$base/tugas/{$task->id}")->assertForbidden();
+        }
+        $this->actingAs($people['manajer'])->delete("$base/tugas/{$task->id}")->assertRedirect();
+        $this->assertModelMissing($task);
+    }
+
+    public function test_only_assignee_and_manager_change_task_status(): void
+    {
+        [$project, $task, $people] = $this->cast();
+        $this->assertOnly(['manajer', 'anggota'], $people,
+            fn ($as) => $as->patch("/proyek/{$project->id}/tugas/{$task->id}/status", ['status' => 'berjalan']));
+    }
+
+    public function test_who_proposes_projects(): void
+    {
+        [, , $people] = $this->cast();
+        $this->assertOnly(['kepala', 'kepala lain', 'manajer', 'manajer lain'], $people, fn ($as) => $as->post('/proyek'));
+    }
+
+    public function test_who_decides(): void
+    {
+        [$project, , $people] = $this->cast();
+        $change = $this->approval($project, ApprovalType::Anggaran, '5');
+        // Tanpa isian: yang berhak mendapat galat validasi, yang lain 403.
+        $this->assertOnly(['kepala'], $people, fn ($as) => $as->post("/persetujuan/{$change->id}"));
+
+        $new = $this->approval($this->project(['status' => ProjectStatus::Diajukan]), ApprovalType::ProyekBaru);
+        $this->assertOnly(['direksi'], $people, fn ($as) => $as->post("/persetujuan/{$new->id}"));
+    }
+
+    public function test_who_creates_events(): void
+    {
+        [$project, , $people] = $this->cast();
+        $event = ['type' => 'meeting', 'title' => 'Rapat', 'starts_at' => '2026-12-24T09:00', 'ends_at' => '2026-12-24T10:00'];
+
+        $this->assertOnly(['direksi', 'kepala', 'kepala lain'], $people, fn ($as) => $as->post('/kalender', $event));
+        $this->assertOnly(['kepala', 'manajer'], $people,
+            fn ($as) => $as->post('/kalender', $event + ['project_id' => $project->id]));
+    }
+
+    public function test_only_the_creator_deletes_an_event(): void
+    {
+        [, , $people] = $this->cast();
+        $event = CalendarEvent::create(['created_by' => $people['kepala']->id, 'type' => 'event', 'title' => 'X', 'starts_at' => now(), 'ends_at' => now()]);
+        foreach ($people as $name => $person) {
+            if ($name !== 'kepala') {
+                $this->actingAs($person)->delete("/kalender/{$event->id}")->assertForbidden();
+            }
+        }
+        $this->actingAs($people['kepala'])->delete("/kalender/{$event->id}")->assertRedirect();
+        $this->assertModelMissing($event);
+    }
+
+    public function test_items_cannot_be_reached_through_another_project(): void
+    {
+        [$project] = $this->cast();
+        $mine = $this->project(['manager_id' => $project->manager_id]);
+        $task = $this->task($project);
+        $this->actingAs($project->manager)->delete("/proyek/{$mine->id}/tugas/{$task->id}")->assertNotFound();
+        $this->assertModelExists($task);
+    }
+
+    public function test_lists_hide_other_projects(): void
+    {
+        [$project, , $people] = $this->cast();
+        $this->task($project, ['title' => 'Rahasia']);
+        $this->approval($project, ApprovalType::Anggaran, '5');
+
+        foreach (['/', '/proyek', '/tugas', '/kalender', '/persetujuan'] as $url) {
+            $this->actingAs($people['kepala lain'])->get($url)->assertOk()->assertDontSee('Rahasia')->assertDontSee('Gudang');
+        }
+    }
+
+    public function test_hidden_tasks_only_show_as_a_number(): void
+    {
+        [$project, $task, $people] = $this->cast();
+        $elsewhere = $this->project(['unit_id' => $this->unit('Kalla Aspal')->id, 'name' => 'Proyek Lain']);
+        $this->task($elsewhere, ['assignee_id' => $task->assignee_id, 'title' => 'Rahasia']);
+
+        $this->actingAs($people['kepala'])->get('/tugas')->assertDontSee('Rahasia')->assertDontSee('Proyek Lain')
+            ->assertInertia(fn (Page $page) => $page->where('people.0.id', $task->assignee_id)->where('people.0.hidden', 1)->where('people.0.active', 2));
+    }
+
+    public function test_finished_projects_are_read_only(): void
+    {
+        $project = $this->project(['status' => ProjectStatus::Selesai]);
+        $task = $this->task($project, ['status' => TaskStatus::Selesai]);
+        $this->actingAs($project->manager)->post("/proyek/{$project->id}/tugas")->assertForbidden();
+        $this->actingAs($task->assignee)->patch("/proyek/{$project->id}/tugas/{$task->id}/status", ['status' => 'belum'])->assertForbidden();
+    }
+
+    public function test_role_cannot_be_mass_assigned(): void
+    {
+        $this->assertNull((new User)->fill(['role' => 'direksi'])->role);
+    }
+}

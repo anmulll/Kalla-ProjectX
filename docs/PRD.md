@@ -1,0 +1,279 @@
+# PRODUCT REQUIREMENTS DOCUMENT (PRD)
+
+## ProjectX
+
+**STATUS: DRAFT SEMENTARA**
+
+| | |
+| --- | --- |
+| **Nama Produk** | ProjectX – Web Manajemen Proyek Kalla Group |
+| **Versi Dokumen** | v0.1 (Draft Sementara) |
+| **Disusun oleh** | Belum ditentukan, lihat Bab 12 (Pengembang) |
+| **Untuk** | Kalla Group (Klien) |
+| **Tanggal** | 24 Desember 2026 |
+| **Dokumen Terkait** | [Spesifikasi Desain ProjectX – 24 Desember 2026](superpowers/specs/2026-12-24-projectx-design.md) |
+
+---
+
+# 1. Ringkasan Produk (Overview)
+
+Kalla Group menjalankan berbagai jenis proyek di banyak unit bisnis. Saat ini timeline proyek dan tugas setiap individu di dalamnya sulit diketahui. Akibatnya pimpinan sulit memantau perkembangan, tugas tidak terlacak, persetujuan berjalan lambat, dan dokumen proyek tercecer.
+
+ProjectX adalah aplikasi web yang memusatkan pengelolaan proyek seluruh grup dalam satu tempat. Aplikasi ini mencakup ringkasan untuk pimpinan, timeline proyek, tugas per individu, tim, kalender meeting dan event, persetujuan, dokumen, serta feedback. Siklus yang ditangani dimulai dari pengajuan proyek baru sampai proyek selesai. Tahap pertama berupa demo yang berfungsi penuh untuk direksi, sebagai dasar keputusan apakah ProjectX dilanjutkan.
+
+# 2. Tujuan & Sasaran (Goals)
+
+- Memusatkan informasi proyek dari seluruh unit bisnis Kalla Group dalam satu sistem.
+- Memberikan transparansi kepada pimpinan mengenai proyek yang terlambat, berisiko, atau melebihi anggaran.
+- Memperjelas siapa mengerjakan apa dan kapan tenggatnya, di setiap proyek.
+- Mempercepat persetujuan proyek baru, perubahan jadwal, dan perubahan anggaran.
+- Mengurangi dokumen proyek yang tercecer.
+- Menyediakan dasar bagi direksi untuk memutuskan kelanjutan ProjectX.
+
+# 3. Pengguna & Peran (Users & Roles)
+
+- **Direksi :** melihat semua proyek di seluruh unit bisnis, memberi feedback, menyetujui atau menolak proyek baru, dan membuat acara umum.
+- **Kepala Unit :** melihat proyek di unitnya, mengajukan proyek baru, menyetujui atau menolak perubahan jadwal dan anggaran, membuat acara, dan memberi feedback.
+- **Manajer Proyek :** mengelola tugas, tim, dokumen, dan acara pada proyeknya, serta mengajukan proyek baru dan perubahan jadwal atau anggaran.
+- **Anggota :** melihat proyek yang diikuti, memperbarui status tugasnya sendiri, dan memberi feedback.
+- **Pemantau :** melihat progres semua proyek dan memberi feedback, tanpa hak mengubah data lain.
+
+# 4. Ruang Lingkup (Scope)
+
+## 4.1 Termasuk (MVP)
+
+- Login dan hak akses berdasarkan lima peran.
+- Ringkasan kondisi semua proyek per unit bisnis.
+- Pengelolaan proyek, timeline, dan tugas per individu.
+- Pengelolaan tim proyek.
+- Kalender yang memuat meeting, event, dan tenggat tugas.
+- Persetujuan proyek baru, perubahan jadwal, dan perubahan anggaran.
+- Daftar dokumen proyek berupa tautan.
+- Feedback pada proyek.
+- Data contoh dan mode demo untuk presentasi.
+
+## 4.2 Di Luar Lingkup Awal / Fase Lanjutan
+
+Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan kurva-S, ketergantungan antar tugas, SSO, aplikasi ponsel, dan integrasi kalender luar ditunda. Rinciannya ada di Bab 11.
+
+# 5. Asumsi & Batasan (Assumptions & Constraints)
+
+- **Batasan:** tahap ini adalah demo untuk direksi dan diminta siap secepatnya.
+- **Batasan:** nama unit bisnis memakai unit asli, sedangkan proyek, orang, dan angka seluruhnya fiktif dan diberi label "Data contoh".
+- **Batasan:** aplikasi memakai database dan login sungguhan, sesuai pilihan klien.
+- **Batasan:** aplikasi dibangun dengan Laravel, React, dan MySQL, sesuai pilihan klien.
+- **Batasan:** tampilan memakai KALLA Design System yang sudah dibuat klien, dalam mode gelap dan terang.
+- **Asumsi pengembang:** saat demo, aplikasi berjalan di laptop presenter dengan MySQL dari Laragon, sehingga bisa dipakai tanpa internet.
+- **Asumsi pengembang:** dokumen disimpan sebagai tautan ke penyimpanan yang sudah ada, bukan diunggah.
+- **Asumsi pengembang:** akun dibuat melalui data contoh dan tidak ada pendaftaran mandiri.
+- **Asumsi pengembang:** realisasi anggaran diisi manual oleh Manajer Proyek.
+- **Asumsi pengembang:** tampilan diutamakan untuk laptop dan proyektor. Tugas dan kalender tetap nyaman di ponsel.
+- **Asumsi pengembang:** prioritas di Bab 6 ditetapkan pengembang berdasarkan alur demo dan perlu dikonfirmasi klien.
+- **Potensi biaya:** hosting dan database terkelola bila aplikasi dibuka secara online.
+
+# 6. Kebutuhan Fungsional (Functional Requirements)
+
+## 6.1 Semua Peran — Autentikasi
+
+| **ID** | **Kebutuhan Fungsional** | **Prioritas** |
+| --- | --- | --- |
+| **AUTH-1** | Pengguna dapat masuk dengan email dan kata sandi serta keluar dari sistem. | **Wajib** |
+| **AUTH-2** | Sistem membatasi data dan tindakan sesuai peran pengguna, dan memeriksanya di server. | **Wajib** |
+| **AUTH-3** | Sistem menampilkan tombol masuk cepat per peran bila mode demo aktif. | **Wajib** |
+
+## 6.2 Semua Peran — Ringkasan
+
+| **ID** | **Kebutuhan Fungsional** | **Prioritas** |
+| --- | --- | --- |
+| **RKS-1** | Sistem menampilkan jumlah proyek terlambat, proyek melebihi anggaran, dan pengajuan yang menunggu persetujuan. | **Wajib** |
+| **RKS-2** | Sistem menampilkan daftar proyek yang perlu perhatian beserta lama keterlambatan, progres, dan manajernya. | **Wajib** |
+| **RKS-3** | Sistem menampilkan garis waktu semua proyek yang dikelompokkan per unit bisnis. | **Wajib** |
+| **RKS-4** | Pengguna dapat membuka detail proyek langsung dari Ringkasan. | **Wajib** |
+
+## 6.3 Manajer Proyek — Manajemen Proyek
+
+| **ID** | **Kebutuhan Fungsional** | **Prioritas** |
+| --- | --- | --- |
+| **PRJ-1** | Pengguna dapat melihat daftar proyek sesuai hak aksesnya. | **Wajib** |
+| **PRJ-2** | Pengguna dapat menyaring proyek berdasarkan unit bisnis dan kondisi. | **Penting** |
+| **PRJ-3** | Sistem menampilkan kondisi, progres, jadwal, anggaran, realisasi, dan manajer pada detail proyek. | **Wajib** |
+| **PRJ-4** | Sistem menampilkan timeline tugas per tahap dengan penanggung jawab, garis hari ini, dan tenggat proyek. | **Wajib** |
+| **PRJ-5** | Sistem menghitung progres dari jumlah tugas selesai dibagi seluruh tugas. | **Wajib** |
+| **PRJ-6** | Sistem menandai proyek terlambat bila tenggat proyek atau tenggat salah satu tugas yang belum selesai sudah lewat. | **Wajib** |
+| **PRJ-7** | Sistem menandai proyek berisiko bila tidak terlambat tetapi memiliki tugas terhambat. | **Wajib** |
+| **PRJ-8** | Manajer Proyek dapat memperbarui realisasi anggaran. | **Penting** |
+| **PRJ-9** | Manajer Proyek dapat menandai proyek selesai bila semua tugasnya selesai. | **Penting** |
+
+## 6.4 Manajer Proyek & Anggota — Manajemen Tugas
+
+| **ID** | **Kebutuhan Fungsional** | **Prioritas** |
+| --- | --- | --- |
+| **TGS-1** | Manajer Proyek dapat menambah, mengubah, dan menghapus tugas pada proyeknya. | **Wajib** |
+| **TGS-2** | Setiap tugas memiliki satu penanggung jawab, tahap, tanggal mulai, tenggat, dan status. | **Wajib** |
+| **TGS-3** | Anggota dapat mengubah status tugasnya sendiri menjadi "Belum mulai", "Berjalan", "Terhambat", atau "Selesai". | **Wajib** |
+| **TGS-4** | Sistem mewajibkan alasan bila tugas ditandai "Terhambat". | **Wajib** |
+| **TGS-5** | Sistem menampilkan tugas per individu dari semua proyek yang boleh dilihat pengguna. | **Wajib** |
+| **TGS-6** | Sistem menandai individu yang kelebihan beban, yaitu memiliki 5 atau lebih tugas aktif pada minggu berjalan. | **Penting** |
+| **TGS-7** | Sistem menolak tenggat tugas yang melewati tenggat proyek. | **Wajib** |
+
+## 6.5 Manajer Proyek — Manajemen Tim
+
+| **ID** | **Kebutuhan Fungsional** | **Prioritas** |
+| --- | --- | --- |
+| **TIM-1** | Pengguna dapat melihat anggota tim proyek dan jumlah tugas masing-masing. | **Wajib** |
+| **TIM-2** | Manajer Proyek dapat menambah dan mengeluarkan anggota tim. | **Wajib** |
+| **TIM-3** | Sistem menolak pengeluaran anggota yang masih memegang tugas belum selesai. | **Wajib** |
+
+## 6.6 Semua Peran — Kalender & Meeting
+
+| **ID** | **Kebutuhan Fungsional** | **Prioritas** |
+| --- | --- | --- |
+| **KAL-1** | Sistem menampilkan meeting, event, dan tenggat tugas dalam kalender bulanan. | **Wajib** |
+| **KAL-2** | Direksi, Kepala Unit, dan Manajer Proyek dapat membuat meeting atau event sesuai kewenangannya. | **Wajib** |
+| **KAL-3** | Setiap acara memuat judul, jenis, waktu, lokasi, dan peserta. | **Wajib** |
+
+## 6.7 Direksi & Kepala Unit — Persetujuan
+
+| **ID** | **Kebutuhan Fungsional** | **Prioritas** |
+| --- | --- | --- |
+| **APR-1** | Kepala Unit dan Manajer Proyek dapat mengajukan proyek baru. | **Wajib** |
+| **APR-2** | Direksi dapat menyetujui atau menolak proyek baru. | **Wajib** |
+| **APR-3** | Manajer Proyek dapat mengajukan perubahan jadwal atau anggaran disertai alasan. | **Wajib** |
+| **APR-4** | Kepala Unit dapat menyetujui atau menolak perubahan jadwal dan anggaran di unitnya. | **Wajib** |
+| **APR-5** | Sistem memperbarui jadwal proyek dan tugas yang belum selesai segera setelah perubahan jadwal disetujui. | **Wajib** |
+| **APR-6** | Sistem mewajibkan catatan pada setiap penolakan. | **Wajib** |
+| **APR-7** | Sistem menampilkan riwayat pengajuan beserta nilai lama, nilai baru, pemutus, dan waktunya. | **Wajib** |
+
+## 6.8 Manajer Proyek — Dokumen
+
+| **ID** | **Kebutuhan Fungsional** | **Prioritas** |
+| --- | --- | --- |
+| **DOK-1** | Pengguna dapat melihat daftar dokumen proyek dan membuka tautannya. | **Wajib** |
+| **DOK-2** | Manajer Proyek dapat menambah dan menghapus tautan dokumen. | **Wajib** |
+
+## 6.9 Semua Peran — Feedback
+
+| **ID** | **Kebutuhan Fungsional** | **Prioritas** |
+| --- | --- | --- |
+| **FDB-1** | Pengguna dapat menulis feedback pada proyek yang boleh dilihatnya. | **Wajib** |
+| **FDB-2** | Sistem menampilkan feedback beserta penulis, peran, dan waktunya, dengan yang terbaru di atas. | **Wajib** |
+
+## 6.10 Direksi — Mode Demo
+
+| **ID** | **Kebutuhan Fungsional** | **Prioritas** |
+| --- | --- | --- |
+| **DEMO-1** | Sistem menampilkan label "Data contoh" di setiap layar. | **Wajib** |
+| **DEMO-2** | Direksi dapat mengembalikan data contoh ke kondisi awal saat mode demo aktif. | **Penting** |
+
+# 7. Alur Pengguna Utama (Key User Flows)
+
+## 7.1 Menelusuri Proyek Terlambat
+
+1. Direksi masuk dan melihat proyek berkondisi "Terlambat" di Ringkasan.
+2. Direksi membuka proyek tersebut dan melihat timeline.
+3. Direksi menemukan tugas berstatus "Terhambat" beserta alasan dan penanggung jawabnya.
+4. Direksi menulis feedback pada proyek.
+
+## 7.2 Perubahan Jadwal
+
+1. Manajer Proyek membaca feedback dan mengajukan tenggat baru disertai alasan. Pengajuan berstatus "Menunggu".
+2. Kepala Unit membuka Persetujuan dan membandingkan tenggat lama dengan tenggat baru.
+3. Kepala Unit menyetujui. Pengajuan berstatus "Disetujui".
+4. Sistem memundurkan tenggat proyek dan tugas yang belum selesai.
+5. Direksi melihat timeline yang sudah diperbarui.
+
+## 7.3 Pengajuan Proyek Baru
+
+1. Kepala Unit atau Manajer Proyek mengisi data proyek dan mengirimkannya. Proyek berstatus "Diajukan".
+2. Direksi memeriksa pengajuan dan menyetujuinya. Proyek berstatus "Berjalan".
+3. Manajer Proyek menyusun tim dan tugas.
+
+## 7.4 Memperbarui Tugas
+
+1. Anggota membuka menu Tugas dan melihat tugasnya sendiri.
+2. Anggota mengubah status tugas. Bila "Terhambat", ia mengisi alasannya.
+3. Sistem memperbarui progres dan kondisi proyek.
+
+## 7.5 Penolakan Pengajuan
+
+1. Pihak yang berwenang membuka pengajuan dan memilih menolak.
+2. Sistem meminta catatan penolakan.
+3. Pengajuan berstatus "Ditolak". Pada perubahan jadwal atau anggaran, data proyek tidak berubah. Pada proyek baru, proyek berstatus "Ditolak".
+
+# 8. Model Data (High-Level)
+
+| **Entitas** | **Field Utama** | **Keterangan** |
+| --- | --- | --- |
+| **unit** | id, name, sector | Unit bisnis pemilik proyek |
+| **user** | id, name, email, role, unit_id | Akun pengguna dengan satu peran |
+| **project** | id, name, description, unit_id, manager_id, status, start_date, end_date, budget, spent | Status: diajukan, berjalan, selesai, ditolak |
+| **project_member** | project_id, user_id | Keanggotaan tim proyek |
+| **task** | id, project_id, phase, title, assignee_id, start_date, due_date, status, blocked_reason, [depends_on] | Satu penanggung jawab per tugas |
+| **event** | id, project_id, type, title, starts_at, ends_at, location, created_by | Meeting atau event, project_id kosong untuk acara umum |
+| **event_attendee** | event_id, user_id | Peserta acara |
+| **approval** | id, type, project_id, requested_by, reason, old_value, new_value, status, decided_by, note, decided_at | Jenis: proyek baru, jadwal, anggaran |
+| **document** | id, project_id, name, kind, url, added_by, [file_key] | Tautan ke berkas di penyimpanan lain |
+| **feedback** | id, project_id, author_id, body, created_at | Komentar pada proyek |
+
+**Catatan:** field dalam [tanda kurung siku] merupakan bagian dari fitur usulan/Fase Lanjutan (Bab 11).
+
+# 9. Kebutuhan Non-Fungsional (Non-Functional Requirements)
+
+- **Keamanan & hak akses :** setiap pembacaan dan perubahan data diperiksa di server. Kata sandi disimpan dalam bentuk hash. Mode demo wajib dimatikan bila aplikasi dibuka ke internet.
+- **Ketahanan koneksi :** aplikasi dapat didemokan tanpa internet.
+- **Kesegaran data :** perubahan dari satu perangkat muncul di perangkat lain dalam waktu sekitar 15 detik.
+- **Integritas data :** keputusan persetujuan dan akibatnya disimpan sekaligus, dan tidak dapat diputuskan dua kali.
+- **Responsivitas :** nyaman di laptop dan proyektor. Tugas dan kalender juga nyaman di ponsel.
+- **Aksesibilitas :** kondisi disampaikan dengan teks selain warna, dapat dipakai dengan keyboard, dan kontras memenuhi WCAG AA.
+- **Bahasa & waktu :** antarmuka berbahasa Indonesia dan waktu ditampilkan dalam WITA.
+
+# 10. Integrasi Pihak Ketiga
+
+Tidak ada integrasi pada MVP. Sistem berdiri sendiri, dan tautan dokumen hanya mengarah ke berkas di penyimpanan yang sudah ada.
+
+# 11. Fitur Usulan / Fase Lanjutan
+
+Fitur berikut diusulkan pengembang dan belum dibahas rinci dengan klien.
+
+- **Unggah berkas.** Dokumen dapat disimpan langsung di ProjectX, melengkapi daftar tautan pada MVP.
+- **Impor Excel.** Data proyek yang sudah ada dapat dipindahkan tanpa input ulang.
+- **Notifikasi.** Pengguna diberi tahu saat ada tugas baru, tenggat yang mendekat, atau pengajuan yang menunggu.
+- **Pengelolaan akun.** Administrator dapat menambah pengguna serta mengatur peran dan unitnya.
+- **SSO.** Karyawan dapat masuk dengan akun perusahaan.
+- **Ketergantungan antar tugas.** Keterlambatan satu tugas dapat terlihat dampaknya pada tugas berikutnya.
+- **RAB rinci dan kurva-S.** Kebutuhan khusus untuk proyek konstruksi.
+- **Integrasi kalender luar.** Meeting tersambung dengan kalender yang dipakai karyawan.
+- **Aplikasi ponsel.** Akses lebih mudah bagi tim lapangan.
+
+# 12. Pertanyaan Terbuka / TBD
+
+- Siapa nama pengembang yang dicantumkan sebagai penyusun dokumen ini?
+- Apakah nama unit bisnis di data contoh sudah benar: Bumi Karsa, Kalla Aspal, Kalla Toyota, Kalla Inti Karsa, Malea Energi, dan Bumi Logistik Utama?
+- Apakah ProjectX nama final, dan apakah tanda K di KALLA Design System sudah boleh dipakai sebagai logo?
+- Kapan tanggal presentasi kepada direksi? Sejauh ini hanya disebutkan "secepatnya".
+- Apakah pembagian kewenangan persetujuan sudah sesuai aturan Kalla? Apakah diperlukan persetujuan bertingkat berdasarkan nilai anggaran?
+- Apakah Pemantau boleh melihat semua proyek, atau hanya proyek tertentu?
+- Apakah batas 5 tugas aktif tepat sebagai tanda kelebihan beban?
+- Di mana proyek dicatat saat ini, dan apakah data lamanya perlu dipindahkan?
+- Di mana dokumen proyek disimpan saat ini?
+- Bila dilanjutkan, di mana aplikasi di-hosting, berapa anggarannya, dan adakah kebijakan keamanan data yang harus dipenuhi?
+- Berapa perkiraan jumlah pengguna dan proyek bila dipakai seluruh grup?
+
+# 13. Glosarium
+
+- **Unit Bisnis :** perusahaan di dalam Kalla Group. Setiap proyek dimiliki satu unit bisnis.
+- **Proyek :** pekerjaan dengan jadwal, anggaran, satu manajer, dan tim.
+- **Tugas :** pekerjaan dalam satu proyek dengan satu penanggung jawab dan tenggat.
+- **Tahap :** pengelompokan tugas di dalam timeline.
+- **Timeline :** tampilan jadwal proyek dan tugas pada garis waktu.
+- **Acara :** meeting atau event di kalender.
+- **Pengajuan :** permintaan persetujuan untuk proyek baru, perubahan jadwal, atau perubahan anggaran.
+- **Realisasi :** biaya proyek yang sudah terpakai.
+- **Terhambat :** status tugas yang tidak bisa dilanjutkan karena suatu kendala.
+- **MVP :** versi awal dengan fitur minimum yang sudah dapat dipakai.
+- **SSO :** masuk ke banyak aplikasi dengan satu akun perusahaan.
+- **WITA :** Waktu Indonesia Tengah.
+
+---
+
+*Dokumen ini merupakan draft sementara dan dapat berubah seiring pembahasan lebih lanjut dengan klien.*

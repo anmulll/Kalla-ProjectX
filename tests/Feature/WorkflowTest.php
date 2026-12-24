@@ -1,0 +1,160 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ApprovalStatus;
+use App\Enums\ApprovalType;
+use App\Enums\ProjectStatus;
+use App\Enums\Role;
+use App\Enums\TaskStatus;
+use App\Models\Approval;
+use App\Models\CalendarEvent;
+use App\Models\Project;
+use Tests\TestCase;
+
+class WorkflowTest extends TestCase
+{
+    public function test_login_logout_and_throttle(): void
+    {
+        $user = $this->user(Role::Direksi);
+        $this->post('/masuk', ['email' => $user->email, 'password' => 'salah'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+        $this->post('/masuk', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/');
+        $this->assertAuthenticatedAs($user);
+        $this->post('/keluar')->assertRedirect('/masuk');
+        $this->assertGuest();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/masuk', ['email' => $user->email, 'password' => 'salah']);
+        }
+        $this->post('/masuk', ['email' => $user->email, 'password' => 'password'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_manager_proposes_a_project_for_their_own_unit(): void
+    {
+        $manager = $this->user(Role::Manajer, $this->unit());
+        $this->actingAs($manager)->post('/proyek', [
+            'name' => 'Jembatan', 'start_date' => '2027-01-01', 'end_date' => '2027-06-01', 'budget' => 500, 'reason' => 'Perlu',
+            'manager_id' => $this->user(Role::Manajer)->id, 'unit_id' => 999, 'status' => 'berjalan',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $project = Project::sole();
+        $this->assertSame([$manager->id, $manager->unit_id, ProjectStatus::Diajukan], [$project->manager_id, $project->unit_id, $project->status]);
+        $this->assertTrue($project->members->contains($manager));
+        $this->assertSame(ApprovalType::ProyekBaru, Approval::sole()->type);
+    }
+
+    public function test_unit_head_picks_a_manager_from_their_unit(): void
+    {
+        $head = $this->user(Role::KepalaUnit, $this->unit());
+        $form = ['name' => 'Jembatan', 'start_date' => '2027-01-01', 'end_date' => '2027-06-01', 'budget' => 500, 'reason' => 'Perlu'];
+        $outsider = $this->user(Role::Manajer, $this->unit('Kalla Aspal'));
+
+        $this->actingAs($head)->post('/proyek', $form)->assertSessionHasErrors('manager_id');
+        $this->post('/proyek', $form + ['manager_id' => $outsider->id])->assertSessionHasErrors('manager_id');
+        $this->post('/proyek', $form + ['manager_id' => $this->user(Role::Manajer, $this->unit())->id])->assertSessionHasNoErrors();
+    }
+
+    public function test_task_dates_stay_inside_the_project(): void
+    {
+        $project = $this->project();
+        $form = ['phase' => 'Awal', 'title' => 'Ukur', 'assignee_id' => $project->manager_id, 'start_date' => '2026-12-05', 'due_date' => '2027-01-31'];
+        $this->actingAs($project->manager)->post("/proyek/{$project->id}/tugas", $form)->assertSessionHasNoErrors();
+        $this->post("/proyek/{$project->id}/tugas", ['due_date' => '2027-02-01'] + $form)->assertSessionHasErrors('due_date');
+        $this->post("/proyek/{$project->id}/tugas", ['due_date' => '2026-12-04'] + $form)->assertSessionHasErrors('due_date');
+        $this->post("/proyek/{$project->id}/tugas", ['start_date' => '2026-11-30'] + $form)->assertSessionHasErrors('start_date');
+        $this->post("/proyek/{$project->id}/tugas", ['assignee_id' => $this->user(Role::Anggota)->id] + $form)->assertSessionHasErrors('assignee_id');
+        $this->assertSame(1, $project->tasks()->count());
+    }
+
+    public function test_blocked_needs_a_reason_and_clears_it_afterwards(): void
+    {
+        $task = $this->task($project = $this->project());
+        $url = "/proyek/{$project->id}/tugas/{$task->id}/status";
+        $this->actingAs($task->assignee)->patch($url, ['status' => 'terhambat'])->assertSessionHasErrors('blocked_reason');
+        $this->patch($url, ['status' => 'terhambat', 'blocked_reason' => 'Izin'])->assertSessionHasNoErrors();
+        $this->assertSame('Izin', $task->fresh()->blocked_reason);
+        $this->patch($url, ['status' => 'berjalan', 'blocked_reason' => 'Izin']);
+        $this->assertNull($task->fresh()->blocked_reason);
+    }
+
+    public function test_member_with_open_tasks_or_manager_cannot_be_removed(): void
+    {
+        $task = $this->task($project = $this->project());
+        $this->actingAs($project->manager)->delete("/proyek/{$project->id}/tim/{$task->assignee_id}")->assertSessionHasErrors('member');
+        $this->delete("/proyek/{$project->id}/tim/{$project->manager_id}")->assertSessionHasErrors('member');
+        $task->update(['status' => TaskStatus::Selesai]);
+        $this->delete("/proyek/{$project->id}/tim/{$task->assignee_id}")->assertSessionHasNoErrors();
+        $this->assertSame(1, $project->members()->count());
+    }
+
+    public function test_only_project_people_join_a_team(): void
+    {
+        $project = $this->project();
+        $this->actingAs($project->manager);
+        $this->post("/proyek/{$project->id}/tim", ['user_id' => $this->user(Role::Direksi)->id])->assertSessionHasErrors('user_id');
+        $this->post("/proyek/{$project->id}/tim", ['user_id' => $this->user(Role::Anggota)->id])->assertSessionHasNoErrors();
+    }
+
+    public function test_project_completes_only_when_every_task_is_done(): void
+    {
+        $project = $this->project();
+        $this->actingAs($project->manager)->post("/proyek/{$project->id}/selesai")->assertSessionHasErrors('project');
+        $task = $this->task($project);
+        $this->post("/proyek/{$project->id}/selesai")->assertSessionHasErrors('project');
+        $task->update(['status' => TaskStatus::Selesai]);
+        $this->post("/proyek/{$project->id}/selesai")->assertSessionHasNoErrors();
+        $this->assertSame(ProjectStatus::Selesai, $project->fresh()->status);
+    }
+
+    public function test_change_requests(): void
+    {
+        $project = $this->project();
+        $url = "/proyek/{$project->id}/pengajuan";
+        $this->actingAs($project->manager);
+        $this->post($url, ['type' => 'jadwal', 'new_value' => '2027-01-31', 'reason' => 'x'])->assertSessionHasErrors('new_value');
+        $this->post($url, ['type' => 'anggaran', 'new_value' => '1000000', 'reason' => 'x'])->assertSessionHasErrors('new_value');
+        $this->post($url, ['type' => 'proyek_baru', 'new_value' => '1', 'reason' => 'x'])->assertSessionHasErrors('type');
+        $this->post($url, ['type' => 'jadwal', 'new_value' => '2027-02-10', 'reason' => 'Hujan'])->assertSessionHasNoErrors();
+        $this->post($url, ['type' => 'jadwal', 'new_value' => '2027-02-20', 'reason' => 'Lagi'])->assertSessionHasErrors('type');
+        $this->post($url, ['type' => 'anggaran', 'new_value' => '2000000', 'reason' => 'Harga'])->assertSessionHasNoErrors();
+
+        $request = Approval::where('type', 'jadwal')->sole();
+        $this->assertSame(['2027-01-31', '2027-02-10'], [$request->old_value, $request->new_value]);
+    }
+
+    public function test_deciding_through_the_page(): void
+    {
+        $project = $this->project();
+        $approval = $this->approval($project, ApprovalType::Jadwal, '2027-02-10');
+        $this->actingAs($this->user(Role::KepalaUnit, $project->unit));
+        $this->post("/persetujuan/{$approval->id}", ['approve' => false])->assertSessionHasErrors('note');
+        $this->post("/persetujuan/{$approval->id}", ['approve' => true])->assertSessionHasNoErrors();
+        $this->assertSame(ApprovalStatus::Disetujui, $approval->fresh()->status);
+        $this->post("/persetujuan/{$approval->id}", ['approve' => false, 'note' => 'Tidak'])->assertSessionHasErrors('approval');
+    }
+
+    public function test_document_links_must_be_web_addresses(): void
+    {
+        $project = $this->project();
+        $url = "/proyek/{$project->id}/dokumen";
+        $this->actingAs($project->manager);
+        foreach (['javascript:alert(1)', 'data:text/html,x', 'file:///c:/x'] as $bad) {
+            $this->post($url, ['name' => 'X', 'kind' => 'Kontrak', 'url' => $bad])->assertSessionHasErrors('url');
+        }
+        $this->post($url, ['name' => 'X', 'kind' => 'Kontrak', 'url' => 'https://contoh.test/a'])->assertSessionHasNoErrors();
+    }
+
+    public function test_events(): void
+    {
+        $head = $this->user(Role::KepalaUnit, $this->unit());
+        $form = ['type' => 'meeting', 'title' => 'Rapat', 'starts_at' => '2026-12-24T09:00', 'ends_at' => '2026-12-24T08:00', 'attendees' => [$head->id]];
+        $this->actingAs($head)->post('/kalender', $form)->assertSessionHasErrors('ends_at');
+        $this->post('/kalender', ['ends_at' => '2026-12-24T10:00'] + $form)->assertSessionHasNoErrors();
+        $this->assertSame('2026-12-24 09:00', CalendarEvent::sole()->starts_at->format('Y-m-d H:i'));
+        $this->get('/kalender?bulan=2026-12')->assertSee('Rapat');
+        $this->get('/kalender?bulan=2026-10')->assertOk()->assertDontSee('Rapat');
+        $this->get('/kalender?bulan=ngawur')->assertOk();
+    }
+}

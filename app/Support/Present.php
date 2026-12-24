@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Approval;
+use App\Models\CalendarEvent;
+use App\Models\Project;
+use App\Models\Task;
+use App\Models\User;
+
+/** Bentuk data yang dikirim ke halaman. Hanya kolom di sini yang sampai ke browser. */
+class Present
+{
+    public static function person(User $user): array
+    {
+        return ['id' => $user->id, 'name' => $user->name, 'role' => $user->role->label()];
+    }
+
+    /** Butuh Project::withHealth() serta relasi unit dan manager. */
+    public static function project(Project $project): array
+    {
+        return [
+            'id' => $project->id,
+            'name' => $project->name,
+            'unit' => $project->unit->name,
+            'manager' => $project->manager->name,
+            'status' => $project->status->value,
+            'condition' => $project->condition(),
+            'daysLate' => $project->daysLate(),
+            'progress' => $project->progress(),
+            'tasks' => $project->tasks_count,
+            'done' => $project->done_count,
+            'blocked' => $project->blocked_count,
+            'start' => $project->start_date->toDateString(),
+            'end' => $project->end_date->toDateString(),
+            'budget' => $project->budget,
+            'spent' => $project->spent,
+            'overBudget' => $project->overBudget(),
+        ];
+    }
+
+    public static function task(Task $task, User $viewer): array
+    {
+        return [
+            'id' => $task->id,
+            'projectId' => $task->project_id,
+            'project' => $task->project->name,
+            'phase' => $task->phase,
+            'title' => $task->title,
+            'assigneeId' => $task->assignee_id,
+            'assignee' => $task->assignee->name,
+            'start' => $task->start_date->toDateString(),
+            'due' => $task->due_date->toDateString(),
+            'status' => $task->status->value,
+            'reason' => $task->blocked_reason,
+            'canUpdate' => $viewer->can('updateStatus', $task),
+        ];
+    }
+
+    public static function event(CalendarEvent $event, User $viewer): array
+    {
+        return [
+            'id' => $event->id,
+            'type' => $event->type,
+            'title' => $event->title,
+            'start' => $event->starts_at->format('Y-m-d H:i'),
+            'end' => $event->ends_at->format('Y-m-d H:i'),
+            'location' => $event->location,
+            // Undangan tidak membuka nama proyek yang tidak boleh dilihat.
+            'project' => $event->project && $viewer->can('view', $event->project) ? $event->project->only('id', 'name') : null,
+            'creator' => $event->creator->name,
+            'attendees' => $event->attendees->pluck('name'),
+            'canDelete' => $viewer->can('delete', $event),
+        ];
+    }
+
+    public static function approval(Approval $approval, User $viewer): array
+    {
+        return [
+            'id' => $approval->id,
+            'type' => $approval->type->value,
+            'status' => $approval->status->value,
+            'projectId' => $approval->project_id,
+            'project' => $approval->project->name,
+            'unit' => $approval->project->unit->name,
+            'start' => $approval->project->start_date->toDateString(),
+            'end' => $approval->project->end_date->toDateString(),
+            'budget' => $approval->project->budget,
+            'old' => $approval->old_value,
+            'new' => $approval->new_value,
+            'reason' => $approval->reason,
+            'requester' => $approval->requester->name,
+            'requestedAt' => $approval->created_at->format('Y-m-d H:i'),
+            'decider' => $approval->decider?->name,
+            'decidedAt' => $approval->decided_at?->format('Y-m-d H:i'),
+            'note' => $approval->note,
+            'canDecide' => $approval->status->value === 'menunggu' && $viewer->can('decide', $approval),
+        ];
+    }
+}

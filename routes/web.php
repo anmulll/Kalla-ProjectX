@@ -1,0 +1,52 @@
+<?php
+
+use App\Http\Controllers\ApprovalController;
+use App\Http\Controllers\CalendarController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DemoController;
+use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\FeedbackController;
+use App\Http\Controllers\LoginController;
+use App\Http\Controllers\MemberController;
+use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\TaskController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('guest')->group(function () {
+    Route::get('/masuk', [LoginController::class, 'create'])->name('login');
+    Route::post('/masuk', [LoginController::class, 'store']);
+});
+// Di luar guest supaya presenter bisa langsung berganti peran.
+Route::post('/demo/masuk', [LoginController::class, 'quick']);
+
+Route::middleware('auth')->group(function () {
+    Route::post('/keluar', [LoginController::class, 'destroy']);
+    Route::post('/demo/reset', [DemoController::class, 'reset']);
+
+    Route::get('/', DashboardController::class);
+    Route::get('/proyek', [ProjectController::class, 'index']);
+    Route::post('/proyek', [ProjectController::class, 'store']);
+    Route::get('/tugas', [TaskController::class, 'index']);
+    Route::get('/kalender', [CalendarController::class, 'index']);
+    Route::post('/kalender', [CalendarController::class, 'store']);
+    Route::delete('/kalender/{event}', [CalendarController::class, 'destroy']);
+    Route::get('/persetujuan', [ApprovalController::class, 'index']);
+    Route::post('/persetujuan/{approval}', [ApprovalController::class, 'decide']);
+
+    // scopeBindings: tugas, anggota, dan dokumen harus milik proyek di alamatnya.
+    Route::prefix('/proyek/{project}')->scopeBindings()->group(function () {
+        Route::get('/', [ProjectController::class, 'show']);
+        Route::patch('/realisasi', [ProjectController::class, 'updateSpent']);
+        Route::post('/selesai', [ProjectController::class, 'complete']);
+        Route::post('/pengajuan', [ApprovalController::class, 'store']);
+        Route::post('/feedback', FeedbackController::class);
+        Route::post('/tugas', [TaskController::class, 'store']);
+        Route::put('/tugas/{task}', [TaskController::class, 'update']);
+        Route::delete('/tugas/{task}', [TaskController::class, 'destroy']);
+        Route::patch('/tugas/{task}/status', [TaskController::class, 'status']);
+        Route::post('/tim', [MemberController::class, 'store']);
+        Route::delete('/tim/{member}', [MemberController::class, 'destroy']);
+        Route::post('/dokumen', [DocumentController::class, 'store']);
+        Route::delete('/dokumen/{document}', [DocumentController::class, 'destroy']);
+    });
+});

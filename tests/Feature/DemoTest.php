@@ -1,0 +1,101 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ProjectStatus;
+use App\Models\Project;
+use App\Models\Task;
+use App\Models\User;
+use App\Support\DemoData;
+use Inertia\Testing\AssertableInertia as Page;
+use Tests\TestCase;
+
+class DemoTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['projectx.demo' => true]);
+        DemoData::seed();
+    }
+
+    private function as(string $name): static
+    {
+        return $this->actingAs(User::where('email', "$name@projectx.test")->sole());
+    }
+
+    public function test_sample_data_always_shows_every_condition(): void
+    {
+        foreach (['2026-12-23', '2027-03-01', '2028-02-29'] as $day) {
+            $this->travelTo("$day 09:00:00");
+            DemoData::reset();
+            $projects = Project::withHealth()->get();
+            $this->assertEqualsCanonicalizing(['terlambat', 'berisiko', 'sesuai'], $projects->map->condition()->filter()->unique()->all());
+            $this->assertTrue($projects->contains(fn ($p) => $p->overBudget()));
+            $this->assertSame(12, $projects->firstWhere('name', 'Gudang Distribusi Kariango')->daysLate());
+        }
+    }
+
+    public function test_sample_tasks_obey_the_date_rules(): void
+    {
+        foreach (Task::with('project.members')->get() as $task) {
+            $this->assertTrue($task->start_date->gte($task->project->start_date), $task->title);
+            $this->assertTrue($task->due_date->lte($task->project->end_date) && $task->due_date->gte($task->start_date), $task->title);
+            $this->assertTrue($task->project->members->contains($task->assignee_id), $task->title);
+        }
+    }
+
+    public function test_someone_is_overloaded(): void
+    {
+        $this->as('syamsul')->get('/tugas')->assertInertia(fn (Page $page) => $page
+            ->where('people.0.name', 'Irfan Maulana')->where('people.0.active', fn ($n) => $n >= Task::OVERLOAD));
+    }
+
+    public function test_the_demo_story(): void
+    {
+        $id = Project::where('name', 'Gudang Distribusi Kariango')->value('id');
+        $this->as('nurhayati')->post("/proyek/$id/feedback", ['body' => 'Apa rencananya?'])->assertSessionHasNoErrors();
+        $this->as('rahmat')->get("/proyek/$id")->assertSee('Apa rencananya?');
+        $this->post("/proyek/$id/pengajuan", ['type' => 'jadwal', 'new_value' => today()->addDays(56)->toDateString(), 'reason' => 'Baja terlambat'])
+            ->assertSessionHasNoErrors();
+        $approval = Project::find($id)->approvals()->sole();
+        $this->as('syamsul')->post("/persetujuan/{$approval->id}", ['approve' => true])->assertSessionHasNoErrors();
+        $this->as('nurhayati')->get("/proyek/$id")->assertInertia(fn (Page $page) => $page
+            ->where('project.condition', 'berisiko')->where('project.end', today()->addDays(56)->toDateString()));
+    }
+
+    public function test_quick_login_follows_demo_mode(): void
+    {
+        foreach (DemoData::QUICK_LOGIN as $email) {
+            $this->post('/demo/masuk', ['email' => $email])->assertRedirect('/');
+            $this->assertAuthenticatedAs(User::where('email', $email)->sole());
+        }
+        $this->post('/demo/masuk', ['email' => 'hasnah@projectx.test'])->assertSessionHasErrors('email');
+
+        config(['projectx.demo' => false]);
+        $this->post('/demo/masuk', ['email' => DemoData::QUICK_LOGIN[0]])->assertNotFound();
+        $this->as('nurhayati')->post('/demo/reset')->assertNotFound();
+        auth()->logout();
+        $this->get('/masuk')->assertInertia(fn (Page $page) => $page->where('accounts', []));
+    }
+
+    public function test_only_direksi_resets_and_stays_logged_in(): void
+    {
+        Project::query()->update(['status' => ProjectStatus::Selesai]);
+        $this->as('syamsul')->post('/demo/reset')->assertForbidden();
+        $this->as('nurhayati')->post('/demo/reset')->assertRedirect('/');
+        $this->get('/')->assertOk();
+        $this->assertSame(10, Project::count());
+        $this->assertSame(8, Project::where('status', ProjectStatus::Berjalan)->count());
+    }
+
+    public function test_every_role_opens_every_screen(): void
+    {
+        $id = Project::where('name', 'Gudang Distribusi Kariango')->value('id');
+        foreach (['nurhayati', 'syamsul', 'rahmat', 'irfan', 'ridwan'] as $name) {
+            foreach (['/', '/proyek', "/proyek/$id", '/tugas', '/kalender', '/persetujuan'] as $url) {
+                $this->as($name)->get($url)->assertOk();
+            }
+        }
+    }
+}

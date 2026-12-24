@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\ProjectStatus;
+use App\Enums\Role;
+use App\Models\CalendarEvent;
+use App\Models\Project;
+use App\Models\Task;
+use App\Models\User;
+use App\Support\Present;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class CalendarController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        $user = $request->user();
+        $asked = $request->query('bulan');
+        $month = is_string($asked) && preg_match('/^20\d\d-(0[1-9]|1[0-2])$/', $asked)
+            ? Carbon::parse("$asked-01") : today()->startOfMonth();
+        // Kotak kalender selalu mulai Senin dan berakhir Minggu.
+        $from = $month->copy()->startOfWeek();
+        $to = $month->copy()->endOfMonth()->endOfWeek();
+
+        $projects = Project::visibleTo($user)->where('status', ProjectStatus::Berjalan)->orderBy('name')->get()
+            ->filter(fn (Project $p) => $user->can('addEvent', $p))->values();
+        $general = $user->can('create', CalendarEvent::class);
+
+        return Inertia::render('calendar', [
+            'month' => $month->format('Y-m'),
+            'events' => CalendarEvent::visibleTo($user)->where('starts_at', '<=', $to)->where('ends_at', '>=', $from)
+                ->with(['project', 'creator', 'attendees'])->orderBy('starts_at')->get()
+                ->map(fn (CalendarEvent $e) => Present::event($e, $user)),
+            'deadlines' => Task::open()->whereBetween('due_date', [$from, $to])
+                ->whereHas('project', fn ($q) => $q->visibleTo($user))
+                ->when($user->role === Role::Anggota, fn ($q) => $q->where('assignee_id', $user->id))
+                ->with(['project', 'assignee'])->orderBy('due_date')->get()
+                ->map(fn (Task $t) => Present::task($t, $user)),
+            'projects' => $projects->map->only('id', 'name'),
+            'canCreateGeneral' => $general,
+            'people' => $general || $projects->isNotEmpty() ? User::orderBy('name')->get()->map(Present::person(...)) : [],
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        if ($request->filled('project_id')) {
+            Gate::authorize('addEvent', Project::findOrFail($request->integer('project_id')));
+        } else {
+            Gate::authorize('create', CalendarEvent::class);
+        }
+
+        $data = $request->validate([
+            'project_id' => 'nullable|integer',
+            'type' => ['required', Rule::in(['meeting', 'event'])],
+            'title' => 'required|string|max:255',
+            'starts_at' => 'required|date_format:Y-m-d\TH:i|after:2000-01-01|before:2100-01-01',
+            'ends_at' => 'required|date_format:Y-m-d\TH:i|after:starts_at|before:2100-01-01',
+            'location' => 'nullable|string|max:255',
+            'attendees' => 'array|max:200',
+            'attendees.*' => 'integer|exists:users,id',
+        ]);
+
+        DB::transaction(function () use ($data, $request) {
+            $event = CalendarEvent::create([...collect($data)->except('attendees'), 'created_by' => $request->user()->id]);
+            $event->attendees()->sync($data['attendees'] ?? []);
+        });
+
+        return back()->with('message', 'Acara ditambahkan ke kalender.');
+    }
+
+    public function destroy(CalendarEvent $event): RedirectResponse
+    {
+        Gate::authorize('delete', $event);
+        $event->delete();
+
+        return back()->with('message', 'Acara dihapus.');
+    }
+}

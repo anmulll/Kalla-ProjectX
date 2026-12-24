@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Policies;
+
+use App\Enums\ProjectStatus;
+use App\Enums\Role;
+use App\Models\Project;
+use App\Models\User;
+
+class ProjectPolicy
+{
+    public function view(User $user, Project $project): bool
+    {
+        return Project::visibleTo($user)->whereKey($project->id)->exists();
+    }
+
+    public function create(User $user): bool
+    {
+        return $user->unit_id && in_array($user->role, [Role::KepalaUnit, Role::Manajer], true);
+    }
+
+    /** Mengelola tugas, tim, dokumen, realisasi, dan mengajukan perubahan. */
+    public function manage(User $user, Project $project): bool
+    {
+        return $user->role === Role::Manajer
+            && $project->manager_id === $user->id
+            && $project->status === ProjectStatus::Berjalan;
+    }
+
+    public function addEvent(User $user, Project $project): bool
+    {
+        return $this->manage($user, $project)
+            || ($user->role === Role::KepalaUnit && $user->unit_id === $project->unit_id && $project->status === ProjectStatus::Berjalan);
+    }
+}

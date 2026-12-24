@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ProjectStatus;
+use App\Enums\Role;
+use App\Enums\TaskStatus;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+class Project extends Model
+{
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => ProjectStatus::class,
+            'start_date' => 'date',
+            'end_date' => 'date',
+            'budget' => 'integer',
+            'spent' => 'integer',
+        ];
+    }
+
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class);
+    }
+
+    public function manager(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'manager_id');
+    }
+
+    public function members(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'project_member')->orderBy('name');
+    }
+
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class);
+    }
+
+    public function approvals(): HasMany
+    {
+        return $this->hasMany(Approval::class);
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(Document::class);
+    }
+
+    public function feedback(): HasMany
+    {
+        return $this->hasMany(Feedback::class);
+    }
+
+    public function scopeVisibleTo(Builder $query, User $user): void
+    {
+        match ($user->role) {
+            Role::Direksi, Role::Pemantau => null,
+            Role::KepalaUnit => $query->where('projects.unit_id', $user->unit_id),
+            Role::Manajer, Role::Anggota => $query->where(fn (Builder $q) => $q
+                ->where('projects.manager_id', $user->id)
+                ->orWhereHas('members', fn (Builder $m) => $m->whereKey($user->id))),
+        };
+    }
+
+    /** Memuat angka yang dibutuhkan progress(), daysLate(), dan condition() dalam satu query. */
+    public function scopeWithHealth(Builder $query): void
+    {
+        $query
+            ->withCount([
+                'tasks',
+                'tasks as done_count' => fn (Builder $q) => $q->where('status', TaskStatus::Selesai),
+                'tasks as blocked_count' => fn (Builder $q) => $q->where('status', TaskStatus::Terhambat),
+            ])
+            ->withMin(['tasks as oldest_due' => fn (Builder $q) => $q->where('status', '!=', TaskStatus::Selesai)], 'due_date');
+    }
+
+    public function progress(): int
+    {
+        return $this->tasks_count ? (int) floor($this->done_count / $this->tasks_count * 100) : 0;
+    }
+
+    /** Selisih hari terbesar antara hari ini dan tenggat proyek atau tugas yang terlewati. */
+    public function daysLate(): int
+    {
+        if ($this->status !== ProjectStatus::Berjalan) {
+            return 0;
+        }
+
+        $earliest = $this->end_date;
+        if ($this->oldest_due && ($due = Carbon::parse($this->oldest_due))->lt($earliest)) {
+            $earliest = $due;
+        }
+
+        return max(0, (int) $earliest->diffInDays(today()));
+    }
+
+    /** terlambat, berisiko, sesuai, atau null bila proyek tidak sedang berjalan. */
+    public function condition(): ?string
+    {
+        return match (true) {
+            $this->status !== ProjectStatus::Berjalan => null,
+            $this->daysLate() > 0 => 'terlambat',
+            $this->blocked_count > 0 => 'berisiko',
+            default => 'sesuai',
+        };
+    }
+
+    public function overBudget(): bool
+    {
+        return $this->spent > $this->budget;
+    }
+}
