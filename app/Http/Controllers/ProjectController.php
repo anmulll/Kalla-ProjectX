@@ -36,7 +36,7 @@ class ProjectController extends Controller
         ]);
     }
 
-    public function show(Request $request, Project $project): Response
+    public function show(Request $request, Project $project, ?string $section = null): Response
     {
         Gate::authorize('view', $project);
         $user = $request->user();
@@ -46,7 +46,8 @@ class ProjectController extends Controller
         $tasks = $project->tasks()->with('assignee')->orderBy('start_date')->orderBy('id')->get()
             ->each(fn (Task $t) => $t->setRelation('project', $project));
 
-        return Inertia::render('project', [
+        return Inertia::render($section ? 'project-section' : 'project', [
+            'section' => $section,
             'project' => Present::project($project) + ['description' => $project->description, 'managerId' => $project->manager_id],
             'tasks' => $tasks->map(fn (Task $t) => Present::task($t, $user)),
             'documents' => $project->documents->sortByDesc('id')->values()->map(fn (Document $d) => [
@@ -58,7 +59,7 @@ class ProjectController extends Controller
                 'role' => $f->author->role->label(), 'at' => $f->created_at->format('Y-m-d H:i'),
             ]),
             'pending' => $project->approvals()->where('status', ApprovalStatus::Menunggu)->pluck('type'),
-            'candidates' => $manage
+            'candidates' => $manage && $section === 'tim'
                 ? User::whereIn('role', [Role::Manajer, Role::Anggota])->whereNotIn('id', $project->members->modelKeys())->orderBy('name')->get()->map(Present::person(...))
                 : [],
             'kinds' => Document::KINDS,

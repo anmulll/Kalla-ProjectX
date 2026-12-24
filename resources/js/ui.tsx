@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import clsx from 'clsx';
 import { X, type LucideIcon } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { initials, thousands } from './format';
 import type { Member, Project, TaskStatus } from './types';
 
@@ -72,6 +72,19 @@ export function Card({ title, note, action, children, className, flush, id }: { 
                 </div>
             )}
             <div className={flush ? undefined : clsx('px-5 pb-5 sm:px-6 sm:pb-6', !title && 'pt-5 sm:pt-6')}>{children}</div>
+        </section>
+    );
+}
+
+/** Kartu satu angka utama. */
+export function Figure({ label, value, children, className }: { label: string; value: ReactNode; children: ReactNode; className?: string }) {
+    return (
+        <section aria-label={label} className={clsx('flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 sm:p-5', className)}>
+            <div>
+                <h2 className="text-xs font-medium text-caption-foreground">{label}</h2>
+                <p className="mt-1 text-metric font-bold tracking-tight tabular-nums">{value}</p>
+            </div>
+            {children}
         </section>
     );
 }
@@ -244,39 +257,6 @@ export function FormActions({ onCancel, busy, children, danger }: { onCancel: ()
             <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={busy}>
                 {busy ? 'Menyimpan…' : children}
             </Button>
-        </div>
-    );
-}
-
-export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (id: T) => void; label: string }) {
-    const move = (e: KeyboardEvent<HTMLDivElement>) => {
-        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-        if (!step) return;
-        const next = (tabs.findIndex((t) => t.id === value) + step + tabs.length) % tabs.length;
-        onChange(tabs[next].id);
-        (e.currentTarget.children[next] as HTMLElement).focus();
-    };
-    return (
-        <div role="tablist" aria-label={label} onKeyDown={move} className="flex gap-2 overflow-x-auto p-0.5 [scrollbar-width:none]">
-            {tabs.map((t) => (
-                <button
-                    key={t.id}
-                    type="button"
-                    role="tab"
-                    id={`tab-${t.id}`}
-                    aria-controls="panel"
-                    aria-selected={t.id === value}
-                    tabIndex={t.id === value ? 0 : -1}
-                    onClick={() => onChange(t.id)}
-                    className={clsx(
-                        'min-h-9 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors',
-                        t.id === value ? 'border-primary-soft-border bg-primary-soft text-primary-text' : 'border-border-control bg-secondary text-caption-foreground hover:bg-muted-hover hover:text-foreground',
-                    )}
-                >
-                    {t.label}
-                    {t.count !== undefined && <span className="ml-1.5 tabular-nums">{t.count}</span>}
-                </button>
-            ))}
         </div>
     );
 }

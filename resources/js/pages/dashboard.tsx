@@ -6,7 +6,7 @@ import { FeedbackForm } from '../feedback-form';
 import { date, dayNumber, daysBetween, fromDayNumber, longDate, rupiahShort, shortDate, shortMonth, time } from '../format';
 import { Timeline, type Bar } from '../timeline';
 import type { Approval, CalendarEvent, Condition, Project, SharedProps, Task } from '../types';
-import { Avatar, Badge, Button, Card, Empty, LinkButton, PageHeader, Progress, projectState, Tip } from '../ui';
+import { Avatar, Badge, Button, Card, Empty, Figure, LinkButton, PageHeader, Progress, projectState, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 type DueTask = Pick<Task, 'id' | 'projectId' | 'title' | 'assigneeId' | 'assignee' | 'due' | 'status' | 'reason'>;
@@ -123,18 +123,6 @@ function Pill({ on, dot, count, children, ...props }: { on: boolean; dot?: strin
             {children}
             <span className="font-semibold tabular-nums">{count}</span>
         </button>
-    );
-}
-
-function Figure({ label, value, children, className }: { label: string; value: ReactNode; children: ReactNode; className?: string }) {
-    return (
-        <section aria-label={label} className={clsx('flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 sm:p-5', className)}>
-            <div>
-                <h2 className="text-xs font-medium text-caption-foreground">{label}</h2>
-                <p className="mt-1 text-metric font-bold tracking-tight tabular-nums">{value}</p>
-            </div>
-            {children}
-        </section>
     );
 }
 

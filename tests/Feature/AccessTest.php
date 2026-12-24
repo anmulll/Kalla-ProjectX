@@ -55,7 +55,10 @@ class AccessTest extends TestCase
         [$project, , $people] = $this->cast();
         $allowed = ['direksi', 'pemantau', 'kepala', 'manajer', 'anggota'];
 
-        $this->assertOnly($allowed, $people, fn ($as) => $as->get("/proyek/{$project->id}"));
+        foreach (['', '/timeline', '/tugas', '/tim', '/dokumen', '/feedback'] as $section) {
+            $this->assertOnly($allowed, $people, fn ($as) => $as->get("/proyek/{$project->id}$section"));
+        }
+        $this->get("/proyek/{$project->id}/lainnya")->assertNotFound();
         foreach ($people as $name => $person) {
             $this->assertSame(in_array($name, $allowed), Project::visibleTo($person)->exists(), $name);
         }

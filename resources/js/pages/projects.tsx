@@ -76,7 +76,7 @@ export default function Projects({ projects, managers }: { projects: Project[]; 
                                     <span>
                                         <Badge tone={state.tone}>{state.label}</Badge>
                                     </span>
-                                    <Link href={`/proyek/${p.id}#tim`} aria-label={teamLabel(p)} className="relative w-max rounded-full">
+                                    <Link href={`/proyek/${p.id}/tim`} aria-label={teamLabel(p)} className="relative w-max rounded-full">
                                         <AvatarStack people={p.team} />
                                     </Link>
                                     <span className="flex items-center gap-3">

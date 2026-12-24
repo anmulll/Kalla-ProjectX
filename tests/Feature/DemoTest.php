@@ -158,7 +158,7 @@ class DemoTest extends TestCase
     {
         $id = Project::where('name', 'Gudang Distribusi Kariango')->value('id');
         foreach (['nurhayati', 'syamsul', 'rahmat', 'irfan', 'ridwan'] as $name) {
-            foreach (['/', '/proyek', "/proyek/$id", '/tugas', '/kalender', '/persetujuan'] as $url) {
+            foreach (['/', '/proyek', "/proyek/$id", "/proyek/$id/tim", '/tugas', '/kalender', '/persetujuan'] as $url) {
                 $this->as($name)->get($url)->assertOk();
             }
         }

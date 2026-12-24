@@ -108,6 +108,8 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 | **PRJ-7** | Sistem menandai proyek berisiko bila tidak terlambat tetapi memiliki tugas terhambat. | **Wajib** |
 | **PRJ-8** | Manajer Proyek dapat memperbarui realisasi anggaran. | **Penting** |
 | **PRJ-9** | Manajer Proyek dapat menandai proyek selesai bila semua tugasnya selesai. | **Penting** |
+| **PRJ-10** | Sistem menampilkan kondisi, angka utama, timeline per tahap, tugas, tim, feedback, dan dokumen proyek dalam satu halaman ringkasan. | **Wajib** |
+| **PRJ-11** | Pengguna dapat membuka halaman detail untuk timeline, tugas, tim, dokumen, dan feedback dari ringkasan proyek. | **Wajib** |
 
 ## 6.4 Manajer Proyek & Anggota — Manajemen Tugas
 
@@ -130,7 +132,7 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 | **TIM-3** | Sistem menolak pengeluaran anggota yang masih memegang tugas belum selesai. | **Wajib** |
 | **TIM-4** | Manajer Proyek dapat mengisi peran tiap anggota, yang berlaku untuk proyek itu saja. | **Penting** |
 | **TIM-5** | Sistem menampilkan tugas yang sedang dikerjakan tiap anggota beserta tenggat dan hambatannya. | **Penting** |
-| **TIM-6** | Pengguna dapat melihat tim dari Ringkasan, daftar Proyek, dan bagian atas halaman proyek. | **Penting** |
+| **TIM-6** | Pengguna dapat melihat tim dari Ringkasan, daftar Proyek, dan ringkasan proyek. | **Penting** |
 
 ## 6.6 Semua Peran — Kalender & Meeting
 

@@ -35,7 +35,8 @@ Route::middleware('auth')->group(function () {
 
     // scopeBindings: tugas, anggota, dan dokumen harus milik proyek di alamatnya.
     Route::prefix('/proyek/{project}')->scopeBindings()->group(function () {
-        Route::get('/', [ProjectController::class, 'show']);
+        // Tanpa bagian: ringkasan proyek. Dengan bagian: halaman detailnya.
+        Route::get('/{section?}', [ProjectController::class, 'show'])->whereIn('section', ['timeline', 'tugas', 'tim', 'dokumen', 'feedback']);
         Route::patch('/realisasi', [ProjectController::class, 'updateSpent']);
         Route::post('/selesai', [ProjectController::class, 'complete']);
         Route::post('/pengajuan', [ApprovalController::class, 'store']);

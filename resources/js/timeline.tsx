@@ -64,11 +64,11 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
         <div>
             <div className={clsx(row, 'sticky top-0 z-10 bg-card')} aria-hidden>
                 <span className="hidden md:block" />
-                <div className="relative h-12 border-b text-xs text-caption-foreground">
+                <div className="@container relative h-12 border-b text-xs text-caption-foreground">
                     {months.map((m, i) => i % every === 0 && at(m) < 95 && (
                         <span key={m} className="absolute bottom-1.5 pl-1.5" style={{ left: `${at(m)}%` }}>
                             {shortMonth(m)}
-                            {m.slice(5, 7) === '01' && <span className="hidden sm:inline"> {m.slice(0, 4)}</span>}
+                            {m.slice(5, 7) === '01' && <span className="hidden @md:inline"> {m.slice(0, 4)}</span>}
                         </span>
                     ))}
                     <span className="absolute top-0 -translate-x-1/2 rounded-full bg-accent px-2 py-0.5 font-semibold whitespace-nowrap text-accent-foreground" style={{ left: `clamp(2rem, ${at(today)}%, calc(100% - 2rem))` }}>
