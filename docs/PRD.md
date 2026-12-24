@@ -189,6 +189,8 @@ Unggah dokumen proyek, impor Excel, notifikasi, layar pengelolaan akun, RAB rinc
 
 # 7. Alur Pengguna Utama (Key User Flows)
 
+Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use-case.html).
+
 ## 7.1 Menelusuri Proyek Terlambat
 
 1. Direksi masuk dan melihat proyek berkondisi "Terlambat" di Ringkasan.
