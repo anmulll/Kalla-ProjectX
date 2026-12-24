@@ -64,12 +64,14 @@
     @apply w-full rounded-lg border border-input bg-field px-3.5 py-2.5 text-sm text-foreground transition-colors placeholder:text-placeholder hover:border-border-green focus-visible:border-ring focus-visible:outline-1 focus-visible:outline-offset-0 aria-invalid:border-destructive-hover;
 }
 
-dialog {
-    @apply m-auto text-foreground;
-}
+@layer base {
+    dialog {
+        @apply m-auto text-foreground;
+    }
 
-dialog::backdrop {
-    background: var(--color-overlay);
+    dialog::backdrop {
+        background: var(--color-overlay);
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

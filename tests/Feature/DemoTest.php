@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\ProjectStatus;
+use App\Enums\TaskStatus;
+use App\Models\Approval;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
@@ -45,6 +47,12 @@ class DemoTest extends TestCase
         }
     }
 
+    public function test_sample_approvals_are_requested_before_they_are_decided(): void
+    {
+        $this->assertSame(2, Approval::whereColumn('created_at', '<', 'decided_at')->count());
+        $this->assertSame(0, Approval::whereColumn('created_at', '>=', 'decided_at')->count());
+    }
+
     public function test_someone_is_overloaded(): void
     {
         $this->as('syamsul')->get('/tugas')->assertInertia(fn (Page $page) => $page
@@ -77,6 +85,26 @@ class DemoTest extends TestCase
         $this->as('nurhayati')->post('/demo/reset')->assertNotFound();
         auth()->logout();
         $this->get('/masuk')->assertInertia(fn (Page $page) => $page->where('accounts', []));
+    }
+
+    public function test_a_project_with_a_pending_request_cannot_be_closed(): void
+    {
+        $project = Project::where('name', 'Jembatan Timbang Digital')->sole();
+        $project->tasks()->update(['status' => TaskStatus::Selesai]);
+
+        $this->as('suriani')->post("/proyek/{$project->id}/selesai")->assertSessionHasErrors('project');
+        $this->assertSame(ProjectStatus::Berjalan, $project->fresh()->status);
+
+        $this->as('amir')->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHasNoErrors();
+        $this->as('suriani')->post("/proyek/{$project->id}/selesai")->assertSessionHasNoErrors();
+        $this->assertSame(ProjectStatus::Selesai, $project->fresh()->status);
+    }
+
+    public function test_errors_are_shown_in_the_app(): void
+    {
+        $this->as('irfan')->get('/proyek/999999')->assertNotFound()
+            ->assertInertia(fn (Page $page) => $page->component('error')->where('status', 404));
+        $this->get('/tidak-ada')->assertNotFound()->assertInertia(fn (Page $page) => $page->component('error'));
     }
 
     public function test_only_direksi_resets_and_stays_logged_in(): void

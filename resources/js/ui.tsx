@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import clsx from 'clsx';
 import { X, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { initials, thousands } from './format';
 import type { Project, TaskStatus } from './types';
 
@@ -153,7 +153,8 @@ export function MoneyInput({ value, onValue, ...props }: Omit<ComponentProps<'in
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
     const ref = useRef<HTMLDialogElement>(null);
     const id = useId();
-    useEffect(() => {
+    // Layout effect: dialog ditutup sebelum dilepas dari halaman, jadi fokus kembali ke tombol asalnya.
+    useLayoutEffect(() => {
         const dialog = ref.current!;
         dialog.showModal();
         return () => dialog.close();
@@ -201,7 +202,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
         (e.currentTarget.children[next] as HTMLElement).focus();
     };
     return (
-        <div role="tablist" aria-label={label} onKeyDown={move} className="flex gap-2 overflow-x-auto p-0.5">
+        <div role="tablist" aria-label={label} onKeyDown={move} className="flex gap-2 overflow-x-auto p-0.5 [scrollbar-width:none]">
             {tabs.map((t) => (
                 <button
                     key={t.id}

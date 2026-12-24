@@ -71,6 +71,10 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             </nav>
 
             <div className="space-y-4">
+                <div className="hidden items-center justify-between lg:flex">
+                    <Badge tone="warning">Data contoh</Badge>
+                    <ThemeToggle />
+                </div>
                 {props.demo && (
                     <div className="space-y-2 border-t pt-4">
                         <label className="block text-xs font-medium text-caption-foreground">
@@ -106,7 +110,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                     <Avatar name={user.name} />
                     <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">{user.name}</p>
-                        <p className="truncate text-xs text-caption-foreground">{user.unit ? `${user.roleLabel}, ${user.unit}` : user.roleLabel}</p>
+                        <p className="text-xs text-caption-foreground">{user.unit ? `${user.roleLabel}, ${user.unit}` : user.roleLabel}</p>
                     </div>
                     <Button variant="ghost" icon aria-label="Keluar" title="Keluar" onClick={() => router.post('/keluar')}>
                         <LogOut />
@@ -181,8 +185,8 @@ export function Layout({ children }: { children: ReactNode }) {
                 </div>
             </aside>
             <div className="min-w-0">
-                <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-6 lg:justify-end lg:px-8">
-                    <div className="flex items-center gap-3 lg:hidden">
+                <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-6 lg:hidden">
+                    <div className="flex items-center gap-3">
                         <Button icon onClick={() => setMenu(true)} aria-label="Buka menu">
                             <Menu />
                         </Button>
@@ -193,7 +197,7 @@ export function Layout({ children }: { children: ReactNode }) {
                         <ThemeToggle />
                     </div>
                 </div>
-                <main id="isi" className="px-4 pt-4 pb-16 sm:px-6 lg:-mt-9 lg:px-8 lg:pt-0">
+                <main id="isi" className="px-4 pt-4 pb-16 sm:px-6 lg:px-8 lg:pt-8">
                     {children}
                 </main>
             </div>

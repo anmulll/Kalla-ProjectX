@@ -10,7 +10,7 @@ createInertiaApp({
     title: (title) => (title ? `${title} · ProjectX` : 'ProjectX'),
     resolve: async (name) => {
         const page = (await pages[`./pages/${name}.tsx`]()).default;
-        if (name !== 'login') page.layout ??= (children) => <Layout>{children}</Layout>;
+        if (name !== 'login' && name !== 'error') page.layout ??= (children) => <Layout>{children}</Layout>;
         return page;
     },
     setup: ({ el, App, props }) => createRoot(el!).render(<App {...props} />),

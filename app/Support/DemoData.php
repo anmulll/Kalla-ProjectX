@@ -216,18 +216,18 @@ class DemoData
         ]);
 
         $road = $projects['Pelebaran Jalan Akses Pelabuhan'];
-        $road->approvals()->create([
+        $road->approvals()->forceCreate([
             'requested_by' => $people['andi'], 'type' => ApprovalType::Jadwal, 'status' => ApprovalStatus::Disetujui,
             'old_value' => $day(76)->toDateString(), 'new_value' => $road->end_date->toDateString(),
             'reason' => 'Curah hujan tinggi menghentikan galian selama dua minggu.',
-            'decided_by' => $people['hasnah'], 'decided_at' => now()->subDays(9),
+            'decided_by' => $people['hasnah'], 'decided_at' => now()->subDays(9), 'created_at' => now()->subDays(11),
         ]);
         $lobby = $projects['Renovasi Lobi Gedung Kantor'];
-        $lobby->approvals()->create([
+        $lobby->approvals()->forceCreate([
             'requested_by' => $people['nadia'], 'type' => ApprovalType::Anggaran, 'status' => ApprovalStatus::Ditolak,
             'old_value' => $lobby->budget, 'new_value' => 1_500_000_000,
             'reason' => 'Harga granit naik dan ada tambahan lift kursi roda.',
-            'decided_by' => $people['yusran'], 'decided_at' => now()->subDays(6),
+            'decided_by' => $people['yusran'], 'decided_at' => now()->subDays(6), 'created_at' => now()->subDays(8),
             'note' => 'Sertakan dulu perbandingan harga dari tiga pemasok.',
         ]);
     }
@@ -240,8 +240,8 @@ class DemoData
             ['Renovasi Lobi Gedung Kantor', 'nurhayati', 'Realisasi sudah di atas anggaran. Apa rencana penutupannya?'],
             ['Aplikasi Booking Servis', 'fitriani', 'Layar pemesanannya mudah dipahami. Lanjutkan ke uji coba.'],
         ];
-        foreach ($notes as [$project, $author, $body]) {
-            $projects[$project]->feedback()->create(['author_id' => $people[$author], 'body' => $body]);
+        foreach ($notes as $i => [$project, $author, $body]) {
+            $projects[$project]->feedback()->forceCreate(['author_id' => $people[$author], 'body' => $body, 'created_at' => now()->subDays(5 - $i)]);
         }
 
         foreach ($projects as $project) {

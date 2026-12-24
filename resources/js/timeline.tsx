@@ -20,7 +20,7 @@ export type Bar = {
 };
 
 const barTones: Record<Tone, [string, string]> = {
-    neutral: ['border-border-strong bg-muted', 'bg-muted-hover'],
+    neutral: ['border-caption-foreground/60 bg-muted', 'bg-caption-foreground/40'],
     success: ['border-primary-soft-border bg-primary-soft', 'bg-primary/60'],
     info: ['border-info/45 bg-info-soft', 'bg-info/45'],
     warning: ['border-accent/50 bg-warning-soft', 'bg-accent/45'],
@@ -65,7 +65,7 @@ export function Timeline({ groups, today, deadline }: { groups: { name: string; 
                     {months.map((m, i) => i % every === 0 && at(m) < 95 && (
                         <span key={m} className="absolute bottom-1.5 pl-1.5" style={{ left: `${at(m)}%` }}>
                             {shortMonth(m)}
-                            {m.slice(5, 7) === '01' && ` ${m.slice(0, 4)}`}
+                            {m.slice(5, 7) === '01' && <span className="hidden sm:inline"> {m.slice(0, 4)}</span>}
                         </span>
                     ))}
                     <span className="absolute top-0 -translate-x-1/2 rounded-full bg-accent px-2 py-0.5 font-semibold whitespace-nowrap text-accent-foreground" style={{ left: `clamp(2rem, ${at(today)}%, calc(100% - 2rem))` }}>

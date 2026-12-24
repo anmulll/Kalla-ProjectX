@@ -1,0 +1,48 @@
+# ProjectX
+
+Manajemen proyek Kalla Group: timeline semua proyek, tugas per orang, kalender, persetujuan, tim, dokumen, dan feedback. Versi ini untuk demo ke Direksi. Nama unit bisnisnya asli, sedangkan proyek, orang, dan angkanya fiktif.
+
+Laravel 13, React 19 (Inertia), MySQL 8, dan KALLA Design System dari FigCraft.
+
+## Menjalankan
+
+Butuh PHP 8.3, Composer, Node.js, dan MySQL yang sedang berjalan.
+
+```powershell
+composer install
+npm install
+copy .env.example .env
+php artisan key:generate
+mysql -u root -e "CREATE DATABASE projectx; CREATE DATABASE projectx_test"
+php artisan migrate --seed
+npm run build
+php artisan serve --port=8010
+```
+
+Buka http://localhost:8010 dan pilih salah satu peran.
+
+Untuk masuk dengan email dan kata sandi, isi `DEMO_PASSWORD` di `.env` lalu jalankan `php artisan db:seed`. Bila kosong, kata sandi akun contoh dibuat acak dan hanya tombol masuk cepat yang bisa dipakai.
+
+## Alur demo
+
+1. **Direksi**: di Ringkasan, buka Gudang Distribusi Kariango yang terlambat 12 hari. Lihat tugas yang terhambat beserta alasannya, lalu tulis feedback.
+2. **Manajer Proyek**: buka proyek yang sama, pilih Ajukan perubahan, dan isi tenggat baru.
+3. **Kepala Unit**: buka Persetujuan, lalu setujui.
+4. **Direksi**: timeline sudah bergeser dan proyek tidak lagi terlambat.
+
+Ganti peran lewat "Lihat sebagai" di sidebar. Direksi bisa menekan "Kembalikan data contoh" untuk mengulang dari awal. Tanggal contoh dihitung dari hari data diisi, jadi tekan tombol itu pada hari demo.
+
+## Pemeriksaan
+
+```powershell
+php artisan test --parallel --processes=4
+npx tsc --noEmit
+```
+
+## Sebelum dipakai dengan data asli
+
+- Isi `APP_ENV=production` dan `APP_DEBUG=false`. Mode demo mati sendiri di production. Selama mode demo menyala, siapa pun yang bisa membuka alamatnya bisa masuk sebagai Direksi.
+- Jangan jalankan `db:seed`, karena isinya data contoh.
+- Belum ada: pengelolaan akun, SSO, notifikasi email, unggah berkas, dan riwayat perubahan.
+
+Dokumen lain: [PRD](docs/PRD.md), [spesifikasi](docs/superpowers/specs/2026-12-24-projectx-design.md), [desain](DESIGN.md).
