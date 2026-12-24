@@ -74,6 +74,143 @@
     @apply w-full rounded-lg border border-input bg-field px-3.5 py-2.5 text-sm text-foreground transition-colors placeholder:text-placeholder hover:border-border-green focus-visible:border-ring focus-visible:outline-1 focus-visible:outline-offset-0 aria-invalid:border-destructive-hover;
 }
 
+/*
+ * Select dan Menu Item dari KALLA, di atas <select> biasa: keyboard, pembaca layar, dan formulir tetap bawaan browser.
+ * shortcut: browser yang belum mengenal base-select menampilkan daftar pilihan bawaannya, ganti dengan komponen sendiri bila itu mengganggu.
+ */
+@supports (appearance: base-select) {
+    select.control {
+        &,
+        &::picker(select) {
+            appearance: base-select;
+        }
+
+        /* Nilai yang panjang turun ke baris kedua, tidak menutupi panahnya. */
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-inline: 12px;
+        font-weight: 400;
+        text-align: start;
+        white-space: normal;
+
+        &:open {
+            border-color: var(--color-ring);
+        }
+
+        /* "Pilih ..." pada isian wajib adalah petunjuk, bukan pilihan. */
+        &:required:invalid {
+            color: var(--color-placeholder);
+        }
+
+        &:required option[value=''] {
+            display: none;
+        }
+
+        &:disabled {
+            opacity: 0.5;
+        }
+
+        &::picker-icon {
+            content: '';
+            flex: none;
+            width: 16px;
+            height: 16px;
+            background: var(--color-muted-foreground);
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+            transition: rotate 150ms;
+        }
+
+        &:open::picker-icon {
+            rotate: 180deg;
+        }
+
+        &::picker(select) {
+            /* Ke bawah, atau ke atas bila tidak muat. Tingginya selalu cukup di salah satunya, sisanya digulir. */
+            position-try-order: normal;
+            max-height: min(20rem, 50dvh - 3rem);
+            max-width: calc(100vw - 2rem);
+            margin-block: 6px;
+            padding: 6px;
+            border: 1px solid var(--color-border-green);
+            border-radius: var(--radius-lg);
+            background: var(--color-popover);
+            color: var(--color-popover-foreground);
+            box-shadow: var(--shadow-overlay);
+            scrollbar-width: thin;
+        }
+
+        option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 32px;
+            padding: 8px 10px;
+            border-radius: var(--radius-md);
+            font-size: 12px;
+            font-weight: 500;
+            line-height: 16px;
+            cursor: pointer;
+
+            &:not(:first-child) {
+                margin-top: 2px;
+            }
+
+            &:hover,
+            &:focus-visible {
+                background: var(--color-muted-hover);
+            }
+
+            &:focus-visible {
+                outline: 2px solid var(--color-primary-icon);
+                outline-offset: -2px;
+            }
+
+            &:checked {
+                background: var(--color-primary-soft);
+            }
+
+            &:disabled {
+                opacity: 0.5;
+                cursor: default;
+            }
+
+            &::checkmark {
+                content: '';
+                order: 1;
+                flex: none;
+                width: 14px;
+                height: 14px;
+                margin-left: auto;
+                background: var(--color-primary-text);
+                mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+            }
+        }
+
+        optgroup {
+            padding: 8px 0 0;
+            /* Sejajar dengan teks pilihannya. */
+            text-indent: 4px;
+            font-size: 12px;
+            font-weight: 400;
+            line-height: 16px;
+            color: var(--color-caption-foreground);
+
+            option {
+                text-indent: 0;
+                color: var(--color-popover-foreground);
+            }
+        }
+
+        @media (pointer: coarse) {
+            option {
+                min-height: 44px;
+            }
+        }
+    }
+}
+
 @layer base {
     dialog {
         @apply m-auto text-foreground;

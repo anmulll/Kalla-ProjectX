@@ -1,6 +1,10 @@
 import { useForm } from '@inertiajs/react';
+import { useState } from 'react';
 import type { Member, Project, Task } from './types';
 import { Field, FormActions, Modal } from './ui';
+
+/** Nilai pilihan "Tahap baru". Lebih panjang dari batas 60 huruf, jadi tidak bisa sama dengan nama tahap. */
+const NEW = 'baru'.repeat(16);
 
 /** Deskripsi hanya dikirim dari halaman tugas, karena daftar tugas tidak memuatnya. */
 export function TaskModal({ project, members, phases, task, onClose }: { project: Pick<Project, 'id' | 'start' | 'end'>; members: Member[]; phases: string[]; task?: Task & { description?: string | null }; onClose: () => void }) {
@@ -15,6 +19,8 @@ export function TaskModal({ project, members, phases, task, onClose }: { project
     });
     const { data, setData, errors } = form;
     const url = `/proyek/${project.id}/tugas`;
+    // Tahap dipilih dari yang sudah ada di proyek, atau ditulis bila baru.
+    const [newPhase, setNewPhase] = useState(!phases.length);
     return (
         <Modal title={task ? 'Ubah tugas' : 'Tambah tugas'} onClose={onClose}>
             <form
@@ -35,30 +41,46 @@ export function TaskModal({ project, members, phases, task, onClose }: { project
                     </Field>
                 )}
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Tahap" error={errors.phase}>
-                        {(p) => (
-                            <>
-                                <input {...p} list="tahap" required maxLength={60} value={data.phase} onChange={(e) => setData('phase', e.target.value)} />
-                                <datalist id="tahap">
+                    {phases.length > 0 && (
+                        <Field label="Tahap" error={newPhase ? undefined : errors.phase}>
+                            {(p) => (
+                                <select
+                                    {...p}
+                                    required
+                                    value={newPhase ? NEW : data.phase}
+                                    onChange={(e) => {
+                                        setNewPhase(e.target.value === NEW);
+                                        setData('phase', e.target.value === NEW ? '' : e.target.value);
+                                    }}
+                                >
+                                    <option value="">Pilih tahap</option>
                                     {phases.map((phase) => (
-                                        <option key={phase} value={phase} />
+                                        <option key={phase}>{phase}</option>
                                     ))}
-                                </datalist>
-                            </>
-                        )}
-                    </Field>
-                    <Field label="Penanggung jawab" error={errors.assignee_id}>
-                        {(p) => (
-                            <select {...p} required value={data.assignee_id} onChange={(e) => setData('assignee_id', e.target.value)}>
-                                <option value="">Pilih anggota tim</option>
-                                {members.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                        {m.name}, {m.role}
-                                    </option>
-                                ))}
-                            </select>
-                        )}
-                    </Field>
+                                    <option value={NEW}>Tahap baru</option>
+                                </select>
+                            )}
+                        </Field>
+                    )}
+                    {newPhase && (
+                        <Field label="Nama tahap baru" error={errors.phase}>
+                            {(p) => <input {...p} required maxLength={60} value={data.phase} onChange={(e) => setData('phase', e.target.value)} />}
+                        </Field>
+                    )}
+                    <div className={newPhase && phases.length ? 'sm:col-span-2' : undefined}>
+                        <Field label="Penanggung jawab" error={errors.assignee_id}>
+                            {(p) => (
+                                <select {...p} required value={data.assignee_id} onChange={(e) => setData('assignee_id', e.target.value)}>
+                                    <option value="">Pilih anggota tim</option>
+                                    {members.map((m) => (
+                                        <option key={m.id} value={m.id}>
+                                            {m.name}, {m.role}
+                                        </option>
+                                    ))}
+                                </select>
+                            )}
+                        </Field>
+                    </div>
                     <Field label="Mulai" error={errors.start_date}>
                         {(p) => <input {...p} type="date" required min={project.start} max={project.end} value={data.start_date} onChange={(e) => setData('start_date', e.target.value)} />}
                     </Field>

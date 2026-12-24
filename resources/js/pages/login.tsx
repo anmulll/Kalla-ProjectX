@@ -60,7 +60,7 @@ export default function Login() {
                         </ul>
                         <label className="mt-4 block text-xs font-medium text-caption-foreground">
                             Dari unit lain
-                            <select className="control mt-1.5" value="" onChange={(e) => router.post('/demo/masuk', { email: e.target.value })}>
+                            <select required className="control mt-1.5" value="" onChange={(e) => router.post('/demo/masuk', { email: e.target.value })}>
                                 <option value="" disabled>
                                     Pilih unit dan peran
                                 </option>

@@ -12,7 +12,7 @@ export function TaskStatusControl({ task }: { task: Task }) {
     if (!task.canUpdate) return <Badge tone={state.tone}>{state.label}</Badge>;
     return (
         <>
-            <select aria-label={`Status ${task.title}`} disabled={busy} className="control w-36! py-1.5!" value={task.status} onChange={(e) => change(e.target.value as TaskStatus)}>
+            <select aria-label={`Status ${task.title}`} disabled={busy} className="control w-36! rounded-md! py-2!" value={task.status} onChange={(e) => change(e.target.value as TaskStatus)}>
                 {Object.entries(taskStates).map(([key, { label }]) => (
                     <option key={key} value={key}>
                         {label}
