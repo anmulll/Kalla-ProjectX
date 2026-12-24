@@ -4,7 +4,7 @@ import { ArrowLeft, CheckCircle2, FileSpreadsheet, FileText, FileUp, History, Pe
 import { useRef, useState, type ReactNode } from 'react';
 import { DocumentModal } from '../document-modal';
 import { date, dateTime, daysBetween, dueIn, fileSize, shortDate } from '../format';
-import { DocumentItem, GRID, isLate, NavPill, RIGHT, taskUrl, WIDE, type Document } from '../project-parts';
+import { DocumentItem, GRID, isLate, NavPill, RIGHT, taskUrl, WIDE, WIDE_RIGHT, type Document } from '../project-parts';
 import { TaskModal } from '../task-modal';
 import { TaskStatusPicker } from '../task-status';
 import type { Member, SharedProps, Task, TaskStatus } from '../types';
@@ -162,7 +162,7 @@ function DetailCard({ task, project }: { task: FullTask; project: Props['project
         ['Manajer proyek', project.manager],
     ];
     return (
-        <Card title="Rincian" className="col-span-2 md:col-span-6 xl:col-span-2 xl:col-start-3">
+        <Card title="Rincian" className={WIDE_RIGHT}>
             <p className={clsx('break-words whitespace-pre-line', !task.description && 'text-caption-foreground')}>{task.description ?? 'Belum ada deskripsi. Manajer proyek bisa menambahkannya lewat Ubah tugas.'}</p>
             <dl className="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 border-t border-border-faint pt-4">
                 {rows.map(([label, value]) => (

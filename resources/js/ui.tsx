@@ -60,9 +60,10 @@ export const taskStates: Record<TaskStatus, { tone: Tone; label: string }> = {
 };
 
 /** footer menempel di dasar kartu, juga saat kartu ikut setinggi kartu di sebelahnya. */
-export function Card({ title, note, action, footer, children, className, flush, id }: { id?: string; title?: string; note?: ReactNode; action?: ReactNode; footer?: ReactNode; children: ReactNode; className?: string; flush?: boolean }) {
+/** fill: isi kartu memakai seluruh tinggi kartu, supaya daftarnya bisa merenggang mengikuti kartu di sebelahnya. */
+export function Card({ title, note, action, footer, children, className, flush, fill, id }: { id?: string; title?: string; note?: ReactNode; action?: ReactNode; footer?: ReactNode; children: ReactNode; className?: string; flush?: boolean; fill?: boolean }) {
     return (
-        <section id={id} className={clsx('rounded-xl border bg-card text-card-foreground', footer && 'flex flex-col', className)}>
+        <section id={id} className={clsx('rounded-xl border bg-card text-card-foreground', (footer || fill) && 'flex flex-col', className)}>
             {title && (
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-5 pb-4 sm:px-6">
                     <div className="flex flex-wrap items-baseline gap-x-3">
@@ -72,7 +73,7 @@ export function Card({ title, note, action, footer, children, className, flush, 
                     {action}
                 </div>
             )}
-            <div className={flush ? undefined : clsx('px-5 pb-5 sm:px-6 sm:pb-6', !title && 'pt-5 sm:pt-6')}>{children}</div>
+            <div className={clsx(!flush && 'px-5 pb-5 sm:px-6 sm:pb-6', !flush && !title && 'pt-5 sm:pt-6', fill && 'flex grow flex-col')}>{children}</div>
             {footer && <div className="mt-auto border-t border-border-faint px-5 py-4 sm:px-6">{footer}</div>}
         </section>
     );

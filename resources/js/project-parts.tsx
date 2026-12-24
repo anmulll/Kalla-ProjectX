@@ -39,10 +39,12 @@ export function SectionLink({ project, section, children }: { project: Project; 
     );
 }
 
-/** Letak kartu di grid halaman proyek dan tugas. Layar lebar: kiri dan kanan berpasangan per baris. Tablet: yang lebar satu baris, yang lain berdua. */
+/** Letak kartu di grid Ringkasan, halaman proyek, dan halaman tugas. Layar lebar: kiri dan kanan berpasangan per baris. Tablet: yang lebar satu baris, yang lain berdua. */
 export const GRID = 'grid grid-flow-dense grid-cols-2 gap-4 md:grid-cols-6 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]';
 export const WIDE = 'col-span-2 md:col-span-6 xl:col-span-2 xl:col-start-1';
 export const LEFT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-1';
+export const WIDE_RIGHT = 'col-span-2 md:col-span-6 xl:col-span-2 xl:col-start-3';
+export const FULL = 'col-span-2 md:col-span-6 xl:col-span-4';
 export const RIGHT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-3';
 
 export const taskUrl = (t: Pick<Task, 'id' | 'projectId'>) => `/proyek/${t.projectId}/tugas/${t.id}`;

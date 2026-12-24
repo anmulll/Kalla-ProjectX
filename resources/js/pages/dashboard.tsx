@@ -5,7 +5,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { FeedbackForm } from '../feedback-form';
 import { date, dayNumber, daysBetween, fromDayNumber, longDate, rupiahShort, shortDate, shortMonth, time } from '../format';
 import { Timeline, type Bar } from '../timeline';
-import { taskUrl } from '../project-parts';
+import { FULL, GRID, LEFT, RIGHT, taskUrl, WIDE, WIDE_RIGHT } from '../project-parts';
 import type { Approval, CalendarEvent, Condition, Project, SharedProps, Task } from '../types';
 import { Avatar, Badge, Button, Card, Empty, Figure, LinkButton, PageHeader, Pill, Progress, projectState, StepBar, StepLegend, stepStates, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
@@ -36,7 +36,8 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
     const inUnit = all.filter(filter.matches);
     const projects = inUnit.filter((p) => !condition || p.condition === condition);
     const ids = new Set(projects.map((p) => p.id));
-    const oneUnit = new Set(projects.map((p) => p.unit)).size === 1;
+    const { by, rows } = grouping(projects, filter.value);
+    const short = rows < 7;
     const tasks = allTasks.filter((t) => ids.has(t.projectId));
     const filtered = !!(filter.value || condition);
     const reset = () => {
@@ -69,30 +70,24 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
                 </span>
             </PageHeader>
 
-            <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-[minmax(0,2.15fr)_repeat(3,minmax(0,1fr))]">
-                    <ConditionCard projects={inUnit} value={condition} onChange={setCondition} />
-                    <TaskCard projects={projects} />
-                    <BudgetCard projects={projects} query={query} />
-                    <WaitingCard waiting={waiting.filter(filter.matches)} decides={user!.role === 'direksi' || user!.role === 'kepala_unit'} query={query} />
-                </div>
+            <div className={GRID}>
+                <ConditionCard projects={inUnit} value={condition} onChange={setCondition} />
+                <TaskCard projects={projects} />
+                <BudgetCard projects={projects} query={query} />
+                <WaitingCard waiting={waiting.filter(filter.matches)} decides={user!.role === 'direksi' || user!.role === 'kepala_unit'} query={query} />
 
                 {projects.length ? (
                     <>
-                        {/* Tabel satu unit pendek, jadi Perlu perhatian naik ke bawahnya dan tidak menunggu grafik di sebelahnya. */}
-                        <div className={clsx('grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]', oneUnit && 'xl:[&>:nth-child(2)]:row-span-2 xl:[&>:nth-child(3)]:row-span-2')}>
-                            <Breakdown projects={projects} filter={filter} />
-                            <WeekChart weeks={weeks} tasks={tasks} projects={projects} today={today} />
-                            <Attention projects={projects} tasks={tasks} today={today} />
-                            <div className="grid content-start gap-4 md:grid-cols-2 xl:grid-cols-1 xl:grid-rows-[auto_1fr]">
-                                <Workload people={people.filter((p) => p.projectIds.some((id) => ids.has(id)))} overload={overload} query={query} />
-                                <Agenda events={filtered ? events.filter((e) => e.project && ids.has(e.project.id)) : events} today={today} />
-                            </div>
-                        </div>
+                        {/* Tabel yang pendek memakai satu baris penuh, lalu kartu lain berpasangan. Tabel yang panjang berpasangan dengan grafik tenggat. */}
+                        <Breakdown projects={projects} filter={filter} by={by} className={short ? FULL : WIDE} />
+                        <WeekChart weeks={weeks} tasks={tasks} projects={projects} today={today} />
+                        <Attention projects={projects} tasks={tasks} today={today} className={clsx(WIDE, !short && 'xl:row-span-2')} />
+                        <Workload people={people.filter((p) => p.projectIds.some((id) => ids.has(id)))} overload={overload} query={query} className={short ? LEFT : RIGHT} />
+                        <Agenda events={filtered ? events.filter((e) => e.project && ids.has(e.project.id)) : events} today={today} />
                         <ProjectTimeline projects={projects} today={today} />
                     </>
                 ) : (
-                    <Card>
+                    <Card className={FULL}>
                         {filtered ? (
                             <Empty icon={FolderKanban} title="Tidak ada proyek yang cocok" action={<Button onClick={reset}>Hapus saringan</Button>}>
                                 Tidak ada proyek berjalan dengan saringan ini.
@@ -112,9 +107,9 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
 function ConditionCard({ projects, value, onChange }: { projects: Project[]; value: Condition | ''; onChange: (value: Condition | '') => void }) {
     const counts = (Object.keys(CONDITIONS) as Condition[]).map((id) => [id, having(projects, id).length] as const);
     return (
-        <Figure label="Proyek berjalan" value={projects.length} className="col-span-2 md:col-span-3 xl:col-span-1">
-            <div>
-                <div aria-hidden className="mb-4 flex h-2.5 gap-[3px]">
+        <Figure label="Proyek berjalan" value={projects.length} className="col-span-2 md:col-span-6 xl:col-span-1">
+            <div className="flex grow flex-col justify-between gap-4">
+                <div aria-hidden className="flex h-2.5 gap-[3px]">
                     {counts.map(([id, n]) => n > 0 && <span key={id} className={clsx('rounded-sm transition-opacity', CONDITIONS[id].fill, value && value !== id && 'opacity-30')} style={{ flexGrow: n }} />)}
                 </div>
                 <div role="group" aria-label="Saring menurut kondisi" className="flex flex-wrap gap-2">
@@ -135,8 +130,8 @@ function TaskCard({ projects }: { projects: Project[] }) {
     const value = percent(done, total);
     const plan = percent(sum(projects, (p) => p.planned), total);
     return (
-        <Figure label="Tugas selesai" value={`${value}%`}>
-            <div className="text-xs text-caption-foreground tabular-nums">
+        <Figure label="Tugas selesai" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
+            <div className="grow text-xs text-caption-foreground tabular-nums">
                 <StepBar steps={projects.flatMap((p) => p.steps)} plan={plan} label="Tugas selesai" className="mb-3" />
                 <p className="text-balance text-secondary-foreground">
                     {done} dari {total} tugas
@@ -154,8 +149,8 @@ function BudgetCard({ projects, query }: { projects: Project[]; query: string })
     const over = projects.filter((p) => p.overBudget).length;
     const value = budgetPercent(spent, budget);
     return (
-        <Figure label="Anggaran terpakai" value={`${value}%`}>
-            <div className="text-xs text-caption-foreground tabular-nums">
+        <Figure label="Anggaran terpakai" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
+            <div className="grow text-xs text-caption-foreground tabular-nums">
                 <Progress value={value} tone={spent > budget ? 'danger' : 'info'} label="Anggaran terpakai" className="mb-3" />
                 <p className="text-balance text-secondary-foreground">
                     {rupiahShort(spent)} dari {rupiahShort(budget)}
@@ -190,9 +185,9 @@ function WaitingCard({ waiting, decides, query }: { waiting: Waiting[]; decides:
           ? `${decides ? 'Pengajuan lain: ' : ''}${elsewhere}`
           : 'Tidak ada pengajuan yang menunggu';
     return (
-        <Figure label={decides ? 'Menunggu Anda' : 'Menunggu keputusan'} value={decides ? mine.length : waiting.length} className={clsx('col-span-2 md:col-span-1', mine.length > 0 && 'timer-glow border-accent-border')}>
-            <div>
-                <p className={clsx('mb-2.5 text-xs', mine.length ? 'text-accent-status' : 'text-caption-foreground')}>{text}</p>
+        <Figure label={decides ? 'Menunggu Anda' : 'Menunggu keputusan'} value={decides ? mine.length : waiting.length} className={clsx('col-span-2 xl:col-span-1', mine.length > 0 && 'timer-glow border-accent-border')}>
+            <div className="flex grow flex-col justify-between gap-2.5">
+                <p className={clsx('text-xs', mine.length ? 'text-accent-status' : 'text-caption-foreground')}>{text}</p>
                 <LinkButton href={`/persetujuan${query && `?${query}`}`} variant={mine.length ? 'primary' : 'secondary'} className="w-full">
                     {mine.length ? 'Tinjau pengajuan' : 'Lihat persetujuan'}
                 </LinkButton>
@@ -203,8 +198,19 @@ function WaitingCard({ waiting, decides, query }: { waiting: Waiting[]; decides:
 
 type Row = { key: string; name: string; nested?: boolean; projects: Project[]; href?: string; onOpen?: () => void };
 
+/** Sektor bila ada beberapa, lalu unit, lalu proyek. rows: jumlah baris tabelnya. */
+function grouping(projects: Project[], value: string): { by: 'sektor' | 'unit' | 'proyek'; rows: number } {
+    const count = (key: 'sector' | 'unit') => new Set(projects.map((p) => p[key])).size;
+    if (!value && count('sector') > 1) return { by: 'sektor', rows: count('sector') };
+    if (count('unit') > 1 || value.startsWith('sektor:')) return { by: 'unit', rows: count('unit') + projects.length };
+    return { by: 'proyek', rows: projects.length };
+}
+
+/** Baris daftar merenggang mengisi kartu yang lebih pendek dari sebelahnya, sampai batas yang masih enak dibaca. */
+const STRETCH = 'flex grow flex-col outline-none *:grow xl:*:max-h-16';
+
 /** Sektor, lalu unit beserta proyeknya, lalu proyek. Mengikuti saringan dan apa yang boleh dilihat pengguna. */
-function Breakdown({ projects, filter }: { projects: Project[]; filter: ReturnType<typeof useUnitFilter> }) {
+function Breakdown({ projects, filter, by, className }: { projects: Project[]; filter: ReturnType<typeof useUnitFilter>; by: 'sektor' | 'unit' | 'proyek'; className: string }) {
     const list = useRef<HTMLUListElement>(null);
     const open = (value: string) => {
         filter.set(value);
@@ -225,24 +231,42 @@ function Breakdown({ projects, filter }: { projects: Project[]; filter: ReturnTy
 
     const sectors = groups('sector');
     const units = groups('unit');
-    const bySector = !filter.value && sectors.length > 1;
-    const byUnit = !bySector && (units.length > 1 || filter.value.startsWith('sektor:'));
+    const bySector = by === 'sektor';
+    const byUnit = by === 'unit';
     const rows: Row[] = bySector
         ? sectors.map((s) => ({ key: s.name, name: s.name, projects: s.projects, onOpen: () => open(`sektor:${s.name}`) }))
         : byUnit
           ? units.flatMap((u) => [{ key: u.name, name: u.name, projects: u.projects, onOpen: () => open(u.name) }, ...u.projects.map((p) => projectRow(p, true))])
           : units.flatMap((u) => u.projects.map((p) => projectRow(p)));
-    const columns = 'grid grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_7rem_7rem_1rem]';
+    const columns = 'grid grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-4 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.15fr)_6rem_6rem_1rem]';
+
+    const legend = (
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-caption-foreground">
+            {Object.values(CONDITIONS).map((c) => (
+                <Legend key={c.full} fill={c.fill}>
+                    {c.label}
+                </Legend>
+            ))}
+            {(['berjalan', 'belum'] as const).map((id) => (
+                <span key={id} className="hidden md:block">
+                    <Legend fill={stepStates[id].fill}>Tugas {stepStates[id].label}</Legend>
+                </span>
+            ))}
+            <span className="hidden items-center gap-1.5 md:flex">
+                <span aria-hidden className="h-3 w-0.5 rounded-full bg-foreground" /> Rencana hari ini
+            </span>
+        </div>
+    );
 
     return (
-        <Card title={`Kondisi per ${bySector ? 'sektor' : byUnit ? 'unit' : 'proyek'}`} note={bySector ? 'satu kotak satu proyek' : byUnit ? sectors[0].name : units[0].name}>
+        <Card title={`Kondisi per ${by}`} note={bySector ? 'satu kotak satu proyek' : byUnit ? sectors[0].name : units[0].name} className={className} fill footer={legend}>
             <div aria-hidden className={clsx(columns, 'hidden pb-2 text-xs text-caption-foreground md:grid')}>
                 <span>{bySector ? 'Sektor' : byUnit ? 'Unit dan proyek' : 'Proyek'}</span>
                 <span>{bySector || byUnit ? 'Proyek' : 'Kondisi'}</span>
                 <span>Tugas selesai</span>
                 <span>Anggaran</span>
             </div>
-            <ul ref={list} tabIndex={-1} className="outline-none">
+            <ul ref={list} tabIndex={-1} className={STRETCH}>
                 {rows.map((r) => {
                     const total = sum(r.projects, (p) => p.tasks);
                     const done = percent(sum(r.projects, (p) => p.done), total);
@@ -285,21 +309,6 @@ function Breakdown({ projects, filter }: { projects: Project[]; filter: ReturnTy
                     );
                 })}
             </ul>
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-caption-foreground">
-                {Object.values(CONDITIONS).map((c) => (
-                    <Legend key={c.full} fill={c.fill}>
-                        {c.full}
-                    </Legend>
-                ))}
-                {(['berjalan', 'belum'] as const).map((id) => (
-                    <span key={id} className="hidden md:block">
-                        <Legend fill={stepStates[id].fill}>Tugas {stepStates[id].label}</Legend>
-                    </span>
-                ))}
-                <span className="hidden items-center gap-1.5 md:flex">
-                    <span aria-hidden className="h-3 w-0.5 rounded-full bg-foreground" /> Rencana hari ini
-                </span>
-            </div>
         </Card>
     );
 }
@@ -374,7 +383,18 @@ function WeekChart({ weeks, tasks, projects, today }: { weeks: string[]; tasks: 
     const when = selected === now ? 'minggu ini' : selected === now + 1 ? 'minggu depan' : selected === now - 1 ? 'minggu lalu' : week.range;
 
     return (
-        <Card title="Tenggat tugas" note="per minggu, klik batang">
+        <Card
+            title="Tenggat tugas"
+            note="per minggu, klik batang"
+            className={WIDE_RIGHT}
+            footer={
+                list.length > LISTED && (
+                    <Button variant="ghost" className="-my-2 w-full text-xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                        {expanded ? 'Tampilkan lebih sedikit' : `Tampilkan ${list.length - LISTED} tugas lainnya`}
+                    </Button>
+                )
+            }
+        >
             <p aria-live="polite" className="flex flex-wrap items-baseline gap-x-2.5">
                 <span className="text-metric-sm font-bold tracking-tight tabular-nums">{week.items.length} tugas</span>
                 <span className="text-xs text-caption-foreground">
@@ -431,7 +451,8 @@ function WeekChart({ weeks, tasks, projects, today }: { weeks: string[]; tasks: 
                 ))}
             </div>
 
-            <ul className="mt-4">
+            {/* Daftar lengkapnya digulir di dalam kartu, supaya kartu di sebelahnya tidak ikut memanjang. */}
+            <ul className={clsx('mt-4', expanded && 'max-h-72 overflow-y-auto')}>
                 {list.slice(0, expanded ? undefined : LISTED).map((t) => {
                     const { icon: Icon, label, tone } = DUE[kind(t)];
                     return (
@@ -451,11 +472,6 @@ function WeekChart({ weeks, tasks, projects, today }: { weeks: string[]; tasks: 
                 })}
                 {!list.length && <li className="border-t border-border-faint pt-3 text-xs text-caption-foreground">Tidak ada tugas yang jatuh tempo pada minggu ini.</li>}
             </ul>
-            {list.length > LISTED && (
-                <Button variant="ghost" className="mt-1 w-full text-xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-                    {expanded ? 'Tampilkan lebih sedikit' : `Tampilkan ${list.length - LISTED} tugas lainnya`}
-                </Button>
-            )}
         </Card>
     );
 }
@@ -468,7 +484,7 @@ const ATTENTION: [string, string, (p: Project) => boolean][] = [
 ];
 const SHOWN = 5;
 
-function Attention({ projects, tasks, today }: { projects: Project[]; tasks: DueTask[]; today: string }) {
+function Attention({ projects, tasks, today, className }: { projects: Project[]; tasks: DueTask[]; today: string; className: string }) {
     const [tab, setTab] = useState('semua');
     const [expanded, setExpanded] = useState(false);
     // undefined: belum dipilih, jadi baris pertama yang terbuka.
@@ -480,7 +496,16 @@ function Attention({ projects, tasks, today }: { projects: Project[]; tasks: Due
     return (
         <Card
             title="Perlu perhatian"
+            className={className}
             flush
+            fill
+            footer={
+                list.length > SHOWN && (
+                    <Button variant="ghost" className="-my-2 w-full text-xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                        {expanded ? 'Tampilkan lebih sedikit' : `Tampilkan ${list.length - SHOWN} proyek lainnya`}
+                    </Button>
+                )
+            }
             action={
                 all.length > 0 && (
                     <div role="group" aria-label="Saring daftar perlu perhatian" className="flex flex-wrap gap-1.5">
@@ -510,20 +535,17 @@ function Attention({ projects, tasks, today }: { projects: Project[]; tasks: Due
                     {list.slice(0, expanded ? undefined : SHOWN).map((p) => (
                         <AttentionRow key={p.id} project={p} tasks={tasks.filter((t) => t.projectId === p.id && t.status !== 'selesai')} today={today} open={p.id === current} onToggle={() => setOpened(p.id === current ? null : p.id)} />
                     ))}
-                    {list.length > SHOWN && (
-                        <li className="border-t border-border-faint pt-2 text-center">
-                            <Button variant="ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-                                {expanded ? 'Tampilkan lebih sedikit' : `Tampilkan ${list.length - SHOWN} proyek lainnya`}
-                            </Button>
-                        </li>
-                    )}
                 </ul>
-            ) : all.length ? (
-                <Empty icon={CheckCircle2} title="Tidak ada di kelompok ini" action={<Button onClick={() => setTab('semua')}>Lihat semua</Button>} />
             ) : (
-                <Empty icon={CheckCircle2} title="Tidak ada yang mendesak">
-                    Semua proyek di sini sesuai jadwal dan anggaran.
-                </Empty>
+                <div className="my-auto">
+                    {all.length ? (
+                        <Empty icon={CheckCircle2} title="Tidak ada di kelompok ini" action={<Button onClick={() => setTab('semua')}>Lihat semua</Button>} />
+                    ) : (
+                        <Empty icon={CheckCircle2} title="Tidak ada yang mendesak">
+                            Semua proyek di sini sesuai jadwal dan anggaran.
+                        </Empty>
+                    )}
+                </div>
             )}
         </Card>
     );
@@ -631,16 +653,28 @@ function Fact({ label, value, note, children }: { label: string; value: string; 
     );
 }
 
-function Workload({ people, overload, query }: { people: Worker[]; overload: number; query: string }) {
+function Workload({ people, overload, query, className }: { people: Worker[]; overload: number; query: string; className: string }) {
     const shown = people.slice(0, 4);
     return (
-        <Card title="Beban tugas" note={`minggu ini, batas ${overload} tugas`}>
-            <ul>
+        <Card
+            title="Beban tugas"
+            note={`minggu ini, batas ${overload} tugas`}
+            className={className}
+            fill
+            footer={
+                people.length > shown.length && (
+                    <LinkButton href={`/tugas${query && `?${query}`}`} variant="ghost" className="-my-2 w-full text-xs">
+                        Lihat semua {people.length} orang
+                    </LinkButton>
+                )
+            }
+        >
+            <ul className={STRETCH}>
                 {shown.map((p) => {
                     const full = p.active >= overload;
                     return (
-                        <li key={p.id} className="border-t border-border-faint">
-                            <Link href={`/tugas#orang-${p.id}`} className="flex items-center gap-4 rounded-md py-1.5 hover:bg-secondary">
+                        <li key={p.id} className="flex border-t border-border-faint">
+                            <Link href={`/tugas#orang-${p.id}`} className="flex grow items-center gap-4 rounded-md py-1.5 hover:bg-secondary">
                                 <span className="min-w-0 flex-1">
                                     <span className="block text-xs font-semibold">{p.name}</span>
                                     <span className="block text-xs text-caption-foreground">{p.unit}</span>
@@ -660,11 +694,6 @@ function Workload({ people, overload, query }: { people: Worker[]; overload: num
                 })}
                 {!people.length && <li className="border-t border-border-faint pt-3 text-xs text-caption-foreground">Tidak ada tugas aktif minggu ini.</li>}
             </ul>
-            {people.length > shown.length && (
-                <LinkButton href={`/tugas${query && `?${query}`}`} variant="ghost" className="mt-1 w-full text-xs">
-                    Lihat semua {people.length} orang
-                </LinkButton>
-            )}
         </Card>
     );
 }
@@ -674,13 +703,15 @@ function Agenda({ events, today }: { events: CalendarEvent[]; today: string }) {
         <Card
             title="Agenda"
             note="5 hari ke depan"
-            action={
-                <Link href="/kalender" className="text-xs font-medium text-primary-text underline-offset-4 hover:underline">
+            className={RIGHT}
+            fill
+            footer={
+                <LinkButton href="/kalender" variant="ghost" className="-my-2 w-full text-xs">
                     Buka kalender
-                </Link>
+                </LinkButton>
             }
         >
-            <ul>
+            <ul className={STRETCH}>
                 {events.slice(0, 6).map((e) => (
                     <li key={e.id} className="flex items-center gap-4 border-t border-border-faint py-1.5">
                         <span className={clsx('w-9 shrink-0 text-center', e.start.slice(0, 10) === today && 'text-accent-text')}>
@@ -725,6 +756,7 @@ function ProjectTimeline({ projects, today }: { projects: Project[]; today: stri
     return (
         <Card
             title="Linimasa proyek"
+            className={FULL}
             note="arsiran menunjukkan keterlambatan"
             action={
                 <div role="group" aria-label="Saring linimasa" className="flex flex-wrap gap-1.5">

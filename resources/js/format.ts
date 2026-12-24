@@ -28,8 +28,9 @@ const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 export const thousands = (n: number | string) => (n === '' ? '' : number.format(Number(n)));
 export const rupiah = (n: number) => `Rp ${thousands(n)}`;
 /** Rp 8,4 M (miliar) atau Rp 950 jt. */
+/** Spasi di dalamnya tidak bisa putus, supaya angka dan satuannya selalu sebaris. */
 export const rupiahShort = (n: number) =>
-    n >= 1e12 ? `Rp ${number.format(n / 1e12)} T` : n >= 1e9 ? `Rp ${number.format(n / 1e9)} M` : n >= 1e6 ? `Rp ${number.format(n / 1e6)} jt` : rupiah(n);
+    n >= 1e12 ? `Rp\u00a0${number.format(n / 1e12)}\u00a0T` : n >= 1e9 ? `Rp\u00a0${number.format(n / 1e9)}\u00a0M` : n >= 1e6 ? `Rp\u00a0${number.format(n / 1e6)}\u00a0jt` : rupiah(n);
 
 /** 850 KB atau 2,4 MB. */
 export const fileSize = (bytes: number) => (bytes >= 1e6 ? `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`);
