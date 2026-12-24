@@ -33,6 +33,7 @@ export type Project = {
     tasks: number;
     done: number;
     blocked: number;
+    planned: number;
     start: string;
     end: string;
     budget: number;

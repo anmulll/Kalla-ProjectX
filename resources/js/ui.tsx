@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import clsx from 'clsx';
 import { X, type LucideIcon } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { initials, thousands } from './format';
 import type { Project, TaskStatus } from './types';
 
@@ -59,9 +59,9 @@ export const taskStates: Record<TaskStatus, { tone: Tone; label: string }> = {
     selesai: { tone: 'success', label: 'Selesai' },
 };
 
-export function Card({ title, note, action, children, className, flush }: { title?: string; note?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; flush?: boolean }) {
+export function Card({ title, note, action, children, className, flush, id }: { id?: string; title?: string; note?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; flush?: boolean }) {
     return (
-        <section className={clsx('rounded-xl border bg-card text-card-foreground', className)}>
+        <section id={id} className={clsx('rounded-xl border bg-card text-card-foreground', className)}>
             {title && (
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-5 pb-4 sm:px-6">
                     <div className="flex flex-wrap items-baseline gap-x-3">
@@ -76,11 +76,14 @@ export function Card({ title, note, action, children, className, flush }: { titl
     );
 }
 
-export function PageHeader({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, scope, children, actions }: { title: string; scope?: string; children?: ReactNode; actions?: ReactNode }) {
     return (
         <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-                <h1 className="text-xl font-semibold tracking-tight text-balance">{title}</h1>
+                <h1 className="text-xl font-semibold tracking-tight text-balance">
+                    {title}
+                    {scope && <span className="font-normal text-muted-foreground"> • {scope}</span>}
+                </h1>
                 {children && <div className="mt-1 text-sm text-caption-foreground">{children}</div>}
             </div>
             {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -88,12 +91,42 @@ export function PageHeader({ title, children, actions }: { title: string; childr
     );
 }
 
-export function Progress({ value, label, tone = 'success', className }: { value: number; label: string; tone?: 'success' | 'danger'; className?: string }) {
+const progressTones = { success: 'bg-primary-icon', info: 'bg-chart-3', danger: 'bg-destructive-hover' };
+
+/** plan: garis tegak di posisi yang seharusnya sudah tercapai hari ini. */
+export function Progress({ value, plan, label, tone = 'success', className }: { value: number; plan?: number; label: string; tone?: keyof typeof progressTones; className?: string }) {
     const shown = Math.min(100, Math.max(0, value));
     return (
-        <div role="progressbar" aria-label={label} aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100} className={clsx('h-1.5 overflow-hidden rounded-full bg-track', className)}>
-            <div className={clsx('h-full rounded-full transition-[width] duration-300', tone === 'danger' ? 'bg-destructive-hover' : 'bg-primary-icon')} style={{ width: `${shown}%` }} />
+        <div
+            role="progressbar"
+            aria-label={label}
+            aria-valuenow={shown}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuetext={plan === undefined ? `${value}%` : `${value}%, rencana ${plan}%`}
+            className={clsx('relative h-1.5 rounded-full bg-track', className)}
+        >
+            <div className={clsx('h-full rounded-full transition-[width] duration-300', progressTones[tone])} style={{ width: `${shown}%` }} />
+            {plan !== undefined && <span className="absolute -inset-y-[3px] w-0.5 -translate-x-1/2 rounded-full bg-foreground" style={{ left: `${plan}%` }} />}
         </div>
+    );
+}
+
+/** Keterangan yang muncul saat induknya (kelas `group/tip`) diarahkan atau difokus. Isinya harus juga terbaca tanpa tooltip. */
+export function Tip({ title, children, className, style }: { title: string; children?: ReactNode; className?: string; style?: CSSProperties }) {
+    return (
+        <span
+            aria-hidden
+            style={style}
+            className={clsx(
+                'pointer-events-none absolute bottom-full z-20 mb-1.5 hidden w-max max-w-64 -translate-x-1/2 flex-col rounded-md bg-inverse px-3 py-2 text-left text-xs font-normal text-inverse-muted shadow-card group-hover/tip:flex group-focus-visible/tip:flex',
+                className,
+            )}
+        >
+            <span className="font-semibold text-inverse-foreground">{title}</span>
+            {children}
+            <span className="absolute top-full left-1/2 -mt-1 size-2 -translate-x-1/2 rotate-45 bg-inverse" />
+        </span>
     );
 }
 

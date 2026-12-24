@@ -89,6 +89,11 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 | **RKS-2** | Sistem menampilkan daftar proyek yang perlu perhatian beserta lama keterlambatan, progres, dan manajernya. | **Wajib** |
 | **RKS-3** | Sistem menampilkan garis waktu semua proyek yang dikelompokkan per unit dan dapat disaring menurut unit atau sektor. | **Wajib** |
 | **RKS-4** | Pengguna dapat membuka detail proyek langsung dari Ringkasan. | **Wajib** |
+| **RKS-5** | Sistem membandingkan tugas selesai dengan rencana hari ini, dan realisasi dengan anggaran, per sektor, unit, dan proyek. | **Wajib** |
+| **RKS-6** | Pengguna dapat menyaring seluruh Ringkasan dengan mengeklik kondisi, sektor, atau unit. | **Wajib** |
+| **RKS-7** | Sistem menampilkan jumlah tugas yang jatuh tempo per minggu beserta tugas yang terhambat dan lewat tenggat. | **Penting** |
+| **RKS-8** | Pengguna dapat melihat alasan hambatan dan memberi feedback tanpa meninggalkan Ringkasan. | **Penting** |
+| **RKS-9** | Sistem menampilkan beban tugas per orang minggu ini dan agenda 5 hari ke depan. | **Penting** |
 
 ## 6.3 Manajer Proyek — Manajemen Proyek
 

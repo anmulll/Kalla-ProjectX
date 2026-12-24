@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { Check, ExternalLink, FileText, ListChecks, MessageSquare, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { date, dateTime, daysBetween, rupiah, rupiahShort, shortDate } from '../format';
+import { FeedbackForm } from '../feedback-form';
 import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
 import type { Approval, Person, Project, SharedProps, Task } from '../types';
@@ -326,25 +327,11 @@ function TeamTab({ project, members, tasks, candidates, canManage }: { project: 
 }
 
 function FeedbackTab({ project, feedback }: { project: Project; feedback: Feedback[] }) {
-    const form = useForm({ body: '' });
     return (
         <Card title="Feedback" flush>
-            <form
-                className="space-y-3 px-5 pb-5 sm:px-6"
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    form.post(`/proyek/${project.id}/feedback`, { preserveScroll: true, onSuccess: () => form.reset() });
-                }}
-            >
-                <Field label="Tulis feedback" error={form.errors.body}>
-                    {(p) => <textarea {...p} rows={3} required maxLength={2000} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} placeholder="Pertanyaan atau arahan untuk tim proyek" />}
-                </Field>
-                <div className="flex justify-end">
-                    <Button type="submit" variant="primary" disabled={form.processing}>
-                        {form.processing ? 'Mengirim…' : 'Kirim feedback'}
-                    </Button>
-                </div>
-            </form>
+            <div className="px-5 pb-5 sm:px-6">
+                <FeedbackForm projectId={project.id} />
+            </div>
             {feedback.length ? (
                 <ul>
                     {feedback.map((f) => (

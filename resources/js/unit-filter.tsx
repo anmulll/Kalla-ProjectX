@@ -1,12 +1,11 @@
-import { usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { usePage, useRemember } from '@inertiajs/react';
 
 type InUnit = { unit: string | null; sector: string | null };
 
-/** Saringan unit, dikelompokkan per sektor. Nilai awalnya dari ?unit= supaya terbawa saat berpindah layar. */
+/** Saringan unit, dikelompokkan per sektor. Nilai awalnya dari ?unit= supaya terbawa saat berpindah layar, lalu diingat saat pengguna menekan Kembali. */
 export function useUnitFilter(items: InUnit[]) {
     const { url } = usePage();
-    const [value, setValue] = useState(() => new URLSearchParams(url.split('?')[1]).get('unit') ?? '');
+    const [value, setValue] = useRemember(new URLSearchParams(url.split('?')[1]).get('unit') ?? '', 'unit');
 
     const sectors = new Map<string, Set<string>>();
     for (const { unit, sector } of items) {
@@ -20,6 +19,7 @@ export function useUnitFilter(items: InUnit[]) {
     return {
         value: active,
         label: active.replace('sektor:', 'Sektor '),
+        set: setValue,
         clear: () => setValue(''),
         matches: (item: InUnit) => !active || item.unit === active || `sektor:${item.sector}` === active,
         control: options.length > 2 && (

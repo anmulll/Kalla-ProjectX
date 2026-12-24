@@ -32,6 +32,8 @@ class Present
             'tasks' => $project->tasks_count,
             'done' => $project->done_count,
             'blocked' => $project->blocked_count,
+            // Tugas yang menurut jadwal seharusnya sudah selesai hari ini.
+            'planned' => $project->planned_count,
             'start' => $project->start_date->toDateString(),
             'end' => $project->end_date->toDateString(),
             'budget' => $project->budget,

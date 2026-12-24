@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react';
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import { date, dayNumber, daysBetween, fromDayNumber, shortDate, shortMonth } from './format';
-import type { Tone } from './ui';
+import { Tip, type Tone } from './ui';
 
 export type Bar = {
     id: number;
@@ -12,6 +12,8 @@ export type Bar = {
     end: string;
     tone: Tone;
     state: string;
+    /** Baris terakhir tooltip. Tanpa ini, tooltip memakai state. */
+    tip?: string;
     /** Tenggat yang sudah lewat. Arsiran digambar dari sini sampai hari ini. */
     lateSince?: string;
     progress?: number;
@@ -21,20 +23,21 @@ export type Bar = {
 
 const barTones: Record<Tone, [string, string]> = {
     neutral: ['border-caption-foreground/60 bg-muted', 'bg-caption-foreground/40'],
-    success: ['border-primary-soft-border bg-primary-soft', 'bg-primary/60'],
+    success: ['border-primary-soft-border bg-primary-soft', 'bg-primary'],
     info: ['border-info/45 bg-info-soft', 'bg-info/45'],
-    warning: ['border-accent/50 bg-warning-soft', 'bg-accent/45'],
-    danger: ['border-destructive-hover/55 bg-destructive-soft', 'bg-destructive-hover/45'],
+    warning: ['border-accent/50 bg-warning-soft', 'bg-accent'],
+    danger: ['border-destructive-hover/55 bg-destructive-soft', 'bg-destructive'],
 };
 
 /** Linimasa KALLA: kapsul di atas sumbu bulan yang sama, dengan garis emas untuk hari ini. */
-export function Timeline({ groups, today, deadline }: { groups: { name: string; note?: string; bars: Bar[] }[]; today: string; deadline?: string }) {
+export function Timeline({ groups, today, deadline, percent }: { groups: { name?: string; note?: string; bars: Bar[] }[]; today: string; deadline?: string; percent?: boolean }) {
     const bars = groups.flatMap((g) => g.bars);
     const first = Math.min(dayNumber(today), ...bars.map((b) => dayNumber(b.start)));
     const last = Math.max(dayNumber(today), ...bars.map((b) => dayNumber(b.end)), deadline ? dayNumber(deadline) : 0);
     const pad = Math.max(3, Math.round((last - first) * 0.03));
     const from = first - pad;
-    const span = last + pad - from;
+    // Angka progres ditulis di kanan batang, jadi sumbunya diberi ruang lebih.
+    const span = Math.round((last + pad - from) * (percent ? 1.08 : 1));
     const at = (d: string) => ((dayNumber(d) - from) / span) * 100;
 
     const months: string[] = [];
@@ -73,18 +76,20 @@ export function Timeline({ groups, today, deadline }: { groups: { name: string; 
                     </span>
                 </div>
             </div>
-            {groups.map((group) => (
-                <section key={group.name} aria-label={group.name}>
-                    <div className={row}>
-                        <h3 className="pt-4 pb-1 text-xs font-semibold text-caption-foreground">
-                            {group.name}
-                            {group.note && <span className="font-normal">, {group.note}</span>}
-                        </h3>
-                        <div aria-hidden className="relative hidden md:block">{lines}</div>
-                    </div>
+            {groups.map((group, i) => (
+                <section key={group.name ?? i} aria-label={group.name}>
+                    {group.name && (
+                        <div className={row}>
+                            <h3 className="pt-4 pb-1 text-xs font-semibold text-caption-foreground">
+                                {group.name}
+                                {group.note && <span className="font-normal">, {group.note}</span>}
+                            </h3>
+                            <div aria-hidden className="relative hidden md:block">{lines}</div>
+                        </div>
+                    )}
                     <ul>
                         {group.bars.map((bar) => (
-                            <BarRow key={bar.id} bar={bar} row={row} at={at} today={today} lines={lines} />
+                            <BarRow key={bar.id} bar={bar} row={row} at={at} today={today} lines={lines} percent={percent} />
                         ))}
                     </ul>
                 </section>
@@ -98,7 +103,7 @@ export function Timeline({ groups, today, deadline }: { groups: { name: string; 
     );
 }
 
-function BarRow({ bar, row, at, today, lines }: { bar: Bar; row: string; at: (d: string) => number; today: string; lines: ReactNode }) {
+function BarRow({ bar, row, at, today, lines, percent }: { bar: Bar; row: string; at: (d: string) => number; today: string; lines: ReactNode; percent?: boolean }) {
     const [shell, fill] = barTones[bar.tone];
     const left = at(bar.start);
     const width = at(bar.end) - left;
@@ -108,7 +113,7 @@ function BarRow({ bar, row, at, today, lines }: { bar: Bar; row: string; at: (d:
                 <p className={clsx('text-sm font-medium', bar.href && 'group-hover:text-primary-text')}>{bar.label}</p>
                 <p className="text-xs text-caption-foreground">{bar.note}</p>
             </div>
-            <div className="relative flex min-h-11 items-center" title={`${bar.state}, ${date(bar.start)} – ${date(bar.end)}`}>
+            <div className="relative flex min-h-11 items-center">
                 <span aria-hidden>{lines}</span>
                 <span aria-hidden className={clsx('absolute h-7 min-w-2 overflow-hidden border', shell, bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%` }}>
                     {!!bar.progress && <span className={clsx('block h-full', fill)} style={{ width: `${bar.progress}%` }} />}
@@ -120,7 +125,19 @@ function BarRow({ bar, row, at, today, lines }: { bar: Bar; row: string; at: (d:
                         style={{ left: `${at(bar.lateSince)}%`, width: `${at(today) - at(bar.lateSince)}%` }}
                     />
                 )}
+                {percent && (
+                    <span aria-hidden className="absolute pl-2 text-xs font-semibold text-secondary-foreground tabular-nums" style={{ left: `${left + width}%` }}>
+                        {bar.progress}%
+                    </span>
+                )}
+                <Tip title={bar.label} className="mb-0" style={{ left: `clamp(8rem, ${left + width / 2}%, calc(100% - 8rem))` }}>
+                    <span>
+                        {date(bar.start)} – {date(bar.end)}
+                    </span>
+                    <span>{bar.tip ?? bar.state}</span>
+                </Tip>
                 <span className="sr-only">
+                    {percent && `${bar.progress}% selesai. `}
                     {bar.state}. {shortDate(bar.start)} sampai {date(bar.end)}
                     {bar.lateSince && `, lewat ${daysBetween(bar.lateSince, today)} hari`}.
                 </span>
@@ -130,11 +147,11 @@ function BarRow({ bar, row, at, today, lines }: { bar: Bar; row: string; at: (d:
     return (
         <li className="border-t border-border-faint first:border-t-0">
             {bar.href ? (
-                <Link href={bar.href} className={clsx(row, 'group rounded-md hover:bg-secondary')}>
+                <Link href={bar.href} className={clsx(row, 'group group/tip rounded-md hover:bg-secondary')}>
                     {body}
                 </Link>
             ) : (
-                <div className={row}>{body}</div>
+                <div className={clsx(row, 'group/tip')}>{body}</div>
             )}
             {bar.alert && (
                 <p className="mb-3 rounded-lg border border-accent-border bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground">

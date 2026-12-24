@@ -81,6 +81,7 @@ class Project extends Model
                 'tasks',
                 'tasks as done_count' => fn (Builder $q) => $q->where('status', TaskStatus::Selesai),
                 'tasks as blocked_count' => fn (Builder $q) => $q->where('status', TaskStatus::Terhambat),
+                'tasks as planned_count' => fn (Builder $q) => $q->where('due_date', '<=', today()),
             ])
             ->withMin(['tasks as oldest_due' => fn (Builder $q) => $q->where('status', '!=', TaskStatus::Selesai)], 'due_date');
     }

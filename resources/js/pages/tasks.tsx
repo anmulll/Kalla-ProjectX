@@ -30,7 +30,7 @@ export default function Tasks({ people: all, overload }: { people: Worker[]; ove
             )}
             <div className="space-y-4">
                 {people.map((person) => (
-                    <Card key={person.id} flush>
+                    <Card key={person.id} id={`orang-${person.id}`} className="scroll-mt-4" flush>
                         <div className="lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
                             <div className="flex items-start gap-3 px-5 pt-5 pb-3 sm:px-6 lg:pb-5">
                                 <Avatar name={person.name} />

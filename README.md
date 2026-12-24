@@ -25,12 +25,12 @@ Untuk masuk dengan email dan kata sandi, isi `DEMO_PASSWORD` di `.env` lalu jala
 
 ## Alur demo
 
-1. **Direksi**: di Ringkasan, buka Gudang Distribusi Kariango yang terlambat 12 hari. Lihat tugas yang terhambat beserta alasannya, lalu tulis feedback.
+1. **Direksi**: di Ringkasan, Gudang Distribusi Kariango yang terlambat 12 hari sudah terbuka di Perlu perhatian. Baca alasan tugas yang terhambat, lalu tulis feedback langsung di sana.
 2. **Manajer Proyek**: buka proyek yang sama, pilih Ajukan perubahan, dan isi tenggat baru.
 3. **Kepala Unit**: buka Persetujuan, lalu setujui.
 4. **Direksi**: timeline sudah bergeser dan proyek tidak lagi terlambat.
 
-Untuk menunjukkan satu unit atau sektor saja, pakai saringan unit di kanan atas Ringkasan, Proyek, Tugas, atau Persetujuan.
+Untuk menunjukkan satu unit atau sektor saja, klik sektornya di Ringkasan, atau pakai saringan unit di Ringkasan, Proyek, Tugas, dan Persetujuan.
 
 Ganti peran lewat "Lihat sebagai" di sidebar. Direksi bisa menekan "Kembalikan data contoh" untuk mengulang dari awal. Tanggal contoh dihitung dari hari data diisi, jadi tekan tombol itu pada hari demo.
 

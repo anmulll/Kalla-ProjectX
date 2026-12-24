@@ -60,6 +60,16 @@
     );
 }
 
+/* timer-glow dari KALLA: menandai satu hal yang menunggu tindakan. */
+@utility timer-glow {
+    background-image: radial-gradient(
+        circle at 92% 10%,
+        color-mix(in srgb, var(--gold-500) 45%, transparent),
+        color-mix(in srgb, var(--gold-500) 12%, transparent) 34%,
+        transparent 68%
+    );
+}
+
 @utility control {
     @apply w-full rounded-lg border border-input bg-field px-3.5 py-2.5 text-sm text-foreground transition-colors placeholder:text-placeholder hover:border-border-green focus-visible:border-ring focus-visible:outline-1 focus-visible:outline-offset-0 aria-invalid:border-destructive-hover;
 }
