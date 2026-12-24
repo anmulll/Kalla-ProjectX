@@ -21,8 +21,9 @@ export type Person = { id: number; name: string; role: string };
 /** role: yang ditampilkan. duty: isian manajer, null bila belum diisi. */
 export type Member = { id: number; name: string; role: string; duty: string | null };
 
+export type StepState = TaskStatus | 'terlambat';
 /** Satu potongan batang progres, yaitu satu tugas. */
-export type Step = TaskStatus | 'terlambat';
+export type Step = { title: string; phase: string; due: string; state: StepState };
 
 export type Condition = 'terlambat' | 'berisiko' | 'sesuai';
 
@@ -62,7 +63,7 @@ export type Task = {
     start: string;
     due: string;
     status: TaskStatus;
-    step: Step;
+    state: StepState;
     reason: string | null;
     canUpdate: boolean;
 };

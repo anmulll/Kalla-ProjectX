@@ -118,13 +118,13 @@ function BarRow({ bar, row, at, today, lines, percent }: { bar: Bar; row: string
             </div>
             <div className="relative flex min-h-11 items-center">
                 <span aria-hidden>{lines}</span>
-                <span aria-hidden className={clsx('absolute h-7 min-w-2 overflow-hidden border', shell, bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%` }}>
-                    {bar.steps ? <Steps steps={bar.steps} /> : !!bar.progress && <span className={clsx('block h-full', fill)} style={{ width: `${bar.progress}%` }} />}
+                <span aria-hidden className={clsx('absolute h-7 min-w-2 border', !bar.steps && 'overflow-hidden', shell, bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%` }}>
+                    {bar.steps ? <Steps steps={bar.steps} axis={{ left, width, openEnd: bar.lateSince === bar.end }} /> : !!bar.progress && <span className={clsx('block h-full', fill)} style={{ width: `${bar.progress}%` }} />}
                 </span>
                 {bar.lateSince && (
                     <span
                         aria-hidden
-                        className={clsx('late-hatch absolute h-7', bar.lateSince === bar.end && 'rounded-r-full border border-l-0 border-destructive-hover/45')}
+                        className={clsx('late-hatch pointer-events-none absolute h-7', bar.lateSince === bar.end && 'rounded-r-full border border-l-0 border-destructive-hover/45')}
                         style={{ left: `${at(bar.lateSince)}%`, width: `${at(today) - at(bar.lateSince)}%` }}
                     />
                 )}
@@ -133,7 +133,7 @@ function BarRow({ bar, row, at, today, lines, percent }: { bar: Bar; row: string
                         {bar.progress}%
                     </span>
                 )}
-                <Tip title={bar.label} className="mb-0" style={{ left: `clamp(8rem, ${left + width / 2}%, calc(100% - 8rem))` }}>
+                <Tip title={bar.label} className="mb-0 group-has-[[data-step]:hover]/tip:hidden!" style={{ left: `clamp(8rem, ${left + width / 2}%, calc(100% - 8rem))` }}>
                     <span>
                         {date(bar.start)} – {date(bar.end)}
                     </span>

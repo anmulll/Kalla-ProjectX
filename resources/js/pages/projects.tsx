@@ -140,7 +140,7 @@ export default function Projects({ projects, managers }: { projects: Listed[]; m
                                         <AvatarStack people={p.team} />
                                     </Link>
                                     <span className="flex items-center gap-3">
-                                        <StepBar steps={p.steps} plan={planOf(p)} max={8} label={`Tugas selesai ${p.name}`} className="flex-1" />
+                                        <StepBar steps={p.steps} plan={planOf(p)} label={`Tugas selesai ${p.name}`} className="flex-1" />
                                         <span className="w-9 text-right text-xs tabular-nums">{p.progress}%</span>
                                     </span>
                                     <span className="text-xs text-caption-foreground tabular-nums md:col-span-2 xl:col-span-1 xl:text-right">

@@ -182,7 +182,7 @@ function PhaseCard({ project, tasks, today }: { project: Project; tasks: Task[];
             state,
             tip: `${done} dari ${list.length} tugas selesai${blocked ? `, ${blocked} terhambat` : ''}`,
             progress: Math.floor((done / list.length) * 100),
-            steps: list.map((t) => t.step),
+            steps: list,
             lateSince: late,
             href: `/proyek/${project.id}/timeline`,
         };

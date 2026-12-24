@@ -2,8 +2,8 @@ import { Link, router } from '@inertiajs/react';
 import clsx from 'clsx';
 import { X, type LucideIcon } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
-import { initials, thousands } from './format';
-import type { Member, Project, Step, TaskStatus } from './types';
+import { date, initials, thousands } from './format';
+import type { Member, Project, Step, StepState, TaskStatus } from './types';
 
 const buttonBase =
     'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-sm transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0';
@@ -106,24 +106,20 @@ export function PageHeader({ title, scope, children, actions }: { title: string;
 
 const progressTones = { success: 'bg-primary-icon', info: 'bg-chart-3', danger: 'bg-destructive-hover' };
 
-/** Potongan kosong. Token track terlalu samar di mode gelap bila potongannya harus bisa dihitung. */
-const emptyStep = 'bg-track dark:bg-muted-foreground/30';
-
-/** Batang untuk uang dan waktu: sepuluh potongan, masing-masing 10%. Untuk tugas, pakai StepBar. */
+/** Batang utuh untuk uang dan waktu. Untuk tugas, pakai StepBar. */
 export function Progress({ value, label, tone = 'success', className }: { value: number; label: string; tone?: keyof typeof progressTones; className?: string }) {
     const shown = Math.min(100, Math.max(0, value));
     return (
-        <div role="progressbar" aria-label={label} aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${value}%`} className={clsx('flex h-1.5 gap-0.5', className)}>
-            {Array.from({ length: 10 }, (_, i) => (
-                <span key={i} className={clsx('flex-1 overflow-hidden rounded-xs', emptyStep)}>
-                    <span className={clsx('block h-full', progressTones[tone])} style={{ width: `${Math.min(100, Math.max(0, (shown - i * 10) * 10))}%` }} />
-                </span>
-            ))}
+        <div role="progressbar" aria-label={label} aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${value}%`} className={clsx('h-1.5 rounded-full bg-track', className)}>
+            <div className={clsx('h-full rounded-full transition-[width] duration-300', progressTones[tone])} style={{ width: `${shown}%` }} />
         </div>
     );
 }
 
-export const stepStates: Record<Step, { label: string; fill: string; text?: string }> = {
+/** Potongan kosong. Token track terlalu samar di mode gelap bila potongannya harus bisa dihitung. */
+const emptyStep = 'bg-track dark:bg-muted-foreground/30';
+
+export const stepStates: Record<StepState, { label: string; fill: string; text?: string }> = {
     selesai: { label: 'selesai', fill: 'bg-primary' },
     terlambat: { label: 'terlambat', fill: 'bg-destructive', text: 'font-semibold text-destructive-text' },
     terhambat: { label: 'terhambat', fill: 'bg-accent', text: 'font-semibold text-accent-text' },
@@ -131,22 +127,57 @@ export const stepStates: Record<Step, { label: string; fill: string; text?: stri
     belum: { label: 'belum mulai', fill: emptyStep },
 };
 
-const countSteps = (steps: Step[]) => (Object.keys(stepStates) as Step[]).map((id) => ({ id, n: steps.filter((s) => s === id).length })).filter(({ n }) => n);
+const groupSteps = (steps: Step[]) => (Object.keys(stepStates) as StepState[]).map((state) => steps.filter((s) => s.state === state)).filter((list) => list.length);
+const NAMED = 3;
 
-/** Potongan batang: satu tugas satu potongan. Bila tugasnya lebih dari max, tugas yang keadaannya sama digabung supaya tidak menjadi garis tipis. */
-export function Steps({ steps, max = 12, className }: { steps: Step[]; max?: number; className?: string }) {
-    const parts = steps.length > max ? countSteps(steps) : steps.map((id) => ({ id, n: 1 }));
+/**
+ * Potongan batang: satu tugas satu potongan, dengan keterangan tugas itu saat disorot.
+ * Bila tugasnya lebih dari max, tugas yang keadaannya sama digabung supaya tidak menjadi garis tipis.
+ * axis: letak batang di sumbu timeline dalam persen, dipakai untuk menggeser keterangan supaya tidak keluar layar.
+ */
+export function Steps({ steps, max = 12, axis }: { steps: Step[]; max?: number; axis?: { left: number; width: number; openEnd: boolean } }) {
+    const parts = steps.length > max ? groupSteps(steps) : steps.map((s) => [s]);
+    let before = 0;
     return (
-        <span aria-hidden className={clsx('flex h-full gap-0.5', className)}>
-            {parts.length ? parts.map(({ id, n }, i) => <span key={i} className={clsx('min-w-0 basis-0 rounded-xs', stepStates[id].fill)} style={{ flexGrow: n }} />) : <span className={clsx('flex-1 rounded-xs', emptyStep)} />}
+        <span aria-hidden className="flex h-full gap-0.5">
+            {!parts.length && <span className={clsx('flex-1 rounded-xs', emptyStep)} />}
+            {parts.map((list, i) => {
+                const { state, title, phase, due } = list[0];
+                const middle = (before + list.length / 2) / steps.length;
+                before += list.length;
+                return (
+                    <span key={i} data-step className="group/step relative min-w-0 basis-0 before:absolute before:-inset-x-px before:-inset-y-1.5" style={{ flexGrow: list.length }}>
+                        <span
+                            className={clsx('block h-full rounded-xs group-hover/step:brightness-125', stepStates[state].fill, axis && i === 0 && 'rounded-l-full', axis && !axis.openEnd && i === parts.length - 1 && 'rounded-r-full')}
+                        />
+                        <Tip step title={list.length > 1 ? `${list.length} tugas ${stepStates[state].label}` : title} at={axis ? (axis.left + axis.width * middle) / 100 : middle}>
+                            {list.length > 1 ? (
+                                <>
+                                    {list.slice(0, NAMED).map((s, n) => (
+                                        <span key={n}>{s.title}</span>
+                                    ))}
+                                    {list.length > NAMED && <span>dan {list.length - NAMED} lainnya</span>}
+                                </>
+                            ) : (
+                                <>
+                                    <span>Tahap {phase}</span>
+                                    <span>
+                                        <span className="inline-block first-letter:uppercase">{stepStates[state].label}</span>, tenggat {date(due)}
+                                    </span>
+                                </>
+                            )}
+                        </Tip>
+                    </span>
+                );
+            })}
         </span>
     );
 }
 
 /** Progres tugas. plan: garis tegak di posisi yang menurut jadwal seharusnya sudah tercapai hari ini. */
 export function StepBar({ steps, plan, label, max, className }: { steps: Step[]; plan?: number; label: string; max?: number; className?: string }) {
-    const counts = countSteps(steps).map(({ id, n }) => `${n} ${stepStates[id].label}`);
-    const value = steps.length ? Math.floor((steps.filter((s) => s === 'selesai').length / steps.length) * 100) : 0;
+    const counts = groupSteps(steps).map((list) => `${list.length} ${stepStates[list[0].state].label}`);
+    const value = steps.length ? Math.floor((steps.filter((s) => s.state === 'selesai').length / steps.length) * 100) : 0;
     return (
         <div
             role="progressbar"
@@ -155,15 +186,13 @@ export function StepBar({ steps, plan, label, max, className }: { steps: Step[];
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuetext={[`${value}%`, ...counts, plan !== undefined && `rencana ${plan}%`].filter(Boolean).join(', ')}
-            className={clsx('group/tip relative h-1.5', className)}
+            className={clsx('relative h-1.5', className)}
         >
             <Steps steps={steps} max={max} />
-            {plan !== undefined && <span className="absolute -inset-y-[3px] w-0.5 -translate-x-1/2 rounded-full bg-foreground" style={{ left: `${plan}%` }} />}
-            {counts.length > 0 && (
-                <Tip title={label} className="left-1/2">
-                    <span>{counts.join(', ')}</span>
-                    {plan !== undefined && <span>Rencana hari ini {plan}%</span>}
-                </Tip>
+            {plan !== undefined && (
+                <span className="group/step absolute -inset-y-[3px] w-0.5 -translate-x-1/2 rounded-full bg-foreground before:absolute before:-inset-x-0.5 before:-inset-y-1" style={{ left: `${plan}%` }}>
+                    <Tip step title={`Rencana hari ini ${plan}%`} at={plan / 100} />
+                </span>
             )}
         </div>
     );
@@ -172,12 +201,15 @@ export function StepBar({ steps, plan, label, max, className }: { steps: Step[];
 export function StepLegend({ steps, className }: { steps: Step[]; className?: string }) {
     return (
         <p className={clsx('flex flex-wrap gap-x-3 gap-y-1 text-xs text-caption-foreground tabular-nums', className)}>
-            {countSteps(steps).map(({ id, n }) => (
-                <span key={id} className={clsx('inline-flex items-center gap-1.5 whitespace-nowrap', stepStates[id].text)}>
-                    <span aria-hidden className={clsx('size-1.5 rounded-full', stepStates[id].fill)} />
-                    {n} {stepStates[id].label}
-                </span>
-            ))}
+            {groupSteps(steps).map((list) => {
+                const { label, fill, text } = stepStates[list[0].state];
+                return (
+                    <span key={label} className={clsx('inline-flex items-center gap-1.5 whitespace-nowrap', text)}>
+                        <span aria-hidden className={clsx('size-1.5 rounded-full', fill)} />
+                        {list.length} {label}
+                    </span>
+                );
+            })}
         </p>
     );
 }
@@ -200,20 +232,24 @@ export function Pill({ on, dot, count, children, ...props }: { on: boolean; dot?
     );
 }
 
-/** Keterangan yang muncul saat induknya (kelas `group/tip`) diarahkan atau difokus. Isinya harus juga terbaca tanpa tooltip. */
-export function Tip({ title, children, className, style }: { title: string; children?: ReactNode; className?: string; style?: CSSProperties }) {
+/**
+ * Keterangan yang muncul saat induknya (kelas `group/tip`) diarahkan atau difokus. Isinya harus juga terbaca tanpa tooltip.
+ * step: untuk satu potongan batang (`group/step`). at: letak induk pada barisnya, 0 kiri sampai 1 kanan, supaya keterangan tidak keluar dari tepi.
+ */
+export function Tip({ title, children, className, style, step, at = 0.5 }: { title: string; children?: ReactNode; className?: string; style?: CSSProperties; step?: boolean; at?: number }) {
     return (
         <span
             aria-hidden
-            style={style}
+            style={step ? { translate: `${-at * 100}% 0` } : style}
             className={clsx(
-                'pointer-events-none absolute bottom-full z-20 mb-1.5 hidden w-max max-w-64 -translate-x-1/2 flex-col rounded-md bg-inverse px-3 py-2 text-left text-xs font-normal text-inverse-muted shadow-card group-hover/tip:flex group-focus-visible/tip:flex',
+                'pointer-events-none absolute bottom-full z-20 mb-1.5 hidden w-max max-w-64 -translate-x-1/2 flex-col rounded-md bg-inverse px-3 py-2 text-left text-xs font-normal text-inverse-muted shadow-card',
+                step ? 'left-1/2 mb-2.5! group-hover/step:flex max-sm:max-w-40' : 'group-hover/tip:flex group-focus-visible/tip:flex',
                 className,
             )}
         >
             <span className="font-semibold text-inverse-foreground">{title}</span>
             {children}
-            <span className="absolute top-full left-1/2 -mt-1 size-2 -translate-x-1/2 rotate-45 bg-inverse" />
+            <span className="absolute top-full left-1/2 -mt-1 size-2 -translate-x-1/2 rotate-45 bg-inverse" style={step ? { left: `clamp(0.75rem, ${at * 100}%, calc(100% - 0.75rem))` } : undefined} />
         </span>
     );
 }

@@ -113,10 +113,8 @@ function ConditionCard({ projects, value, onChange }: { projects: Project[]; val
     return (
         <Figure label="Proyek berjalan" value={projects.length} className="col-span-2 md:col-span-3 xl:col-span-1">
             <div>
-                <div aria-hidden className="mb-4 flex h-2.5 gap-0.5">
-                    {counts.flatMap(([id, n]) =>
-                        Array.from({ length: n }, (_, i) => <span key={`${id}${i}`} className={clsx('flex-1 rounded-xs transition-opacity', CONDITIONS[id].fill, value && value !== id && 'opacity-30')} />),
-                    )}
+                <div aria-hidden className="mb-4 flex h-2.5 gap-[3px]">
+                    {counts.map(([id, n]) => n > 0 && <span key={id} className={clsx('rounded-sm transition-opacity', CONDITIONS[id].fill, value && value !== id && 'opacity-30')} style={{ flexGrow: n }} />)}
                 </div>
                 <div role="group" aria-label="Saring menurut kondisi" className="flex flex-wrap gap-2">
                     {counts.map(([id, n]) => (

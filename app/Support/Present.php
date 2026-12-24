@@ -38,7 +38,12 @@ class Present
             'progress' => $project->progress(),
             'tasks' => $project->tasks_count,
             'done' => $project->done_count,
-            'steps' => $project->tasks->map(fn (Task $t) => $t->step()),
+            'steps' => $project->tasks->map(fn (Task $t) => [
+                'title' => $t->title,
+                'phase' => $t->phase,
+                'due' => $t->due_date->format('Y-m-d'),
+                'state' => $t->step(),
+            ]),
             'blocked' => $project->blocked_count,
             // Tugas yang menurut jadwal seharusnya sudah selesai hari ini.
             'planned' => $project->planned_count,
@@ -63,7 +68,7 @@ class Present
             'start' => $task->start_date->toDateString(),
             'due' => $task->due_date->toDateString(),
             'status' => $task->status->value,
-            'step' => $task->step(),
+            'state' => $task->step(),
             'reason' => $task->blocked_reason,
             'canUpdate' => $viewer->can('updateStatus', $task),
         ];
