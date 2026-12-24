@@ -59,9 +59,10 @@ export const taskStates: Record<TaskStatus, { tone: Tone; label: string }> = {
     selesai: { tone: 'success', label: 'Selesai' },
 };
 
-export function Card({ title, note, action, children, className, flush, id }: { id?: string; title?: string; note?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; flush?: boolean }) {
+/** footer menempel di dasar kartu, juga saat kartu ikut setinggi kartu di sebelahnya. */
+export function Card({ title, note, action, footer, children, className, flush, id }: { id?: string; title?: string; note?: ReactNode; action?: ReactNode; footer?: ReactNode; children: ReactNode; className?: string; flush?: boolean }) {
     return (
-        <section id={id} className={clsx('rounded-xl border bg-card text-card-foreground', className)}>
+        <section id={id} className={clsx('rounded-xl border bg-card text-card-foreground', footer && 'flex flex-col', className)}>
             {title && (
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-5 pb-4 sm:px-6">
                     <div className="flex flex-wrap items-baseline gap-x-3">
@@ -72,6 +73,7 @@ export function Card({ title, note, action, children, className, flush, id }: { 
                 </div>
             )}
             <div className={flush ? undefined : clsx('px-5 pb-5 sm:px-6 sm:pb-6', !title && 'pt-5 sm:pt-6')}>{children}</div>
+            {footer && <div className="mt-auto border-t border-border-faint px-5 py-4 sm:px-6">{footer}</div>}
         </section>
     );
 }
@@ -291,7 +293,7 @@ export function Empty({ icon: Icon, title, children, action }: { icon: LucideIco
                 <Icon className="size-5" aria-hidden />
             </span>
             <p className="font-semibold">{title}</p>
-            {children && <p className="mt-1 max-w-[46ch] text-caption-foreground">{children}</p>}
+            {children && <p className="mt-1 max-w-[46ch] text-balance text-caption-foreground">{children}</p>}
             {action && <div className="mt-4">{action}</div>}
         </div>
     );

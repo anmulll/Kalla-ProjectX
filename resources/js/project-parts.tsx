@@ -76,8 +76,11 @@ export function MeetingItem({ meeting: m, today, names, children }: { meeting: C
             <div className="min-w-0 flex-1 text-xs text-caption-foreground">
                 <p className="text-sm font-medium text-foreground">{m.title}</p>
                 <p className="tabular-nums">
-                    {longDate(m.start)}, {time(m.start)}–{!sameDay && `${longDate(m.end)}, `}
-                    {time(m.end)}
+                    {longDate(m.start)},{' '}
+                    <span className={clsx(sameDay && 'whitespace-nowrap')}>
+                        {time(m.start)}–{!sameDay && `${longDate(m.end)}, `}
+                        {time(m.end)}
+                    </span>
                 </p>
                 {m.location && (
                     <p className="break-words">
@@ -94,6 +97,7 @@ export function MeetingItem({ meeting: m, today, names, children }: { meeting: C
             </div>
             {/* Di ponsel, label hari dan tombol turun ke baris sendiri supaya teksnya tidak terjepit. */}
             <div className={clsx('flex shrink-0 items-start gap-4', children && 'max-sm:w-full max-sm:items-center max-sm:pl-9')}>
+                {m.past && !names && <Badge tone="neutral">Sudah lewat</Badge>}
                 {!m.past && <Badge tone={m.start.slice(0, 10) <= today ? 'warning' : 'info'}>{m.start.slice(0, 10) <= today ? 'Hari ini' : dueIn(today, m.start)}</Badge>}
                 {children}
             </div>

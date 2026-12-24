@@ -11,6 +11,11 @@ import { Timeline, type Bar } from '../timeline';
 import type { Approval, CalendarEvent, Project, SharedProps, Task } from '../types';
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, Figure, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, StepBar, StepLegend, taskStates } from '../ui';
 
+// Letak kartu di grid. Layar lebar: kiri dan kanan berpasangan per baris. Tablet: yang lebar satu baris, yang lain berdua.
+const WIDE = 'col-span-2 md:col-span-6 xl:col-span-2 xl:col-start-1';
+const LEFT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-1';
+const RIGHT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-3';
+
 const PENDING = { proyek_baru: 'proyek baru', jadwal: 'perubahan jadwal', anggaran: 'perubahan anggaran' };
 
 /** Ringkasan satu proyek. Setiap kartu menampilkan yang terpenting dan menuju halaman detailnya. */
@@ -50,25 +55,18 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
                 {project.unit}, dikelola {project.manager}
             </PageHeader>
 
-            <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-[minmax(0,2.15fr)_repeat(3,minmax(0,1fr))]">
-                    <StateCard project={project} pending={pending} />
-                    <ProgressCard project={project} />
-                    <BudgetCard project={project} onUpdate={canManage ? () => setModal('spent') : undefined} />
-                    <ScheduleCard project={project} today={today} />
-                </div>
-                <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-                    <div className="grid gap-4">
-                        {tasks.length > 0 && <PhaseCard project={project} tasks={tasks} today={today} />}
-                        <TaskCard project={project} tasks={tasks} today={today} />
-                    </div>
-                    <div className="grid gap-4">
-                        <MeetingCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setModal('meeting') : undefined} />
-                        <TeamCard project={project} tasks={tasks} today={today} />
-                        <FeedbackCard project={project} feedback={feedback} />
-                        <DocumentCard project={project} documents={documents} />
-                    </div>
-                </div>
+            {/* Satu grid untuk semua kartu, supaya garis kolom dan tinggi baris sama. dense mengisi tempat Timeline bila proyek belum punya tugas. */}
+            <div className="grid grid-flow-dense grid-cols-2 gap-4 md:grid-cols-6 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+                <StateCard project={project} pending={pending} />
+                <ProgressCard project={project} />
+                <BudgetCard project={project} onUpdate={canManage ? () => setModal('spent') : undefined} />
+                <ScheduleCard project={project} today={today} />
+                {tasks.length > 0 && <PhaseCard project={project} tasks={tasks} today={today} />}
+                <MeetingCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setModal('meeting') : undefined} />
+                <TaskCard project={project} tasks={tasks} today={today} />
+                <TeamCard project={project} tasks={tasks} today={today} />
+                <FeedbackCard project={project} feedback={feedback} tall={tasks.length === 0} />
+                <DocumentCard project={project} documents={documents} />
             </div>
 
             {modal === 'change' && <ChangeModal project={project} pending={pending} onClose={close} />}
@@ -85,8 +83,8 @@ function StateCard({ project, pending }: { project: ProjectProps['project']; pen
         ...pending.map((type) => ['info', `Pengajuan ${PENDING[type]} menunggu keputusan`] as const),
     ].filter((n) => !!n);
     return (
-        <Figure label="Kondisi" value={projectState(project).label} className="col-span-2 md:col-span-3 xl:col-span-1">
-            {project.description && <p className="max-w-[70ch] text-secondary-foreground">{project.description}</p>}
+        <Figure label="Kondisi" value={projectState(project).label} className="col-span-2 md:col-span-6 xl:col-span-1">
+            {project.description && <p className="max-w-[70ch] grow text-secondary-foreground">{project.description}</p>}
             {notes.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                     {notes.map(([tone, text]) => (
@@ -103,8 +101,8 @@ function StateCard({ project, pending }: { project: ProjectProps['project']; pen
 function ProgressCard({ project }: { project: Project }) {
     const plan = project.tasks ? Math.floor((project.planned / project.tasks) * 100) : 0;
     return (
-        <Figure label="Tugas selesai" value={`${project.progress}%`}>
-            <div className="text-xs text-caption-foreground tabular-nums">
+        <Figure label="Tugas selesai" value={`${project.progress}%`} className="md:col-span-2 xl:col-span-1">
+            <div className="grow text-xs text-caption-foreground tabular-nums">
                 <StepBar steps={project.steps} plan={plan} label="Tugas selesai" className="mb-3" />
                 <p className="text-secondary-foreground">
                     {project.done} dari {project.tasks} tugas
@@ -121,8 +119,8 @@ function BudgetCard({ project, onUpdate }: { project: Project; onUpdate?: () => 
     const value = Math.round((project.spent / project.budget) * 100);
     const left = project.budget - project.spent;
     return (
-        <Figure label="Anggaran terpakai" value={`${value}%`}>
-            <div className="text-xs text-caption-foreground tabular-nums">
+        <Figure label="Anggaran terpakai" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
+            <div className="grow text-xs text-caption-foreground tabular-nums">
                 <Progress value={value} tone={project.overBudget ? 'danger' : 'info'} label="Anggaran terpakai" className="mb-3" />
                 <p className="text-balance text-secondary-foreground">
                     {rupiahShort(project.spent)} dari {rupiahShort(project.budget)}
@@ -144,8 +142,8 @@ function ScheduleCard({ project, today }: { project: Project; today: string }) {
     const length = daysBetween(project.start, project.end);
     const passed = Math.min(100, Math.max(0, Math.floor((daysBetween(project.start, today) / length) * 100)));
     return (
-        <Figure label={!running ? 'Lama proyek' : left < 0 ? 'Lewat tenggat' : 'Sisa waktu'} value={`${running ? Math.abs(left) : length} hari`} className="col-span-2 md:col-span-1">
-            <div className="text-xs text-caption-foreground tabular-nums">
+        <Figure label={!running ? 'Lama proyek' : left < 0 ? 'Lewat tenggat' : 'Sisa waktu'} value={`${running ? Math.abs(left) : length} hari`} className="col-span-2 xl:col-span-1">
+            <div className="grow text-xs text-caption-foreground tabular-nums">
                 {running && <Progress value={passed} tone={left < 0 ? 'danger' : 'info'} label="Waktu terpakai" className="mb-3" />}
                 <p className="text-secondary-foreground">Mulai {date(project.start)}</p>
                 <p className="mt-1 text-secondary-foreground">Tenggat {date(project.end)}</p>
@@ -193,6 +191,7 @@ function PhaseCard({ project, tasks, today }: { project: Project; tasks: Task[];
     return (
         <Card
             title="Timeline"
+            className={WIDE}
             note="per tahap"
             action={
                 <SectionLink project={project} section="timeline">
@@ -216,6 +215,7 @@ function TaskCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
     return (
         <Card
             title="Tugas"
+            className={WIDE}
             note={note}
             flush
             action={
@@ -255,9 +255,13 @@ function TaskCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
 
 function MeetingCard({ project, meetings, today, onAdd }: { project: Project; meetings: CalendarEvent[]; today: string; onAdd?: () => void }) {
     const next = meetings.filter((m) => !m.past);
+    // Bila hanya satu yang akan datang, meeting terakhir ikut ditampilkan.
+    const shown = next.length === 1 ? [...next, ...meetings.filter((m) => m.past).slice(-1)] : next.slice(0, 3);
     return (
         <Card
             title="Meeting"
+            className={RIGHT}
+            footer={onAdd && <Button onClick={onAdd}>Jadwalkan meeting</Button>}
             note={next.length > 0 && `${next.length} akan datang`}
             flush
             action={
@@ -268,17 +272,12 @@ function MeetingCard({ project, meetings, today, onAdd }: { project: Project; me
         >
             {next.length ? (
                 <ul>
-                    {next.slice(0, 3).map((m) => (
+                    {shown.map((m) => (
                         <MeetingItem key={m.id} meeting={m} today={today} />
                     ))}
                 </ul>
             ) : (
                 <NoMeetings status={project.status} />
-            )}
-            {onAdd && (
-                <div className={clsx('px-5 pb-5 sm:px-6', next.length > 0 && 'border-t border-border-faint pt-4')}>
-                    <Button onClick={onAdd}>Jadwalkan meeting</Button>
-                </div>
             )}
         </Card>
     );
@@ -289,6 +288,7 @@ function TeamCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
     return (
         <Card
             title="Tim"
+            className={RIGHT}
             note={`${project.team.length} orang`}
             flush
             action={
@@ -321,11 +321,14 @@ function TeamCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
     );
 }
 
-function FeedbackCard({ project, feedback }: { project: Project; feedback: Feedback[] }) {
+/** tall: setinggi Tim dan Dokumen di sebelahnya, untuk proyek tanpa Timeline. */
+function FeedbackCard({ project, feedback, tall }: { project: Project; feedback: Feedback[]; tall: boolean }) {
     const [writing, setWriting] = useState(false);
     return (
         <Card
             title="Feedback"
+            className={clsx(LEFT, tall && 'xl:row-span-2')}
+            footer={writing ? <FeedbackForm projectId={project.id} onCancel={() => setWriting(false)} onSent={() => setWriting(false)} /> : <Button onClick={() => setWriting(true)}>Beri feedback</Button>}
             note={feedback.length > 0 && `${feedback.length} pesan`}
             flush
             action={
@@ -340,12 +343,11 @@ function FeedbackCard({ project, feedback }: { project: Project; feedback: Feedb
                         <FeedbackItem key={f.id} feedback={f} />
                     ))}
                 </ul>
+            ) : tall ? (
+                <Empty icon={MessageSquare} title="Belum ada feedback" />
             ) : (
-                !writing && <Empty icon={MessageSquare} title="Belum ada feedback" />
+                <p className="border-t border-border-faint px-5 py-4 text-caption-foreground sm:px-6">Belum ada feedback. Pesan untuk tim proyek akan muncul di sini.</p>
             )}
-            <div className={clsx('px-5 pb-5 sm:px-6', feedback.length > 0 && 'border-t border-border-faint pt-4')}>
-                {writing ? <FeedbackForm projectId={project.id} onCancel={() => setWriting(false)} onSent={() => setWriting(false)} /> : <Button onClick={() => setWriting(true)}>Beri feedback</Button>}
-            </div>
         </Card>
     );
 }
@@ -354,6 +356,7 @@ function DocumentCard({ project, documents }: { project: Project; documents: Doc
     return (
         <Card
             title="Dokumen"
+            className={RIGHT}
             note={documents.length > 0 && `${documents.length} tautan`}
             flush
             action={
