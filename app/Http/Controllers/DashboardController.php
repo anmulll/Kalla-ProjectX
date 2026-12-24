@@ -22,7 +22,7 @@ class DashboardController extends Controller
         $user = $request->user();
         $visible = Project::visibleTo($user);
         $projects = (clone $visible)->where('status', ProjectStatus::Berjalan)
-            ->withHealth()->with(['unit', 'manager'])->orderBy('start_date')->get();
+            ->withHealth()->with(['unit', 'manager', 'members'])->orderBy('start_date')->get();
         $running = $projects->modelKeys();
 
         $monday = today()->startOfWeek();
@@ -42,6 +42,7 @@ class DashboardController extends Controller
                     'id' => $t->id,
                     'projectId' => $t->project_id,
                     'title' => $t->title,
+                    'assigneeId' => $t->assignee_id,
                     'assignee' => $t->assignee->name,
                     'due' => $t->due_date->toDateString(),
                     'status' => $t->status->value,

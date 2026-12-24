@@ -128,6 +128,9 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 | **TIM-1** | Pengguna dapat melihat anggota tim proyek dan jumlah tugas masing-masing. | **Wajib** |
 | **TIM-2** | Manajer Proyek dapat menambah dan mengeluarkan anggota tim. | **Wajib** |
 | **TIM-3** | Sistem menolak pengeluaran anggota yang masih memegang tugas belum selesai. | **Wajib** |
+| **TIM-4** | Manajer Proyek dapat mengisi peran tiap anggota, yang berlaku untuk proyek itu saja. | **Penting** |
+| **TIM-5** | Sistem menampilkan tugas yang sedang dikerjakan tiap anggota beserta tenggat dan hambatannya. | **Penting** |
+| **TIM-6** | Pengguna dapat melihat tim dari Ringkasan, daftar Proyek, dan bagian atas halaman proyek. | **Penting** |
 
 ## 6.6 Semua Peran — Kalender & Meeting
 
@@ -212,7 +215,7 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 | **unit** | id, name, sector | Unit bisnis pemilik proyek |
 | **user** | id, name, email, role, unit_id | Akun pengguna dengan satu peran |
 | **project** | id, name, description, unit_id, manager_id, status, start_date, end_date, budget, spent | Status: diajukan, berjalan, selesai, ditolak |
-| **project_member** | project_id, user_id | Keanggotaan tim proyek |
+| **project_member** | project_id, user_id, duty | Keanggotaan tim proyek |
 | **task** | id, project_id, phase, title, assignee_id, start_date, due_date, status, blocked_reason, [depends_on] | Satu penanggung jawab per tugas |
 | **event** | id, project_id, type, title, starts_at, ends_at, location, created_by | Meeting atau event, project_id kosong untuk acara umum |
 | **event_attendee** | event_id, user_id | Peserta acara |

@@ -80,6 +80,7 @@ class AccessTest extends TestCase
             fn ($as) => $as->patch("$base/realisasi"),
             fn ($as) => $as->post("$base/selesai"),
             fn ($as) => $as->post("$base/pengajuan"),
+            fn ($as) => $as->patch("$base/tim/{$people['anggota']->id}"),
             fn ($as) => $as->delete("$base/tim/{$people['anggota']->id}"),
         ];
         foreach ($requests as $request) {

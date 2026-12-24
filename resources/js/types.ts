@@ -18,6 +18,9 @@ export type SharedProps = {
 
 export type Person = { id: number; name: string; role: string };
 
+/** role: yang ditampilkan. duty: isian manajer, null bila belum diisi. */
+export type Member = { id: number; name: string; role: string; duty: string | null };
+
 export type Condition = 'terlambat' | 'berisiko' | 'sesuai';
 
 export type Project = {
@@ -26,6 +29,7 @@ export type Project = {
     unit: string;
     sector: string;
     manager: string;
+    team: Member[];
     status: 'diajukan' | 'berjalan' | 'selesai' | 'ditolak';
     condition: Condition | null;
     daysLate: number;

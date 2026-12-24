@@ -6,15 +6,14 @@ import { date, dateTime, daysBetween, rupiah, rupiahShort, shortDate } from '../
 import { FeedbackForm } from '../feedback-form';
 import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
-import type { Approval, Person, Project, SharedProps, Task } from '../types';
-import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, Tabs, taskStates } from '../ui';
+import type { Approval, Member, Person, Project, SharedProps, Task } from '../types';
+import { Avatar, AvatarStack, Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, Tabs, taskStates, teamLabel } from '../ui';
 
 type Document = { id: number; name: string; kind: string; url: string; adder: string; at: string };
 type Feedback = { id: number; body: string; author: string; role: string; at: string };
 type Props = {
     project: Project & { description: string | null; managerId: number };
     tasks: Task[];
-    members: Person[];
     documents: Document[];
     feedback: Feedback[];
     pending: Approval['type'][];
@@ -22,13 +21,16 @@ type Props = {
     kinds: string[];
     canManage: boolean;
 };
-type Tab = 'timeline' | 'tugas' | 'tim' | 'dokumen' | 'feedback';
+const TABS = ['timeline', 'tugas', 'tim', 'dokumen', 'feedback'] as const;
+type Tab = (typeof TABS)[number];
 
 const PENDING = { proyek_baru: 'proyek baru', jadwal: 'perubahan jadwal', anggaran: 'perubahan anggaran' };
 
-export default function ProjectPage({ project, tasks, members, documents, feedback, pending, candidates, kinds, canManage }: Props) {
-    const { today } = usePage<SharedProps>().props;
-    const [tab, setTab] = useState<Tab>('timeline');
+export default function ProjectPage({ project, tasks, documents, feedback, pending, candidates, kinds, canManage }: Props) {
+    const { url, props } = usePage<SharedProps>();
+    const today = props.today;
+    // Tautan seperti /proyek/22#tim langsung membuka tabnya. Saat halaman dimuat penuh, url belum memuat bagian setelah #.
+    const [tab, setTab] = useState<Tab>(TABS.find((t) => t === (url.split('#')[1] ?? window.location.hash.slice(1))) ?? 'timeline');
     const [modal, setModal] = useState<'change' | 'spent' | 'task' | 'document' | Task | null>(null);
     const close = () => setModal(null);
     const state = projectState(project);
@@ -81,7 +83,7 @@ export default function ProjectPage({ project, tasks, members, documents, feedba
                     ))}
                 </div>
                 {project.description && <p className="mb-5 max-w-[70ch]">{project.description}</p>}
-                <dl className="grid gap-x-10 gap-y-5 sm:grid-cols-3">
+                <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_auto_auto]">
                     <div>
                         <dt className="text-xs text-caption-foreground">Progres</dt>
                         <dd>
@@ -120,6 +122,22 @@ export default function ProjectPage({ project, tasks, members, documents, feedba
                             </dd>
                         )}
                     </div>
+                    <div>
+                        <dt className="text-xs text-caption-foreground">Tim</dt>
+                        <dd className="mt-1">
+                            <button
+                                type="button"
+                                aria-label={teamLabel(project)}
+                                className="rounded-full"
+                                onClick={() => {
+                                    setTab('tim');
+                                    document.getElementById('tab-tim')!.focus();
+                                }}
+                            >
+                                <AvatarStack people={project.team} />
+                            </button>
+                        </dd>
+                    </div>
                 </dl>
             </Card>
 
@@ -130,7 +148,7 @@ export default function ProjectPage({ project, tasks, members, documents, feedba
                 tabs={[
                     { id: 'timeline', label: 'Timeline' },
                     { id: 'tugas', label: 'Tugas', count: tasks.length },
-                    { id: 'tim', label: 'Tim', count: members.length },
+                    { id: 'tim', label: 'Tim', count: project.team.length },
                     { id: 'dokumen', label: 'Dokumen', count: documents.length },
                     { id: 'feedback', label: 'Feedback', count: feedback.length },
                 ]}
@@ -138,7 +156,7 @@ export default function ProjectPage({ project, tasks, members, documents, feedba
             <div role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`} className="mt-4">
                 {tab === 'timeline' && <TimelineTab project={project} tasks={tasks} today={today} action={addTask} />}
                 {tab === 'tugas' && <TasksTab project={project} tasks={tasks} today={today} canManage={canManage} action={addTask} onEdit={setModal} />}
-                {tab === 'tim' && <TeamTab project={project} members={members} tasks={tasks} candidates={candidates} canManage={canManage} />}
+                {tab === 'tim' && <TeamTab project={project} tasks={tasks} today={today} candidates={candidates} canManage={canManage} />}
                 {tab === 'dokumen' && (
                     <Card
                         title="Dokumen"
@@ -186,8 +204,8 @@ export default function ProjectPage({ project, tasks, members, documents, feedba
             {modal === 'change' && <ChangeModal project={project} pending={pending} onClose={close} />}
             {modal === 'spent' && <SpentModal project={project} onClose={close} />}
             {modal === 'document' && <DocumentModal projectId={project.id} kinds={kinds} onClose={close} />}
-            {modal === 'task' && <TaskModal project={project} members={members} phases={phasesOf(tasks)} onClose={close} />}
-            {modal && typeof modal === 'object' && <TaskModal project={project} members={members} phases={phasesOf(tasks)} task={modal} onClose={close} />}
+            {modal === 'task' && <TaskModal project={project} members={project.team} phases={phasesOf(tasks)} onClose={close} />}
+            {modal && typeof modal === 'object' && <TaskModal project={project} members={project.team} phases={phasesOf(tasks)} task={modal} onClose={close} />}
         </>
     );
 }
@@ -270,13 +288,14 @@ function TasksTab({ project, tasks, today, canManage, action, onEdit }: { projec
     );
 }
 
-function TeamTab({ project, members, tasks, candidates, canManage }: { project: Props['project']; members: Person[]; tasks: Task[]; candidates: Person[]; canManage: boolean }) {
-    const form = useForm({ user_id: '' });
+function TeamTab({ project, tasks, today, candidates, canManage }: { project: Props['project']; tasks: Task[]; today: string; candidates: Person[]; canManage: boolean }) {
+    const form = useForm({ user_id: '', duty: '' });
+    const [editing, setEditing] = useState<Member | null>(null);
     return (
-        <Card title="Tim" flush>
+        <Card title="Tim" note={`${project.team.length} orang`} flush>
             {canManage && candidates.length > 0 && (
                 <form
-                    className="flex flex-wrap items-end gap-3 px-5 pb-5 sm:px-6"
+                    className="flex flex-wrap items-end gap-3 px-5 pb-5 sm:px-6 [&_.control]:h-[42px]"
                     onSubmit={(e) => {
                         e.preventDefault();
                         form.post(`/proyek/${project.id}/tim`, { preserveScroll: true, onSuccess: () => form.reset() });
@@ -296,33 +315,95 @@ function TeamTab({ project, members, tasks, candidates, canManage }: { project: 
                             )}
                         </Field>
                     </div>
+                    <div className="min-w-0 flex-1 basis-56">
+                        <Field label="Peran di proyek (opsional)" error={form.errors.duty}>
+                            {(p) => <input {...p} maxLength={60} placeholder="Misalnya Pengawas lapangan" value={form.data.duty} onChange={(e) => form.setData('duty', e.target.value)} />}
+                        </Field>
+                    </div>
                     <Button type="submit" variant="outline" className="min-h-[42px]" disabled={form.processing}>
                         <Plus /> Tambah
                     </Button>
                 </form>
             )}
             <ul>
-                {members.map((m) => {
-                    const open = tasks.filter((t) => t.assigneeId === m.id && t.status !== 'selesai').length;
-                    const isManager = m.id === project.managerId;
+                {project.team.map((m) => (
+                    <MemberRow key={m.id} member={m} project={project} tasks={tasks.filter((t) => t.assigneeId === m.id)} today={today} onEdit={canManage && m.id !== project.managerId ? () => setEditing(m) : undefined} />
+                ))}
+            </ul>
+            {editing && <DutyModal projectId={project.id} member={editing} onClose={() => setEditing(null)} />}
+        </Card>
+    );
+}
+
+/** onEdit hanya ada bila pengguna boleh mengubah atau mengeluarkan anggota ini. */
+function MemberRow({ member: m, project, tasks, today, onEdit }: { member: Member; project: Project; tasks: Task[]; today: string; onEdit?: () => void }) {
+    const done = tasks.filter((t) => t.status === 'selesai').length;
+    const waiting = tasks.filter((t) => t.status === 'belum' && t.due >= today).length;
+    const now = tasks.filter((t) => t.status !== 'selesai' && (t.status !== 'belum' || t.due < today));
+    const rest = [waiting && `${waiting} tugas belum mulai`, done && `${done} tugas selesai`].filter(Boolean).join(', ');
+    return (
+        <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 gap-y-3 border-t border-border-faint px-5 py-4 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_5rem]">
+            <div className="flex items-center gap-3 self-start">
+                <Avatar name={m.name} />
+                <div className="min-w-0">
+                    <p className="font-medium">{m.name}</p>
+                    <p className="text-xs text-caption-foreground">{m.role}</p>
+                </div>
+            </div>
+            <div className="col-span-2 row-start-2 space-y-2 md:col-span-1 md:col-start-2 md:row-start-1">
+                {now.map((t) => {
+                    const late = t.due < today;
                     return (
-                        <li key={m.id} className="flex items-center gap-3 border-t border-border-faint px-5 py-3 sm:px-6">
-                            <Avatar name={m.name} />
-                            <div className="min-w-0 flex-1">
-                                <p className="font-medium">{m.name}</p>
-                                <p className="text-xs text-caption-foreground">{isManager ? 'Manajer proyek' : m.role}</p>
+                        <div key={t.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                            <div className="min-w-0">
+                                <p>{t.title}</p>
+                                <p className={clsx('text-xs tabular-nums', late ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>
+                                    Tenggat {shortDate(t.due)}
+                                    {late && `, lewat ${daysBetween(t.due, today)} hari`}
+                                </p>
                             </div>
-                            <span className="text-xs text-caption-foreground tabular-nums">{open ? `${open} tugas terbuka` : 'Tidak ada tugas terbuka'}</span>
-                            {canManage && !isManager && (
-                                <ConfirmButton variant="ghost" icon aria-label={`Keluarkan ${m.name}`} url={`/proyek/${project.id}/tim/${m.id}`} errorKey="member" title="Keluarkan dari tim?" body={`${m.name} tidak lagi melihat proyek ini.`} confirm="Keluarkan">
-                                    <Trash2 />
-                                </ConfirmButton>
-                            )}
-                        </li>
+                            <Badge tone={taskStates[t.status].tone}>{taskStates[t.status].label}</Badge>
+                        </div>
                     );
                 })}
-            </ul>
-        </Card>
+                <p className="text-xs text-caption-foreground">
+                    {!now.length && (tasks.length ? 'Tidak ada yang sedang dikerjakan. ' : 'Belum memegang tugas.')}
+                    {rest && `${rest}.`}
+                </p>
+            </div>
+            {onEdit && (
+                <div className="col-start-2 row-start-1 flex justify-end gap-1 self-start md:col-start-3">
+                    <Button variant="ghost" icon aria-label={`Ubah peran ${m.name}`} onClick={onEdit}>
+                        <Pencil />
+                    </Button>
+                    <ConfirmButton variant="ghost" icon aria-label={`Keluarkan ${m.name}`} url={`/proyek/${project.id}/tim/${m.id}`} errorKey="member" title="Keluarkan dari tim?" body={`${m.name} tidak lagi melihat proyek ini.`} confirm="Keluarkan">
+                        <Trash2 />
+                    </ConfirmButton>
+                </div>
+            )}
+        </li>
+    );
+}
+
+function DutyModal({ projectId, member, onClose }: { projectId: number; member: Member; onClose: () => void }) {
+    const form = useForm({ duty: member.duty ?? '' });
+    return (
+        <Modal title={`Peran ${member.name}`} onClose={onClose}>
+            <form
+                className="space-y-4"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.patch(`/proyek/${projectId}/tim/${member.id}`, { preserveScroll: true, onSuccess: onClose });
+                }}
+            >
+                <Field label="Peran di proyek ini" error={form.errors.duty} hint="Boleh berbeda di proyek lain.">
+                    {(p) => <input {...p} maxLength={60} placeholder="Misalnya Pengawas lapangan" value={form.data.duty} onChange={(e) => form.setData('duty', e.target.value)} />}
+                </Field>
+                <FormActions onCancel={onClose} busy={form.processing}>
+                    Simpan peran
+                </FormActions>
+            </form>
+        </Modal>
     );
 }
 
@@ -360,7 +441,7 @@ function FeedbackTab({ project, feedback }: { project: Project; feedback: Feedba
     );
 }
 
-function TaskModal({ project, members, phases, task, onClose }: { project: Project; members: Person[]; phases: string[]; task?: Task; onClose: () => void }) {
+function TaskModal({ project, members, phases, task, onClose }: { project: Project; members: Member[]; phases: string[]; task?: Task; onClose: () => void }) {
     const form = useForm({ phase: task?.phase ?? '', title: task?.title ?? '', assignee_id: String(task?.assigneeId ?? ''), start_date: task?.start ?? '', due_date: task?.due ?? '' });
     const { data, setData, errors } = form;
     const url = `/proyek/${project.id}/tugas`;
@@ -397,7 +478,7 @@ function TaskModal({ project, members, phases, task, onClose }: { project: Proje
                                 <option value="">Pilih anggota tim</option>
                                 {members.map((m) => (
                                     <option key={m.id} value={m.id}>
-                                        {m.name}
+                                        {m.name}, {m.role}
                                     </option>
                                 ))}
                             </select>

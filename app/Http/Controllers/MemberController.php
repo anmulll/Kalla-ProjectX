@@ -14,15 +14,27 @@ use Illuminate\Validation\ValidationException;
 
 class MemberController extends Controller
 {
+    private const DUTY = 'nullable|string|max:60';
+
     public function store(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('manage', $project);
         $data = $request->validate([
             'user_id' => ['required', Rule::exists('users', 'id')->whereIn('role', [Role::Manajer->value, Role::Anggota->value])],
+            'duty' => self::DUTY,
         ]);
-        $project->members()->syncWithoutDetaching([$data['user_id']]);
+        $project->members()->syncWithoutDetaching([$data['user_id'] => ['duty' => $data['duty'] ?? null]]);
 
         return back()->with('message', 'Anggota ditambahkan ke tim.');
+    }
+
+    public function update(Request $request, Project $project, User $member): RedirectResponse
+    {
+        Gate::authorize('manage', $project);
+        $data = $request->validate(['duty' => self::DUTY]);
+        $project->members()->updateExistingPivot($member->id, ['duty' => $data['duty'] ?? null]);
+
+        return back()->with('message', "Peran $member->name disimpan.");
     }
 
     public function destroy(Project $project, User $member): RedirectResponse

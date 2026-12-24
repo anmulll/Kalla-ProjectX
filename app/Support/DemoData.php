@@ -329,6 +329,36 @@ class DemoData
         ]],
     ];
 
+    /** Peran anggota di tiap proyek. Manajer tidak perlu ditulis. */
+    private const DUTIES = [
+        'Gudang Distribusi Kariango' => ['wulan' => 'Teknisi lapangan', 'asrul' => 'Pelaksana sipil', 'irfan' => 'Pengawas lapangan'],
+        'Sistem Pelacakan Armada' => ['wulan' => 'Analis kebutuhan', 'irfan' => 'Pengembang sistem'],
+        'Pelebaran Jalan Akses Pelabuhan' => ['mira' => 'Juru ukur', 'asrul' => 'Pelaksana sipil', 'jufri' => 'Pelaksana aspal'],
+        'Perumahan Karyawan Tahap 1' => ['asrul' => 'Pelaksana sipil', 'mira' => 'Pengawas mutu'],
+        'Pabrik Campuran Aspal Maros' => ['jufri' => 'Teknisi mesin', 'salma' => 'Teknisi listrik'],
+        'Jembatan Timbang Digital' => ['jufri' => 'Teknisi mesin', 'asrul' => 'Pelaksana sipil'],
+        'Aplikasi Booking Servis' => ['lina' => 'Desainer aplikasi'],
+        'Renovasi Lobi Gedung Kantor' => ['bayu' => 'Desainer interior'],
+        'Pemeliharaan Turbin Unit 2' => ['salma' => 'Teknisi turbin'],
+        'Pembaruan Jaringan Kantor Cabang' => ['rendi' => 'Teknisi jaringan', 'yoga' => 'Teknisi jaringan'],
+        'Portal Layanan Karyawan' => ['sinta' => 'Analis dan desainer', 'yoga' => 'Pengembang', 'lina' => 'Perwakilan Kalla Toyota'],
+        'Penguatan Keamanan Email' => ['sinta' => 'Administrasi akun', 'yoga' => 'Teknisi keamanan'],
+        'Ruang Pamer Kendaraan Listrik' => ['reza' => 'Pelaksana interior'],
+        'Cabang OtoXpert Gowa' => ['dani' => 'Teknisi bengkel'],
+        'Peremajaan Bus Cahaya Bone' => ['fajar' => 'Kepala mekanik'],
+        'Penjadwalan Kapal Terpadu' => ['hendra' => 'Analis dan pengembang'],
+        'Lini Produksi U-Ditch' => ['akbar' => 'Teknisi produksi'],
+        'Klaster Hunian Baru Tahap 2' => ['yusuf' => 'Pelaksana sipil'],
+        'Pembaruan Dapur Ballroom' => ['putri' => 'Pengawas lapangan'],
+        'Gudang Bahan Baku Smelter' => ['arman' => 'Pelaksana sipil'],
+        'Pemantauan Debit Air Otomatis' => ['farid' => 'Teknisi sensor'],
+        'Kajian Lingkungan Lokasi Bendungan' => ['nisa' => 'Peneliti lingkungan'],
+        'Jalan Akses Lokasi Pembangkit' => ['bagus' => 'Pengawas lapangan'],
+        'Laboratorium Sains Baru' => ['laila' => 'Pengadaan alat'],
+        'Sistem Akademik Kampus' => ['rizky' => 'Pengembang'],
+        'Sumur Bersih 20 Desa' => ['wahyuni' => 'Pendamping desa'],
+    ];
+
     /** Alamat email semua akun contoh, yang bisa dimasuki tanpa kata sandi saat mode demo. */
     public static function emails(): array
     {
@@ -380,7 +410,8 @@ class DemoData
                 'start_date' => $day($start), 'end_date' => $day($end),
                 'budget' => $budget * 1_000_000, 'spent' => $spent * 1_000_000,
             ]);
-            $project->members()->attach(collect($tasks)->pluck(2)->push($manager)->unique()->map(fn ($key) => $people[$key]));
+            $project->members()->attach(collect($tasks)->pluck(2)->push($manager)->unique()
+                ->mapWithKeys(fn ($key) => [$people[$key] => ['duty' => self::DUTIES[$name][$key] ?? null]]));
             foreach ($tasks as $task) {
                 $project->tasks()->create([
                     'phase' => $task[0], 'title' => $task[1], 'assignee_id' => $people[$task[2]],

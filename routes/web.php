@@ -45,6 +45,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/tugas/{task}', [TaskController::class, 'destroy']);
         Route::patch('/tugas/{task}/status', [TaskController::class, 'status']);
         Route::post('/tim', [MemberController::class, 'store']);
+        Route::patch('/tim/{member}', [MemberController::class, 'update']);
         Route::delete('/tim/{member}', [MemberController::class, 'destroy']);
         Route::post('/dokumen', [DocumentController::class, 'store']);
         Route::delete('/dokumen/{document}', [DocumentController::class, 'destroy']);

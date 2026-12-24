@@ -28,7 +28,7 @@ class ProjectController extends Controller
         $user = $request->user();
 
         return Inertia::render('projects', [
-            'projects' => Project::visibleTo($user)->withHealth()->with(['unit', 'manager'])->orderBy('name')->get()
+            'projects' => Project::visibleTo($user)->withHealth()->with(['unit', 'manager', 'members'])->orderBy('name')->get()
                 ->map(Present::project(...)),
             'managers' => $user->role === Role::KepalaUnit
                 ? User::where('role', Role::Manajer)->where('unit_id', $user->unit_id)->orderBy('name')->get()->map(Present::person(...))
@@ -49,7 +49,6 @@ class ProjectController extends Controller
         return Inertia::render('project', [
             'project' => Present::project($project) + ['description' => $project->description, 'managerId' => $project->manager_id],
             'tasks' => $tasks->map(fn (Task $t) => Present::task($t, $user)),
-            'members' => $project->members->map(Present::person(...)),
             'documents' => $project->documents->sortByDesc('id')->values()->map(fn (Document $d) => [
                 'id' => $d->id, 'name' => $d->name, 'kind' => $d->kind, 'url' => $d->url,
                 'adder' => $d->adder->name, 'at' => $d->created_at->format('Y-m-d H:i'),

@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { X, type LucideIcon } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { initials, thousands } from './format';
-import type { Project, TaskStatus } from './types';
+import type { Member, Project, TaskStatus } from './types';
 
 const buttonBase =
     'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-sm transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0';
@@ -137,6 +137,28 @@ export function Avatar({ name }: { name: string }) {
         </span>
     );
 }
+
+/** Avatar bertumpuk. Tautan atau tombol pembungkusnya wajib memakai teamLabel(), karena tumpukan ini tidak dibaca pembaca layar. */
+export function AvatarStack({ people, max = 4 }: { people: Member[]; max?: number }) {
+    const shown = people.length > max ? people.slice(0, max - 1) : people;
+    return (
+        <span aria-hidden className="flex w-max -space-x-1">
+            {shown.map((p) => (
+                <span key={p.id} className="group/tip relative rounded-full bg-card ring-2 ring-card hover:z-10">
+                    <Avatar name={p.name} />
+                    <Tip title={p.name} className="left-1/2">
+                        <span>{p.role}</span>
+                    </Tip>
+                </span>
+            ))}
+            {people.length > shown.length && (
+                <span className="relative inline-flex size-8 items-center justify-center rounded-full border border-border-control bg-secondary text-xs font-bold ring-2 ring-card">+{people.length - shown.length}</span>
+            )}
+        </span>
+    );
+}
+
+export const teamLabel = (p: Pick<Project, 'name' | 'team'>) => `Tim ${p.name}: ${p.team.map((m) => m.name).join(', ')}`;
 
 export function Empty({ icon: Icon, title, children, action }: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) {
     return (

@@ -16,7 +16,7 @@ class Present
         return ['id' => $user->id, 'name' => $user->name, 'role' => $user->role->label()];
     }
 
-    /** Butuh Project::withHealth() serta relasi unit dan manager. */
+    /** Butuh Project::withHealth() serta relasi unit, manager, dan members. */
     public static function project(Project $project): array
     {
         return [
@@ -25,6 +25,13 @@ class Present
             'unit' => $project->unit->name,
             'sector' => $project->unit->sector,
             'manager' => $project->manager->name,
+            // Manajer selalu paling depan, sisanya urut nama.
+            'team' => $project->members->sortBy(fn (User $m) => $m->id !== $project->manager_id)->values()->map(fn (User $m) => [
+                'id' => $m->id,
+                'name' => $m->name,
+                'role' => $m->id === $project->manager_id ? 'Manajer proyek' : ($m->pivot->duty ?? 'Anggota tim'),
+                'duty' => $m->pivot->duty,
+            ]),
             'status' => $project->status->value,
             'condition' => $project->condition(),
             'daysLate' => $project->daysLate(),

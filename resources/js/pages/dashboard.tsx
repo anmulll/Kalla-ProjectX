@@ -6,10 +6,10 @@ import { FeedbackForm } from '../feedback-form';
 import { date, dayNumber, daysBetween, fromDayNumber, longDate, rupiahShort, shortDate, shortMonth, time } from '../format';
 import { Timeline, type Bar } from '../timeline';
 import type { Approval, CalendarEvent, Condition, Project, SharedProps, Task } from '../types';
-import { Badge, Button, Card, Empty, LinkButton, PageHeader, Progress, projectState, Tip } from '../ui';
+import { Avatar, Badge, Button, Card, Empty, LinkButton, PageHeader, Progress, projectState, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
-type DueTask = Pick<Task, 'id' | 'projectId' | 'title' | 'assignee' | 'due' | 'status' | 'reason'>;
+type DueTask = Pick<Task, 'id' | 'projectId' | 'title' | 'assigneeId' | 'assignee' | 'due' | 'status' | 'reason'>;
 type Worker = { id: number; name: string; unit: string | null; active: number; projectIds: number[] };
 type Waiting = Pick<Approval, 'type' | 'unit' | 'sector' | 'budget' | 'canDecide'>;
 type Props = { projects: Project[]; weeks: string[]; tasks: DueTask[]; overload: number; people: Worker[]; events: CalendarEvent[]; waiting: Waiting[] };
@@ -603,6 +603,25 @@ function AttentionRow({ project: p, tasks, today, open, onToggle }: { project: P
                     </Fact>
                     <Fact label="Selesai proyek" value={date(p.end)} note={left < 0 ? `lewat ${-left} hari` : left ? `${left} hari lagi` : 'hari ini'} />
                 </dl>
+                <h4 className="mt-4 text-xs font-normal text-caption-foreground">Tim, {p.team.length} orang</h4>
+                <ul className="mt-2 grid gap-x-4 gap-y-3 sm:grid-cols-2">
+                    {p.team.map((m) => {
+                        const held = tasks.filter((t) => t.assigneeId === m.id);
+                        const stuck = held.filter((t) => t.status === 'terhambat').length;
+                        const late = held.filter((t) => t.status !== 'terhambat' && t.due < today).length;
+                        return (
+                            <li key={m.id} className="flex items-center gap-2.5">
+                                <Avatar name={m.name} />
+                                <span className="min-w-0 text-xs">
+                                    <span className="block font-semibold">{m.name}</span>
+                                    <span className="block text-caption-foreground">{m.role}</span>
+                                    {stuck > 0 && <span className="block font-medium text-warning-soft-foreground">Memegang {stuck} tugas terhambat</span>}
+                                    {late > 0 && <span className="block font-medium text-destructive-text">Memegang {late} tugas lewat tenggat</span>}
+                                </span>
+                            </li>
+                        );
+                    })}
+                </ul>
                 {writing ? (
                     <div className="mt-4">
                         <FeedbackForm projectId={p.id} onCancel={() => setWriting(false)} onSent={() => setWriting(false)} />

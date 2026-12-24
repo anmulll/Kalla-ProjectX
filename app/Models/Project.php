@@ -39,7 +39,7 @@ class Project extends Model
 
     public function members(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'project_member')->orderBy('name');
+        return $this->belongsToMany(User::class, 'project_member')->withPivot('duty')->orderBy('name');
     }
 
     public function tasks(): HasMany

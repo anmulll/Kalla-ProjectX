@@ -97,6 +97,24 @@ class WorkflowTest extends TestCase
         $this->post("/proyek/{$project->id}/tim", ['user_id' => $this->user(Role::Anggota)->id])->assertSessionHasNoErrors();
     }
 
+    public function test_a_member_has_a_role_per_project(): void
+    {
+        $project = $this->project();
+        $person = $this->user(Role::Anggota);
+        $team = "/proyek/{$project->id}/tim";
+        $this->actingAs($project->manager)->post($team, ['user_id' => $person->id, 'duty' => 'Juru ukur'])->assertSessionHasNoErrors();
+        // Manajer selalu paling depan.
+        $this->get("/proyek/{$project->id}")->assertInertia(fn ($page) => $page
+            ->where('project.team.0.role', 'Manajer proyek')->where('project.team.1.role', 'Juru ukur'));
+
+        $this->patch("$team/{$person->id}", ['duty' => str_repeat('a', 61)])->assertSessionHasErrors('duty');
+        $this->patch("$team/{$person->id}", ['duty' => ''])->assertSessionHasNoErrors();
+        $this->get('/proyek')->assertInertia(fn ($page) => $page->where('projects.0.team.1.role', 'Anggota tim'));
+
+        $outsider = $this->user(Role::Anggota);
+        $this->patch("$team/{$outsider->id}", ['duty' => 'Juru ukur'])->assertNotFound();
+    }
+
     public function test_project_completes_only_when_every_task_is_done(): void
     {
         $project = $this->project();

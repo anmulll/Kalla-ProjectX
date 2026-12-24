@@ -70,6 +70,13 @@ class DemoTest extends TestCase
         }
     }
 
+    public function test_every_sample_member_has_a_role(): void
+    {
+        $missing = Project::with('members')->get()->flatMap(fn (Project $p) => $p->members
+            ->filter(fn ($m) => $m->id !== $p->manager_id && ! $m->pivot->duty)->map(fn ($m) => "$p->name: $m->name"));
+        $this->assertSame([], $missing->all());
+    }
+
     public function test_seeding_again_keeps_the_projects(): void
     {
         $before = Project::pluck('id');

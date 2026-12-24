@@ -4,7 +4,7 @@ import { FolderKanban, Plus, SearchX } from 'lucide-react';
 import { useState } from 'react';
 import { date, rupiahShort } from '../format';
 import type { Person, Project, SharedProps } from '../types';
-import { Badge, Button, Card, Empty, Field, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState } from '../ui';
+import { AvatarStack, Badge, Button, Card, Empty, Field, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, teamLabel } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 const CONDITIONS: Record<string, [string, (p: Project) => boolean]> = {
@@ -61,30 +61,36 @@ export default function Projects({ projects, managers }: { projects: Project[]; 
                         {shown.map((p) => {
                             const state = projectState(p);
                             return (
-                                <li key={p.id} className="border-t border-border-faint first:border-t-0">
-                                    <Link href={`/proyek/${p.id}`} className="grid gap-x-6 gap-y-2 px-5 py-4 transition-colors hover:bg-secondary sm:px-6 md:grid-cols-[minmax(0,2fr)_12rem_9rem_minmax(0,1.2fr)] md:items-center">
-                                        <span className="min-w-0">
-                                            <span className="block font-semibold">{p.name}</span>
-                                            <span className="block text-xs text-caption-foreground">
-                                                {p.unit}, {p.manager}
-                                            </span>
+                                <li
+                                    key={p.id}
+                                    className="relative grid gap-x-6 gap-y-2 border-t border-border-faint px-5 py-4 transition-colors first:border-t-0 hover:bg-secondary sm:px-6 md:grid-cols-[minmax(0,1fr)_10.5rem_7.25rem] md:items-center xl:grid-cols-[minmax(0,1fr)_10.5rem_7.25rem_7rem_10.5rem]"
+                                >
+                                    <span className="min-w-0">
+                                        <Link href={`/proyek/${p.id}`} className="font-semibold after:absolute after:inset-0">
+                                            {p.name}
+                                        </Link>
+                                        <span className="block text-xs text-caption-foreground">
+                                            {p.unit}, {p.manager}
                                         </span>
-                                        <span>
-                                            <Badge tone={state.tone}>{state.label}</Badge>
-                                        </span>
-                                        <span className="flex items-center gap-3">
-                                            <Progress value={p.progress} label={`Progres ${p.name}`} className="flex-1" />
-                                            <span className="w-9 text-right text-xs tabular-nums">{p.progress}%</span>
-                                        </span>
-                                        <span className="text-xs text-caption-foreground tabular-nums md:text-right">
-                                            <span className="block">
-                                                {date(p.start)} – {date(p.end)}
-                                            </span>
-                                            <span className={clsx('block', p.overBudget && 'font-semibold text-destructive-text')}>
-                                                {rupiahShort(p.spent)} dari {rupiahShort(p.budget)}
-                                            </span>
-                                        </span>
+                                    </span>
+                                    <span>
+                                        <Badge tone={state.tone}>{state.label}</Badge>
+                                    </span>
+                                    <Link href={`/proyek/${p.id}#tim`} aria-label={teamLabel(p)} className="relative w-max rounded-full">
+                                        <AvatarStack people={p.team} />
                                     </Link>
+                                    <span className="flex items-center gap-3">
+                                        <Progress value={p.progress} label={`Progres ${p.name}`} className="flex-1" />
+                                        <span className="w-9 text-right text-xs tabular-nums">{p.progress}%</span>
+                                    </span>
+                                    <span className="text-xs text-caption-foreground tabular-nums md:col-span-2 xl:col-span-1 xl:text-right">
+                                        <span className="block">
+                                            {date(p.start)} – {date(p.end)}
+                                        </span>
+                                        <span className={clsx('block', p.overBudget && 'font-semibold text-destructive-text')}>
+                                            {rupiahShort(p.spent)} dari {rupiahShort(p.budget)}
+                                        </span>
+                                    </span>
                                 </li>
                             );
                         })}
