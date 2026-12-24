@@ -1,13 +1,13 @@
 import { Head, Link, usePage, useRemember } from '@inertiajs/react';
 import clsx from 'clsx';
-import { CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Circle, Clock, FolderKanban, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Circle, Clock, FolderKanban, Printer, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { FeedbackForm } from '../feedback-form';
 import { date, dayNumber, daysBetween, fromDayNumber, longDate, rupiahShort, shortDate, shortMonth, time } from '../format';
 import { Timeline, type Bar } from '../timeline';
 import { FULL, GRID, LEFT, RIGHT, taskUrl, WIDE, WIDE_RIGHT } from '../project-parts';
 import type { Approval, CalendarEvent, Condition, Project, SharedProps, Task } from '../types';
-import { Avatar, Badge, Button, Card, Empty, Figure, LinkButton, PageHeader, Pill, Progress, projectState, StepBar, StepLegend, stepStates, Tip } from '../ui';
+import { Avatar, Badge, Button, buttonClass, Card, Empty, Figure, LinkButton, PageHeader, Pill, Progress, projectState, StepBar, StepLegend, stepStates, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 type DueTask = Pick<Task, 'id' | 'projectId' | 'title' | 'assigneeId' | 'assignee' | 'due' | 'status' | 'reason'>;
@@ -55,6 +55,9 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
                 scope={scope}
                 actions={
                     <>
+                        <a href={`/laporan${query && `?${query}`}`} className={buttonClass({})}>
+                            <Printer /> Cetak rekap
+                        </a>
                         {filter.control}
                         {filtered && (
                             <Button onClick={reset}>

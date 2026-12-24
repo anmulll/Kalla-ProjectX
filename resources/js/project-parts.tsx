@@ -1,14 +1,14 @@
 import { Link, useForm } from '@inertiajs/react';
 import clsx from 'clsx';
-import { CalendarClock, ExternalLink, FileText, ListChecks } from 'lucide-react';
+import { CalendarClock, ExternalLink, FileText, History, ListChecks } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { date, dateTime, dayNumber, dueIn, fromDayNumber, longDate, time } from './format';
-import type { Approval, CalendarEvent, Person, Project, Task } from './types';
+import type { Approval, CalendarEvent, Person, Project, ProjectLog, Task } from './types';
 import { Avatar, Badge, Button, Empty, Field, FormActions, Modal } from './ui';
 
 export type Document = { id: number; name: string; kind: string; url: string; adder: string; at: string };
 export type Feedback = { id: number; body: string; author: string; role: string; at: string; reply: string | null; handler: string | null; handledAt: string | null; open: boolean };
-export type Section = 'timeline' | 'tugas' | 'meeting' | 'tim' | 'dokumen' | 'feedback';
+export type Section = 'timeline' | 'tugas' | 'meeting' | 'tim' | 'dokumen' | 'feedback' | 'riwayat';
 export type ProjectProps = {
     section: Section | null;
     project: Project & { description: string | null; managerId: number; budgetLimit: number };
@@ -16,6 +16,8 @@ export type ProjectProps = {
     documents: Document[];
     feedback: Feedback[];
     meetings: CalendarEvent[];
+    logs: ProjectLog[];
+    logCount: number;
     people: Person[];
     canSchedule: boolean;
     pending: Approval['type'][];
@@ -54,6 +56,8 @@ export const FULL = 'col-span-2 md:col-span-6 xl:col-span-4';
 export const RIGHT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-3';
 
 export const taskUrl = (t: Pick<Task, 'id' | 'projectId'>) => `/proyek/${t.projectId}/tugas/${t.id}`;
+
+export const meetingUrl = (projectId: number, id: number) => `/proyek/${projectId}/meeting/${id}`;
 
 export function TaskLink({ task }: { task: Task }) {
     return (
@@ -94,6 +98,14 @@ export function NoDocuments() {
     );
 }
 
+export function NoLogs() {
+    return (
+        <Empty icon={History} title="Belum ada riwayat">
+            Pengajuan, keputusan, tugas, meeting, dan perubahan lain di proyek ini akan tercatat di sini.
+        </Empty>
+    );
+}
+
 /** Meeting baru diusulkan untuk besok, supaya jamnya tidak sudah lewat. */
 export const tomorrow = (today: string) => fromDayNumber(dayNumber(today) + 1);
 
@@ -105,15 +117,17 @@ export function NoMeetings({ status }: { status: Project['status'] }) {
     );
 }
 
-/** names: tulis nama semua peserta, bukan hanya jumlahnya. */
-export function MeetingItem({ meeting: m, today, names, children }: { meeting: CalendarEvent; today: string; names?: boolean; children?: ReactNode }) {
+/** href: halaman meetingnya. names: tulis nama semua peserta, bukan hanya jumlahnya. */
+export function MeetingItem({ meeting: m, href, today, names, children }: { meeting: CalendarEvent; href: string; today: string; names?: boolean; children?: ReactNode }) {
     const sameDay = m.start.slice(0, 10) === m.end.slice(0, 10);
     const link = m.location && /^https?:\/\//i.test(m.location);
     return (
         <li className={clsx('flex items-start gap-4 border-t border-border-faint px-5 py-3 sm:px-6', children && 'max-sm:flex-wrap max-sm:gap-y-1')}>
             <CalendarClock aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1 text-xs text-caption-foreground">
-                <p className="text-sm font-medium text-foreground">{m.title}</p>
+                <Link href={href} className="text-sm font-medium text-foreground underline-offset-4 hover:text-primary-text hover:underline">
+                    {m.title}
+                </Link>
                 <p className="tabular-nums">
                     {longDate(m.start)},{' '}
                     <span className={clsx(sameDay && 'whitespace-nowrap')}>
@@ -136,9 +150,26 @@ export function MeetingItem({ meeting: m, today, names, children }: { meeting: C
             </div>
             {/* Di ponsel, label hari dan tombol turun ke baris sendiri supaya teksnya tidak terjepit. */}
             <div className={clsx('flex shrink-0 items-start gap-4', children && 'max-sm:w-full max-sm:items-center max-sm:pl-9')}>
-                {m.past && !names && <Badge tone="neutral">Sudah lewat</Badge>}
+                {m.past && <Badge tone={m.hasMinutes ? 'success' : 'neutral'}>{m.hasMinutes ? 'Ada notulen' : names ? 'Belum ada notulen' : 'Sudah lewat'}</Badge>}
                 {!m.past && <Badge tone={m.start.slice(0, 10) <= today ? 'warning' : 'info'}>{m.start.slice(0, 10) <= today ? 'Hari ini' : dueIn(today, m.start)}</Badge>}
                 {children}
+            </div>
+        </li>
+    );
+}
+
+export function LogItem({ log: l }: { log: ProjectLog }) {
+    return (
+        <li className="flex gap-3 border-t border-border-faint px-5 py-3 sm:px-6">
+            <Avatar name={l.user} />
+            <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                    <p className="min-w-0 break-words">
+                        <span className="font-semibold">{l.user}</span> {l.text}
+                    </p>
+                    <p className="text-xs text-caption-foreground tabular-nums">{dateTime(l.at)}</p>
+                </div>
+                {l.detail && <p className="mt-0.5 max-w-[70ch] text-xs break-words whitespace-pre-line text-caption-foreground">{l.detail}</p>}
             </div>
         </li>
     );

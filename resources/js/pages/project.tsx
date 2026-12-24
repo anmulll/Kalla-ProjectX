@@ -1,21 +1,21 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { Check, CheckCircle2, MessageSquare, Users } from 'lucide-react';
+import { Check, CheckCircle2, MessageSquare, Printer, Users } from 'lucide-react';
 import { useState } from 'react';
 import { date, daysBetween, rupiah, rupiahShort, shortDate } from '../format';
 import { FeedbackForm } from '../feedback-form';
 import { EventModal } from '../event-modal';
-import { DocumentItem, FeedbackItem, GRID, isCurrent, isLate, LEFT, MeetingItem, NoDocuments, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, tomorrow, WIDE, type Document, type Feedback, type ProjectProps } from '../project-parts';
+import { DocumentItem, FeedbackItem, FULL, GRID, isCurrent, isLate, LEFT, LogItem, MeetingItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, tomorrow, WIDE, type Document, type Feedback, type ProjectProps } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
 import { ProposeModal } from '../propose-modal';
 import type { Approval, CalendarEvent, Person, Project, SharedProps, Task } from '../types';
-import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, Figure, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, StepBar, StepLegend, taskStates } from '../ui';
+import { Avatar, Badge, Button, buttonClass, Card, ConfirmButton, Empty, Field, Figure, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, StepBar, StepLegend, taskStates } from '../ui';
 
 const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status' };
 
 /** Ringkasan satu proyek. Setiap kartu menampilkan yang terpenting dan menuju halaman detailnya. */
-export default function ProjectPage({ project, tasks, documents, feedback, meetings, people, canSchedule, pending, canManage, canAnswer, nextStatuses, canResubmit, canAssignManager, managers, proposal }: ProjectProps) {
+export default function ProjectPage({ project, tasks, documents, feedback, meetings, logs, logCount, people, canSchedule, pending, canManage, canAnswer, nextStatuses, canResubmit, canAssignManager, managers, proposal }: ProjectProps) {
     const { today, user } = usePage<SharedProps>().props;
     const [modal, setModal] = useState<'change' | 'spent' | 'meeting' | 'resubmit' | 'manager' | null>(null);
     const close = () => setModal(null);
@@ -27,37 +27,38 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
             <PageHeader
                 title={project.name}
                 actions={
-                    (nextStatuses.length > 0 || canResubmit || canAssignManager) && (
-                        <>
-                            {canAssignManager && (
-                                <Button variant="outline" onClick={() => setModal('manager')}>
-                                    Ganti manajer
-                                </Button>
-                            )}
-                            {canResubmit && (
-                                <Button variant="primary" onClick={() => setModal('resubmit')}>
-                                    Perbaiki dan ajukan ulang
-                                </Button>
-                            )}
-                            {nextStatuses.length > 0 && (
-                                <Button variant="outline" onClick={() => setModal('change')}>
-                                    {canManage ? 'Ajukan perubahan' : 'Ajukan perubahan status'}
-                                </Button>
-                            )}
-                            {canManage && allDone && (
-                                <ConfirmButton
-                                    variant="primary"
-                                    method="post"
-                                    url={`/proyek/${project.id}/selesai`}
-                                    title="Tandai proyek selesai?"
-                                    body="Setelah ditutup, tugas, tim, dan anggaran proyek ini tidak bisa diubah lagi."
-                                    confirm="Tandai selesai"
-                                >
-                                    <Check /> Tandai selesai
-                                </ConfirmButton>
-                            )}
-                        </>
-                    )
+                    <>
+                        <a href={`/proyek/${project.id}/laporan`} className={buttonClass({})}>
+                            <Printer /> Cetak laporan
+                        </a>
+                        {canAssignManager && (
+                            <Button variant="outline" onClick={() => setModal('manager')}>
+                                Ganti manajer
+                            </Button>
+                        )}
+                        {canResubmit && (
+                            <Button variant="primary" onClick={() => setModal('resubmit')}>
+                                Perbaiki dan ajukan ulang
+                            </Button>
+                        )}
+                        {nextStatuses.length > 0 && (
+                            <Button variant="outline" onClick={() => setModal('change')}>
+                                {canManage ? 'Ajukan perubahan' : 'Ajukan perubahan status'}
+                            </Button>
+                        )}
+                        {canManage && allDone && (
+                            <ConfirmButton
+                                variant="primary"
+                                method="post"
+                                url={`/proyek/${project.id}/selesai`}
+                                title="Tandai proyek selesai?"
+                                body="Setelah ditutup, tugas, tim, dan anggaran proyek ini tidak bisa diubah lagi."
+                                confirm="Tandai selesai"
+                            >
+                                <Check /> Tandai selesai
+                            </ConfirmButton>
+                        )}
+                    </>
                 }
             >
                 {project.unit}, dikelola {project.manager}
@@ -75,6 +76,27 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
                 <TeamCard project={project} tasks={tasks} today={today} />
                 <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} tall={tasks.length === 0} />
                 <DocumentCard project={project} documents={documents} />
+                <Card
+                    title="Riwayat"
+                    className={FULL}
+                    note={logCount > 0 && `${logCount} kejadian`}
+                    flush
+                    action={
+                        <SectionLink project={project} section="riwayat">
+                            Lihat semua riwayat
+                        </SectionLink>
+                    }
+                >
+                    {logs.length ? (
+                        <ul>
+                            {logs.map((l) => (
+                                <LogItem key={l.id} log={l} />
+                            ))}
+                        </ul>
+                    ) : (
+                        <NoLogs />
+                    )}
+                </Card>
             </div>
 
             {modal === 'change' && <ChangeModal project={project} pending={pending} types={canManage ? ['jadwal', 'anggaran', 'status'] : ['status']} nextStatuses={nextStatuses} onClose={close} />}
@@ -294,7 +316,7 @@ function MeetingCard({ project, meetings, today, onAdd }: { project: Project; me
             {next.length ? (
                 <ul>
                     {shown.map((m) => (
-                        <MeetingItem key={m.id} meeting={m} today={today} />
+                        <MeetingItem key={m.id} meeting={m} href={meetingUrl(project.id, m.id)} today={today} />
                     ))}
                 </ul>
             ) : (

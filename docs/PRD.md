@@ -51,11 +51,15 @@ ProjectX adalah aplikasi web yang memusatkan pengelolaan proyek seluruh grup dal
 - Daftar dokumen proyek berupa tautan.
 - Halaman detail tugas dengan unggah bukti, dokumen terkait, catatan, dan riwayat.
 - Feedback pada proyek.
+- Notifikasi di dalam aplikasi.
+- Laporan siap cetak per proyek dan rekap unit.
+- Notulen meeting dan tindak lanjutnya menjadi tugas.
+- Riwayat perubahan proyek.
 - Data contoh dan mode demo untuk presentasi.
 
 ## 4.2 Di Luar Lingkup Awal / Fase Lanjutan
 
-Unggah dokumen proyek, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan kurva-S, ketergantungan antar tugas, SSO, aplikasi ponsel, dan integrasi kalender luar ditunda. Rinciannya ada di Bab 11.
+Unggah dokumen proyek, impor Excel, notifikasi lewat email atau WhatsApp, layar pengelolaan akun, RAB rinci dan kurva-S, ketergantungan antar tugas, SSO, aplikasi ponsel, dan integrasi kalender luar ditunda. Rinciannya ada di Bab 11.
 
 # 5. Asumsi & Batasan (Assumptions & Constraints)
 
@@ -109,12 +113,13 @@ Unggah dokumen proyek, impor Excel, notifikasi, layar pengelolaan akun, RAB rinc
 | **PRJ-7** | Sistem menandai proyek berisiko bila tidak terlambat tetapi memiliki tugas terhambat. | **Wajib** |
 | **PRJ-8** | Manajer Proyek dapat memperbarui realisasi anggaran. | **Penting** |
 | **PRJ-9** | Manajer Proyek dapat menandai proyek selesai bila semua tugasnya selesai. | **Penting** |
-| **PRJ-10** | Sistem menampilkan kondisi, angka utama, timeline per tahap, tugas, meeting, tim, feedback, dan dokumen proyek dalam satu halaman ringkasan. | **Wajib** |
-| **PRJ-11** | Pengguna dapat membuka halaman detail untuk timeline, tugas, meeting, tim, dokumen, dan feedback dari ringkasan proyek. | **Wajib** |
+| **PRJ-10** | Sistem menampilkan kondisi, angka utama, timeline per tahap, tugas, meeting, tim, feedback, dokumen, dan riwayat proyek dalam satu halaman ringkasan. | **Wajib** |
+| **PRJ-11** | Pengguna dapat membuka halaman detail untuk timeline, tugas, meeting, tim, dokumen, feedback, dan riwayat dari ringkasan proyek. | **Wajib** |
 | **PRJ-12** | Sistem menampilkan daftar proyek sebagai kartu berisi kondisi, progres, tiga tugas terdekat, tim, meeting berikutnya, anggaran, dan tindak lanjut. Pengguna dapat beralih ke tampilan tabel. | **Penting** |
 | **PRJ-13** | Sistem menampilkan batang progres tugas yang terpotong per tugas. Warna potongan mengikuti keadaan tugas, dan saat disorot potongan menampilkan nama, tahap, keadaan, dan tenggat tugas itu. | **Penting** |
 | **PRJ-14** | Kepala Unit dapat mengganti Manajer Proyek pada proyek di unitnya. Manajer sebelumnya tetap menjadi anggota tim. | **Wajib** |
 | **PRJ-15** | Selama proyek ditunda, selesai, atau dibatalkan, tugas, tim, meeting, dokumen, dan realisasinya tidak dapat diubah. Tenggat tidak ikut bergeser. | **Wajib** |
+| **PRJ-16** | Sistem mencatat riwayat proyek: siapa mengubah apa dan kapan, untuk pengajuan, status, realisasi, tugas, meeting, tim, dokumen, dan feedback. Riwayat dapat disaring per jenis dan tidak dapat diubah lewat aplikasi. | **Wajib** |
 
 ## 6.4 Manajer Proyek & Anggota — Manajemen Tugas
 
@@ -154,6 +159,9 @@ Unggah dokumen proyek, impor Excel, notifikasi, layar pengelolaan akun, RAB rinc
 | **KAL-4** | Setiap proyek memiliki jadwal meeting sendiri berisi yang akan datang dan yang sudah lewat. | **Wajib** |
 | **KAL-5** | Manajer Proyek dan Kepala Unit dapat menjadwalkan meeting langsung dari halaman proyek, dan meeting itu juga tampil di kalender. | **Wajib** |
 | **KAL-6** | Pembuat acara dapat mengubah judul, waktu, lokasi, dan peserta, atau menghapusnya. Acara proyek hanya bisa diubah selama proyek berjalan. | **Wajib** |
+| **KAL-7** | Manajer Proyek dan Kepala Unit dapat menulis notulen meeting proyek sejak meeting dimulai, berisi ringkasan pembahasan dan daftar keputusan. | **Wajib** |
+| **KAL-8** | Manajer Proyek dapat menjadikan keputusan meeting sebagai tugas dengan penanggung jawab dan tenggat. Halaman meeting menampilkan status tugas dari tiap keputusan. | **Wajib** |
+| **KAL-9** | Meeting yang sudah memiliki notulen tidak dapat dihapus. | **Penting** |
 
 ## 6.7 Direksi & Kepala Unit — Persetujuan
 
@@ -196,6 +204,23 @@ Unggah dokumen proyek, impor Excel, notifikasi, layar pengelolaan akun, RAB rinc
 | --- | --- | --- |
 | **DEMO-1** | Sistem menampilkan label "Data contoh" di setiap layar. | **Wajib** |
 | **DEMO-2** | Direksi dapat mengembalikan data contoh ke kondisi awal saat mode demo aktif. | **Penting** |
+
+## 6.11 Semua Peran — Notifikasi
+
+| **ID** | **Kebutuhan Fungsional** | **Prioritas** |
+| --- | --- | --- |
+| **NTF-1** | Sistem memberi tahu pemutus saat ada pengajuan yang menunggu, dan memberi tahu pengaju saat pengajuannya diputuskan. | **Wajib** |
+| **NTF-2** | Sistem memberi tahu penanggung jawab tentang tugas baru, tugas yang tenggatnya paling lama dua hari lagi, dan tugas yang lewat tenggat. | **Wajib** |
+| **NTF-3** | Sistem memberi tahu pengguna yang bersangkutan tentang undangan dan perubahan meeting, notulen, tugas terhambat, catatan tugas, perubahan tim, dan feedback. | **Penting** |
+| **NTF-4** | Sistem menampilkan jumlah notifikasi yang belum dibaca di menu. Pengguna dapat membuka halaman terkait dari notifikasi dan menandai semuanya sudah dibaca. | **Wajib** |
+
+## 6.12 Semua Peran — Laporan
+
+| **ID** | **Kebutuhan Fungsional** | **Prioritas** |
+| --- | --- | --- |
+| **LPR-1** | Pengguna dapat mencetak laporan proyek yang boleh dilihatnya atau menyimpannya sebagai PDF. Isinya angka utama, tahap, tugas yang perlu perhatian, pengajuan yang menunggu, keputusan meeting terakhir, dan kejadian terakhir. | **Wajib** |
+| **LPR-2** | Pengguna dapat mencetak rekap proyek berjalan untuk semua unit yang boleh dilihatnya atau satu unit saja. | **Wajib** |
+| **LPR-3** | Laporan mencantumkan waktu pembuatan, pembuatnya, dan keterangan bila memakai data contoh. | **Penting** |
 
 # 7. Alur Pengguna Utama (Key User Flows)
 
@@ -253,7 +278,20 @@ Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use
 
 1. Manajer Proyek melihat jumlah feedback yang belum ditindaklanjuti di daftar proyek dan halaman proyek.
 2. Manajer Proyek menandainya sudah ditindaklanjuti dengan jawaban singkat.
-3. Penulis feedback membaca jawaban itu di halaman proyek.
+3. Penulis feedback mendapat notifikasi dan membaca jawaban itu di halaman proyek.
+
+## 7.9 Menindaklanjuti Hasil Meeting
+
+1. Manajer Proyek menjadwalkan meeting. Peserta mendapat undangan di Notifikasi.
+2. Setelah meeting dimulai, Manajer Proyek menulis notulen dan keputusan. Peserta mendapat pemberitahuan.
+3. Manajer Proyek menjadikan keputusan sebagai tugas, lalu memilih penanggung jawab dan tenggatnya.
+4. Penanggung jawab mengerjakan tugas itu, dan statusnya terlihat di halaman meeting.
+
+## 7.10 Mencetak Laporan
+
+1. Direksi memilih unit di Ringkasan, atau membiarkannya "Semua unit", lalu memilih "Cetak rekap".
+2. Untuk satu proyek, pengguna memilih "Cetak laporan" di halaman proyek.
+3. Pengguna mencetak laporan atau menyimpannya sebagai PDF.
 
 # 8. Model Data (High-Level)
 
@@ -263,11 +301,13 @@ Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use
 | **user** | id, name, email, role, unit_id | Akun pengguna dengan satu peran |
 | **project** | id, name, description, unit_id, manager_id, status, start_date, end_date, budget, initial_budget, spent | Status: diajukan, berjalan, ditunda, selesai, ditolak, ditarik, dibatalkan |
 | **project_member** | project_id, user_id, duty | Keanggotaan tim proyek |
-| **task** | id, project_id, phase, title, description, assignee_id, start_date, due_date, status, blocked_reason, [depends_on] | Satu penanggung jawab per tugas |
+| **task** | id, project_id, phase, title, description, assignee_id, start_date, due_date, status, blocked_reason, event_id, decision, [depends_on] | Satu penanggung jawab per tugas. event_id dan decision terisi bila tugas berasal dari keputusan meeting |
 | **task_file** | id, task_id, user_id, name, path, mime, size, note | Bukti pengerjaan, berkasnya disimpan di server ProjectX |
 | **task_log** | id, task_id, user_id, type, status, body, created_at | Riwayat dan catatan tugas |
+| **project_log** | id, project_id, user_id, kind, text, detail, created_at | Riwayat proyek |
+| **notice** | id, user_id, project_id, kind, title, body, url, read_at, created_at | Notifikasi untuk satu pengguna |
 | **document_task** | document_id, task_id | Dokumen proyek yang terkait dengan tugas |
-| **event** | id, project_id, type, title, starts_at, ends_at, location, created_by | Meeting atau event, project_id kosong untuk acara umum |
+| **event** | id, project_id, type, title, starts_at, ends_at, location, created_by, minutes, decisions, minutes_by, minutes_at | Meeting atau event, project_id kosong untuk acara umum. Notulen hanya untuk meeting proyek |
 | **event_attendee** | event_id, user_id | Peserta acara |
 | **approval** | id, type, project_id, requested_by, reason, old_value, new_value, status, decided_by, note, decided_at, endorsed_by, endorsed_at | Jenis: proyek baru, jadwal, anggaran, status. Status: menunggu, disetujui, ditolak, ditarik |
 | **document** | id, project_id, name, kind, url, added_by, [file_key] | Tautan ke berkas di penyimpanan lain |
@@ -295,7 +335,7 @@ Fitur berikut diusulkan pengembang dan belum dibahas rinci dengan klien.
 
 - **Unggah dokumen proyek.** Dokumen dapat disimpan langsung di ProjectX, melengkapi daftar tautan pada MVP.
 - **Impor Excel.** Data proyek yang sudah ada dapat dipindahkan tanpa input ulang.
-- **Notifikasi.** Pengguna diberi tahu saat ada tugas baru, tenggat yang mendekat, atau pengajuan yang menunggu.
+- **Notifikasi lewat email atau WhatsApp.** Pemberitahuan tetap sampai saat pengguna tidak membuka ProjectX.
 - **Pengelolaan akun.** Administrator dapat menambah pengguna serta mengatur peran dan unitnya.
 - **SSO.** Karyawan dapat masuk dengan akun perusahaan.
 - **Ketergantungan antar tugas.** Keterlambatan satu tugas dapat terlihat dampaknya pada tugas berikutnya.
@@ -328,6 +368,8 @@ Fitur berikut diusulkan pengembang dan belum dibahas rinci dengan klien.
 - **Tahap :** pengelompokan tugas di dalam timeline.
 - **Timeline :** tampilan jadwal proyek dan tugas pada garis waktu.
 - **Acara :** meeting atau event di kalender.
+- **Notulen :** catatan pembahasan dan keputusan sebuah meeting.
+- **Riwayat :** catatan siapa mengubah apa pada proyek dan kapan.
 - **Pengajuan :** permintaan persetujuan untuk proyek baru atau perubahan jadwal, anggaran, atau status proyek.
 - **Anggaran awal :** anggaran proyek saat disetujui pertama kali, menjadi dasar batas kenaikan anggaran.
 - **Ditunda :** proyek dihentikan sementara dan bisa dilanjutkan lagi.

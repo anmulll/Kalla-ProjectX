@@ -4,7 +4,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'l
 import { useState } from 'react';
 import { EventModal } from '../event-modal';
 import { dayNumber, fromDayNumber, longDate, monthName, time } from '../format';
-import { taskUrl } from '../project-parts';
+import { meetingUrl, taskUrl } from '../project-parts';
 import type { CalendarEvent, Person, SharedProps, Task } from '../types';
 import { Badge, Button, Card, ConfirmButton, Empty, LinkButton, Modal, PageHeader, type Tone } from '../ui';
 
@@ -176,7 +176,13 @@ function DayItems({ day, onEdit }: { day: Day; onEdit: (event: CalendarEvent) =>
                 <li key={`e${e.id}`} className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
                         <Badge tone={KINDS[e.type][0]}>{KINDS[e.type][1]}</Badge>
-                        <p className="mt-1.5 font-semibold">{e.title}</p>
+                        {e.type === 'meeting' && e.project ? (
+                            <Link href={meetingUrl(e.project.id, e.id)} className="mt-1.5 block w-fit font-semibold underline-offset-4 hover:underline">
+                                {e.title}
+                            </Link>
+                        ) : (
+                            <p className="mt-1.5 font-semibold">{e.title}</p>
+                        )}
                         <p className="text-caption-foreground tabular-nums">
                             {e.start.slice(0, 10) === e.end.slice(0, 10) ? `${time(e.start)}–${time(e.end)}` : `${longDate(e.start)} ${time(e.start)} – ${longDate(e.end)} ${time(e.end)}`}
                             {e.location && `, ${e.location}`}

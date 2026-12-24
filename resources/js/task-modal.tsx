@@ -6,15 +6,16 @@ import { Field, FormActions, Modal } from './ui';
 /** Nilai pilihan "Tahap baru". Lebih panjang dari batas 60 huruf, jadi tidak bisa sama dengan nama tahap. */
 const NEW = 'baru'.repeat(16);
 
-/** Deskripsi hanya dikirim dari halaman tugas, karena daftar tugas tidak memuatnya. */
-export function TaskModal({ project, members, phases, task, onClose }: { project: Pick<Project, 'id' | 'start' | 'end'>; members: Member[]; phases: string[]; task?: Task & { description?: string | null }; onClose: () => void }) {
+/** from: keputusan meeting yang dijadikan tugas. Deskripsi hanya dikirim dari halaman tugas, karena daftar tugas tidak memuatnya. */
+export function TaskModal({ project, members, phases, task, from, onClose }: { project: Pick<Project, 'id' | 'start' | 'end'>; members: Member[]; phases: string[]; task?: Task & { description?: string | null }; from?: { eventId: number; decision: string }; onClose: () => void }) {
     const writesDescription = !task || task.description !== undefined;
-    const form = useForm<{ phase: string; title: string; assignee_id: string; start_date: string; due_date: string; description?: string }>({
+    const form = useForm<{ phase: string; title: string; assignee_id: string; start_date: string; due_date: string; description?: string; event_id?: number; decision?: string }>({
         phase: task?.phase ?? '',
-        title: task?.title ?? '',
+        title: task?.title ?? from?.decision ?? '',
         assignee_id: String(task?.assigneeId ?? ''),
         start_date: task?.start ?? '',
         due_date: task?.due ?? '',
+        ...(from && { event_id: from.eventId, decision: from.decision }),
         ...(writesDescription && { description: task?.description ?? '' }),
     });
     const { data, setData, errors } = form;
@@ -22,7 +23,7 @@ export function TaskModal({ project, members, phases, task, onClose }: { project
     // Tahap dipilih dari yang sudah ada di proyek, atau ditulis bila baru.
     const [newPhase, setNewPhase] = useState(!phases.length);
     return (
-        <Modal title={task ? 'Ubah tugas' : 'Tambah tugas'} onClose={onClose}>
+        <Modal title={task ? 'Ubah tugas' : from ? 'Jadikan tugas' : 'Tambah tugas'} onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {

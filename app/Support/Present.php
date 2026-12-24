@@ -7,6 +7,7 @@ use App\Models\Approval;
 use App\Models\CalendarEvent;
 use App\Models\Document;
 use App\Models\Project;
+use App\Models\ProjectLog;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -14,6 +15,11 @@ use Illuminate\Support\Collection;
 /** Bentuk data yang dikirim ke halaman. Hanya kolom di sini yang sampai ke browser. */
 class Present
 {
+    public static function rupiah(int $amount): string
+    {
+        return 'Rp '.number_format($amount, 0, ',', '.');
+    }
+
     public static function person(User $user): array
     {
         return ['id' => $user->id, 'name' => $user->name, 'role' => $user->role->label()];
@@ -103,10 +109,19 @@ class Present
             // Undangan tidak membuka nama proyek yang tidak boleh dilihat.
             'project' => $event->project && $viewer->can('view', $event->project) ? $event->project->only('id', 'name') : null,
             'creator' => $event->creator->name,
+            'hasMinutes' => (bool) $event->minutes_at,
             'attendees' => $event->attendees->pluck('name'),
             'attendeeIds' => $event->attendees->modelKeys(),
             'canUpdate' => $viewer->can('update', $event),
             'canDelete' => $viewer->can('delete', $event),
+        ];
+    }
+
+    public static function log(ProjectLog $log): array
+    {
+        return [
+            'id' => $log->id, 'kind' => $log->kind, 'text' => $log->text, 'detail' => $log->detail,
+            'user' => $log->user->name, 'at' => $log->created_at->format('Y-m-d H:i'),
         ];
     }
 

@@ -8,6 +8,7 @@ use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
 use App\Models\CalendarEvent;
+use App\Models\Notice;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskFile;
@@ -418,6 +419,7 @@ class DemoData
     {
         $oldFiles = Storage::directories('bukti');
         DB::transaction(function () {
+            Notice::query()->delete();
             CalendarEvent::query()->delete();
             Project::query()->delete();
             self::fill();
@@ -456,6 +458,9 @@ class DemoData
         self::events($projects, $people, $day);
         self::progressMeetings($projects);
         self::taskDetails();
+        self::minutes($projects);
+        History::rebuild();
+        self::recentChanges();
     }
 
     private static function approvals(array $projects, $people, callable $day): void
@@ -626,6 +631,54 @@ class DemoData
         }
 
         return $pdf."xref\n0 6\n{$index}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n".strlen($pdf)."\n%%EOF";
+    }
+
+    /** Notulen meeting terakhir yang sudah lewat. Nilai setiap keputusan adalah tugas tindak lanjutnya, bila sudah dibuat. */
+    private const MINUTES = [
+        'Gudang Distribusi Kariango' => ['Baja WF 300 masih tertahan di pelabuhan. Pondasi sudah siap, sehingga regu rangka menunggu material. Pemasok menjanjikan pengiriman minggu depan.', [
+            'Siapkan regu atap supaya langsung mulai setelah rangka berdiri' => 'Pemasangan atap dan dinding',
+            'Minta jadwal kirim tertulis dari pemasok baja' => null,
+            'Cari pemasok cadangan untuk sisa baja WF 300' => null,
+        ]],
+        'Pelebaran Jalan Akses Pelabuhan' => ['Segmen 2 terhenti di KM 1,8 karena pipa air belum dipindahkan. Pekerjaan agregat di segmen 1 tetap berjalan.', [
+            'Kerjakan lapis agregat segmen 1 lebih dulu' => 'Lapis pondasi agregat',
+            'Tetapkan tanggal pemindahan pipa bersama pemiliknya' => null,
+        ]],
+        'Renovasi Lobi Gedung Kantor' => ['Biaya granit dan lift kursi roda melewati anggaran. Tambahan anggaran diajukan dengan tiga penawaran sebagai pembanding.', [
+            'Pasang papan petunjuk setelah lift selesai diuji' => 'Pencahayaan dan papan petunjuk',
+        ]],
+    ];
+
+    private static function minutes(array $projects): void
+    {
+        foreach (self::MINUTES as $name => [$minutes, $decisions]) {
+            $project = $projects[$name];
+            $meeting = $project->events()->where('type', 'meeting')->where('ends_at', '<', now())->latest('starts_at')->first();
+            $meeting->update([
+                'minutes' => $minutes, 'decisions' => implode("\n", array_keys($decisions)),
+                'minutes_by' => $project->manager_id, 'minutes_at' => $meeting->ends_at->copy()->addMinutes(45)->min(now()),
+            ]);
+            foreach (array_filter($decisions) as $decision => $task) {
+                $project->tasks()->where('title', $task)->update(['event_id' => $meeting->id, 'decision' => $decision]);
+            }
+        }
+    }
+
+    /** Kejadian beberapa hari terakhir: realisasi yang diperbarui, undangan meeting, dan tugas yang segera dimulai. */
+    private static function recentChanges(): void
+    {
+        foreach (Project::where('status', ProjectStatus::Berjalan)->with('manager')->orderBy('id')->get() as $i => $project) {
+            $at = now()->subDays(1 + $i % 7)->setTime(16, 5 + $i);
+            $old = intdiv($project->spent * 94, 100_000_000) * 1_000_000;
+            $project->log($project->manager, 'anggaran', 'memperbarui realisasi', Present::rupiah($old).' menjadi '.Present::rupiah($project->spent), $at);
+        }
+        $at = now()->subDay()->setTime(14, 0);
+        foreach (CalendarEvent::with(['project', 'creator', 'attendees'])->whereBetween('starts_at', [now(), today()->addDays(4)])->get() as $event) {
+            $event->notify($event->attendees->modelKeys(), $event->creator, "Undangan $event->type: $event->title", null, $at);
+        }
+        foreach (Task::open()->with('project.manager')->where('status', TaskStatus::Belum)->whereBetween('start_date', [today(), today()->addDays(5)])->get() as $task) {
+            Notice::send([$task->assignee_id], $task->project->manager, 'tugas', "Tugas baru: $task->title", "{$task->project->name}, tenggat {$task->due_date->translatedFormat('j M Y')}", $task->url(), $task->project, $at);
+        }
     }
 
     /** Rapat rutin setiap proyek berjalan: satu yang sudah lewat dan satu yang akan datang, tersebar di dua minggu kerja. */

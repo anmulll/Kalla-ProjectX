@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Models\CalendarEvent;
+use App\Models\Notice;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
@@ -75,6 +76,8 @@ class CalendarController extends Controller
         DB::transaction(function () use ($data, $request) {
             $event = CalendarEvent::create([...collect($data)->except('attendees'), 'created_by' => $request->user()->id]);
             $event->attendees()->sync($data['attendees'] ?? []);
+            $event->project?->log($request->user(), 'meeting', "menjadwalkan $event->type $event->title", $event->when());
+            $event->notify($data['attendees'] ?? [], $request->user(), "Undangan $event->type: $event->title");
         });
 
         return back()->with('message', 'Acara ditambahkan ke kalender.');
@@ -86,19 +89,39 @@ class CalendarController extends Controller
         Gate::authorize('update', $event);
         $data = $request->validate(self::RULES);
 
-        DB::transaction(function () use ($data, $event) {
-            $event->update(collect($data)->except('attendees')->all());
-            $event->attendees()->sync($data['attendees'] ?? []);
+        DB::transaction(function () use ($data, $event, $request) {
+            $event->fill(collect($data)->except('attendees')->all());
+            $moved = $event->isDirty(['starts_at', 'ends_at', 'location']);
+            $event->save();
+            $changes = $event->attendees()->sync($data['attendees'] ?? []);
+            $event->notify($changes['attached'], $request->user(), "Undangan $event->type: $event->title");
+            if ($moved) {
+                $event->project?->log($request->user(), 'meeting', "mengubah jadwal $event->type $event->title", $event->when());
+                $event->notify(array_diff($data['attendees'] ?? [], $changes['attached']), $request->user(), "Jadwal $event->type berubah: $event->title");
+            }
         });
 
         return back()->with('message', 'Jadwal diperbarui.');
     }
 
-    public function destroy(CalendarEvent $event): RedirectResponse
+    public function destroy(Request $request, CalendarEvent $event): RedirectResponse
     {
         Gate::authorize('delete', $event);
-        $event->delete();
+        DB::transaction(function () use ($event, $request) {
+            $attendees = $event->attendees->modelKeys();
+            $upcoming = $event->ends_at->isFuture();
+            Notice::where('url', "/proyek/$event->project_id/meeting/$event->id")->delete();
+            $event->delete();
+            $event->project?->log($request->user(), 'meeting', ($upcoming ? 'membatalkan' : 'menghapus')." $event->type $event->title", $event->when());
+            if ($upcoming) {
+                $event->notify($attendees, $request->user(), ucfirst($event->type)." dibatalkan: $event->title");
+            }
+        });
 
-        return back()->with('message', 'Acara dihapus.');
+        // Bila dihapus dari halaman meeting itu sendiri, alamatnya sudah tidak ada.
+        $page = "/proyek/$event->project_id/meeting";
+        $back = parse_url(url()->previous(), PHP_URL_PATH) === "$page/$event->id" ? redirect($page) : back();
+
+        return $back->with('message', 'Acara dihapus.');
     }
 }

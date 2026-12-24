@@ -1,6 +1,6 @@
 # ProjectX
 
-Manajemen proyek Kalla Group: timeline semua proyek, tugas per orang, kalender, persetujuan, tim, dokumen, dan feedback. Versi ini untuk demo ke Direksi. Isinya 21 unit: 20 unit bisnis sesuai bagan grup di kalla.co.id dan Departemen ICT. Nama unitnya asli, sedangkan proyek, orang, dan angkanya fiktif.
+Manajemen proyek Kalla Group: timeline semua proyek, tugas per orang, kalender, persetujuan, tim, dokumen, feedback, notulen meeting, notifikasi, dan laporan siap cetak. Versi ini untuk demo ke Direksi. Isinya 21 unit: 20 unit bisnis sesuai bagan grup di kalla.co.id dan Departemen ICT. Nama unitnya asli, sedangkan proyek, orang, dan angkanya fiktif.
 
 Laravel 13, React 19 (Inertia), MySQL 8, dan KALLA Design System dari FigCraft.
 
@@ -28,7 +28,9 @@ Untuk masuk dengan email dan kata sandi, isi `DEMO_PASSWORD` di `.env` lalu jala
 1. **Direksi**: di Ringkasan, Gudang Distribusi Kariango yang terlambat 12 hari sudah terbuka di Perlu perhatian. Baca alasan tugas yang terhambat, lalu tulis feedback langsung di sana.
 2. **Manajer Proyek**: buka proyek yang sama, pilih Ajukan perubahan, dan isi tenggat baru.
 3. **Kepala Unit**: buka Persetujuan, lalu setujui.
-4. **Direksi**: timeline sudah bergeser dan proyek tidak lagi terlambat.
+4. **Direksi**: timeline sudah bergeser dan proyek tidak lagi terlambat. Di Riwayat terlihat siapa yang mengajukan dan memutuskan.
+5. **Manajer Proyek**: buka meeting terakhir proyek itu, lalu pilih Jadikan tugas pada salah satu keputusannya. Penanggung jawabnya mendapat notifikasi.
+6. **Direksi**: pilih Cetak rekap di Ringkasan, atau Cetak laporan di halaman proyek, lalu simpan sebagai PDF.
 
 Untuk menunjukkan satu unit atau sektor saja, klik sektornya di Ringkasan, atau pakai saringan unit di Ringkasan, Proyek, Tugas, dan Persetujuan.
 
@@ -46,7 +48,7 @@ npx tsc --noEmit
 - Isi `APP_ENV=production` dan `APP_DEBUG=false`. Mode demo mati sendiri di production. Selama mode demo menyala, siapa pun yang bisa membuka alamatnya bisa masuk sebagai Direksi.
 - Jangan jalankan `db:seed`, karena isinya data contoh.
 - Batas kenaikan anggaran yang cukup diputuskan Kepala Unit ada di `config/projectx.php` (`budget_limit_percent`, sekarang 10% dari anggaran awal). Sesuaikan dengan aturan Kalla.
-- Belum ada: pengelolaan akun, SSO, notifikasi email, unggah dokumen proyek, dan riwayat perubahan di luar tugas.
+- Belum ada: pengelolaan akun, SSO, notifikasi lewat email (saat ini hanya di dalam aplikasi), dan unggah dokumen proyek.
 - Bukti tugas disimpan di `storage/app/private/bukti`. Sertakan folder ini dalam cadangan bersama database, dan atur `upload_max_filesize` minimal 10M serta `post_max_size` minimal 55M di `php.ini`.
 
 Dokumen lain: [PRD](docs/PRD.md), [spesifikasi](docs/superpowers/specs/2026-12-24-projectx-design.md), [desain](DESIGN.md).

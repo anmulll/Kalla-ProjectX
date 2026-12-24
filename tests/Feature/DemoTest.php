@@ -6,7 +6,9 @@ use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
 use App\Models\Approval;
+use App\Models\Notice;
 use App\Models\Project;
+use App\Models\ProjectLog;
 use App\Models\Task;
 use App\Models\Unit;
 use App\Models\User;
@@ -156,12 +158,23 @@ class DemoTest extends TestCase
         $this->assertGreaterThan(0, Project::where('status', ProjectStatus::Berjalan)->count());
     }
 
+    public function test_sample_history_is_never_in_the_future(): void
+    {
+        $this->assertSame(0, ProjectLog::where('created_at', '>', now())->count());
+        $this->assertSame(0, Notice::where('created_at', '>', now())->count());
+        // Setiap peran di alur demo punya sesuatu yang baru.
+        foreach (DemoData::QUICK_LOGIN as $email) {
+            $this->actingAs(User::where('email', $email)->sole())->get('/notifikasi')->assertInertia(fn (Page $page) => $page->has('notices.0'));
+        }
+    }
+
     public function test_every_role_opens_every_screen(): void
     {
         $id = Project::where('name', 'Gudang Distribusi Kariango')->value('id');
         $task = Project::find($id)->tasks()->value('id');
+        $meeting = Project::find($id)->events()->whereNotNull('minutes_at')->value('id');
         foreach (['nurhayati', 'syamsul', 'rahmat', 'irfan', 'ridwan'] as $name) {
-            foreach (['/', '/proyek', "/proyek/$id", "/proyek/$id/tim", "/proyek/$id/tugas/$task", '/tugas', '/kalender', '/persetujuan'] as $url) {
+            foreach (['/', '/proyek', "/proyek/$id", "/proyek/$id/tim", "/proyek/$id/riwayat", "/proyek/$id/laporan", "/proyek/$id/meeting/$meeting", "/proyek/$id/tugas/$task", '/tugas', '/kalender', '/persetujuan', '/notifikasi', '/laporan'] as $url) {
                 $this->as($name)->get($url)->assertOk();
             }
         }

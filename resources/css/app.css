@@ -221,6 +221,19 @@
     }
 }
 
+/* Laporan dicetak lewat browser: kertas A4, tanpa latar halaman, warna batang dan label tetap tercetak. */
+@page {
+    size: A4;
+    margin: 12mm;
+}
+
+@media print {
+    body {
+        background: none;
+        print-color-adjust: exact;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     ::before,

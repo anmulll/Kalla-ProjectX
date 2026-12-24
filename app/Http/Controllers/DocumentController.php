@@ -13,15 +13,17 @@ class DocumentController extends Controller
     public function store(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('manage', $project);
-        $project->documents()->create($request->validate(Document::rules()) + ['added_by' => $request->user()->id]);
+        $document = $project->documents()->create($request->validate(Document::rules()) + ['added_by' => $request->user()->id]);
+        $project->log($request->user(), 'dokumen', "menambahkan dokumen $document->name");
 
         return back()->with('message', 'Tautan dokumen ditambahkan.');
     }
 
-    public function destroy(Project $project, Document $document): RedirectResponse
+    public function destroy(Request $request, Project $project, Document $document): RedirectResponse
     {
         Gate::authorize('manage', $project);
         $document->delete();
+        $project->log($request->user(), 'dokumen', "menghapus dokumen $document->name");
 
         return back()->with('message', 'Tautan dokumen dihapus.');
     }

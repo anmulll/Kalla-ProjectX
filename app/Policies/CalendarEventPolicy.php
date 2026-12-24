@@ -17,11 +17,12 @@ class CalendarEventPolicy
     /** Acara proyek hanya bisa diubah selama pembuatnya masih boleh menjadwalkan di proyek itu. */
     public function update(User $user, CalendarEvent $event): bool
     {
-        return $this->delete($user, $event) && (! $event->project_id || $user->can('addEvent', $event->project));
+        return $event->created_by === $user->id && (! $event->project_id || $user->can('addEvent', $event->project));
     }
 
+    /** Meeting yang sudah punya notulen tetap tersimpan sebagai catatan proyek. */
     public function delete(User $user, CalendarEvent $event): bool
     {
-        return $event->created_by === $user->id;
+        return $event->created_by === $user->id && ! $event->minutes_at;
     }
 }

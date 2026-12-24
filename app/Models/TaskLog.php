@@ -16,6 +16,11 @@ class TaskLog extends Model
         return ['status' => TaskStatus::class];
     }
 
+    public function task(): BelongsTo
+    {
+        return $this->belongsTo(Task::class);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

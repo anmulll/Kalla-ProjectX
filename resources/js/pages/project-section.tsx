@@ -6,15 +6,15 @@ import { daysBetween, shortDate } from '../format';
 import { FeedbackForm } from '../feedback-form';
 import { DocumentModal } from '../document-modal';
 import { EventModal } from '../event-modal';
-import { DocumentItem, FeedbackItem, isCurrent, MeetingItem, NavPill, NoDocuments, NoMeetings, NoTasks, phasesOf, TaskLink, taskUrl, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
+import { DocumentItem, FeedbackItem, isCurrent, LogItem, MeetingItem, meetingUrl, NavPill, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, TaskLink, taskUrl, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
 import { TaskModal } from '../task-modal';
 import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
-import type { CalendarEvent, Member, Person, Project, SharedProps, Task } from '../types';
-import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, PageHeader, taskStates } from '../ui';
+import type { CalendarEvent, Member, Person, Project, ProjectLog, SharedProps, Task } from '../types';
+import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, PageHeader, Pill, taskStates } from '../ui';
 
 /** Halaman detail satu bagian proyek: /proyek/22/tugas dan seterusnya. */
-export default function ProjectSection({ section, project, tasks, documents, feedback, meetings, people, canSchedule, candidates, kinds, canManage, canAnswer }: ProjectProps & { section: Section }) {
+export default function ProjectSection({ section, project, tasks, documents, feedback, meetings, logs, logCount, people, canSchedule, candidates, kinds, canManage, canAnswer }: ProjectProps & { section: Section }) {
     const { today } = usePage<SharedProps>().props;
     const [modal, setModal] = useState<'task' | 'document' | Task | null>(null);
     const [meeting, setMeeting] = useState<string | CalendarEvent | null>(null);
@@ -31,6 +31,7 @@ export default function ProjectSection({ section, project, tasks, documents, fee
         tim: ['Tim', project.team.length],
         dokumen: ['Dokumen', documents.length],
         feedback: ['Feedback', feedback.length],
+        riwayat: ['Riwayat', logCount],
     };
 
     return (
@@ -57,6 +58,8 @@ export default function ProjectSection({ section, project, tasks, documents, fee
             {section === 'tim' && <TeamCard project={project} tasks={tasks} today={today} candidates={candidates} canManage={canManage} />}
             {section === 'dokumen' && <DocumentsCard project={project} documents={documents} canManage={canManage} onAdd={() => setModal('document')} />}
             {section === 'feedback' && <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />}
+
+            {section === 'riwayat' && <HistoryCard logs={logs} />}
 
             {meeting && <EventModal project={project} people={people} on={meeting} onClose={() => setMeeting(null)} />}
             {modal === 'document' && <DocumentModal url={`/proyek/${project.id}/dokumen`} kinds={kinds} onClose={close} />}
@@ -260,17 +263,19 @@ function MeetingsCard({ project, meetings, today, onAdd, onEdit }: { project: Pr
     const list = (items: CalendarEvent[]) => (
         <ul>
             {items.map((m) => (
-                <MeetingItem key={m.id} meeting={m} today={today} names>
-                    {m.canDelete && (
+                <MeetingItem key={m.id} meeting={m} href={meetingUrl(project.id, m.id)} today={today} names>
+                    {(m.canUpdate || m.canDelete) && (
                         <div className="flex gap-1 max-sm:ml-auto sm:-my-1.5">
                             {m.canUpdate && (
                                 <Button variant="ghost" icon aria-label={`Ubah ${m.title}`} onClick={() => onEdit(m)}>
                                     <Pencil />
                                 </Button>
                             )}
-                            <ConfirmButton variant="ghost" icon aria-label={`Hapus ${m.title}`} url={`/kalender/${m.id}`} title="Hapus meeting?" body={`"${m.title}" akan hilang dari proyek ini dan dari kalender semua peserta.`} confirm="Hapus meeting">
-                                <Trash2 />
-                            </ConfirmButton>
+                            {m.canDelete && (
+                                <ConfirmButton variant="ghost" icon aria-label={`Hapus ${m.title}`} url={`/kalender/${m.id}`} title="Hapus meeting?" body={`"${m.title}" akan hilang dari proyek ini dan dari kalender semua peserta.`} confirm="Hapus meeting">
+                                    <Trash2 />
+                                </ConfirmButton>
+                            )}
                         </div>
                     )}
                 </MeetingItem>
@@ -299,6 +304,40 @@ function MeetingsCard({ project, meetings, today, onAdd, onEdit }: { project: Pr
                 </Card>
             )}
         </div>
+    );
+}
+
+const LOG_KINDS: Record<ProjectLog['kind'], string> = { pengajuan: 'Pengajuan', status: 'Status', anggaran: 'Realisasi', tugas: 'Tugas', meeting: 'Meeting', tim: 'Tim', dokumen: 'Dokumen', feedback: 'Feedback' };
+
+function HistoryCard({ logs }: { logs: ProjectLog[] }) {
+    const [kind, setKind] = useState<ProjectLog['kind'] | null>(null);
+    const kinds = (Object.keys(LOG_KINDS) as ProjectLog['kind'][]).filter((k) => logs.some((l) => l.kind === k));
+    return (
+        <Card title="Riwayat" flush>
+            {kinds.length > 1 && (
+                <div role="group" aria-label="Saring riwayat" className="flex flex-wrap gap-2 px-5 pb-4 sm:px-6">
+                    <Pill on={!kind} count={logs.length} onClick={() => setKind(null)}>
+                        Semua
+                    </Pill>
+                    {kinds.map((k) => (
+                        <Pill key={k} on={kind === k} count={logs.filter((l) => l.kind === k).length} onClick={() => setKind(kind === k ? null : k)}>
+                            {LOG_KINDS[k]}
+                        </Pill>
+                    ))}
+                </div>
+            )}
+            {logs.length ? (
+                <ul>
+                    {logs
+                        .filter((l) => !kind || l.kind === kind)
+                        .map((l) => (
+                            <LogItem key={l.id} log={l} />
+                        ))}
+                </ul>
+            ) : (
+                <NoLogs />
+            )}
+        </Card>
     );
 }
 

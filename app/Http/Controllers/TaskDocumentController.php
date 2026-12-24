@@ -22,7 +22,10 @@ class TaskDocumentController extends Controller
             $task->documents()->syncWithoutDetaching([$data['document_id']]);
         } else {
             $data = $request->validate(Document::rules());
-            DB::transaction(fn () => $task->documents()->attach($project->documents()->create($data + ['added_by' => $request->user()->id])));
+            DB::transaction(function () use ($project, $task, $data, $request) {
+                $task->documents()->attach($project->documents()->create($data + ['added_by' => $request->user()->id]));
+                $project->log($request->user(), 'dokumen', "menambahkan dokumen {$data['name']}");
+            });
         }
 
         return back()->with('message', 'Dokumen dikaitkan dengan tugas.');

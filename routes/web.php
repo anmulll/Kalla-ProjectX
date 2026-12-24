@@ -7,8 +7,11 @@ use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\MeetingController;
 use App\Http\Controllers\MemberController;
+use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TaskDocumentController;
 use App\Http\Controllers\TaskFileController;
@@ -34,6 +37,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/kalender', [CalendarController::class, 'store']);
     Route::patch('/kalender/{event}', [CalendarController::class, 'update']);
     Route::delete('/kalender/{event}', [CalendarController::class, 'destroy']);
+    Route::get('/laporan', [ReportController::class, 'units']);
+    Route::get('/notifikasi', [NoticeController::class, 'index']);
+    Route::post('/notifikasi/dibaca', [NoticeController::class, 'readAll']);
+    Route::get('/notifikasi/{notice}', [NoticeController::class, 'open']);
     Route::get('/persetujuan', [ApprovalController::class, 'index']);
     Route::post('/persetujuan/{approval}', [ApprovalController::class, 'decide']);
     Route::delete('/persetujuan/{approval}', [ApprovalController::class, 'withdraw']);
@@ -41,7 +48,10 @@ Route::middleware('auth')->group(function () {
     // scopeBindings: tugas, anggota, dan dokumen harus milik proyek di alamatnya.
     Route::prefix('/proyek/{project}')->scopeBindings()->group(function () {
         // Tanpa bagian: ringkasan proyek. Dengan bagian: halaman detailnya.
-        Route::get('/{section?}', [ProjectController::class, 'show'])->whereIn('section', ['timeline', 'tugas', 'meeting', 'tim', 'dokumen', 'feedback']);
+        Route::get('/{section?}', [ProjectController::class, 'show'])->whereIn('section', ['timeline', 'tugas', 'meeting', 'tim', 'dokumen', 'feedback', 'riwayat']);
+        Route::get('/laporan', [ReportController::class, 'project']);
+        Route::get('/meeting/{event}', [MeetingController::class, 'show']);
+        Route::patch('/meeting/{event}/notulen', [MeetingController::class, 'minutes']);
         Route::patch('/realisasi', [ProjectController::class, 'updateSpent']);
         Route::post('/selesai', [ProjectController::class, 'complete']);
         Route::post('/pengajuan', [ApprovalController::class, 'store']);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Notice;
 use App\Models\Project;
 use App\Models\Task;
 use Illuminate\Http\RedirectResponse;
@@ -16,6 +17,7 @@ class TaskNoteController extends Controller
         Gate::authorize('view', $project);
         $data = $request->validate(['body' => 'required|string|max:2000'], attributes: ['body' => 'catatan']);
         $task->log($request->user(), 'catatan', $data['body']);
+        Notice::send([$task->assignee_id, $project->manager_id], $request->user(), 'tugas', "Catatan baru di $task->title", $data['body'], $task->url(), $project);
 
         return back()->with('message', 'Catatan ditambahkan.');
     }

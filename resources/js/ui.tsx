@@ -15,7 +15,7 @@ const buttonVariants = {
     ghost: 'border-transparent font-medium text-caption-foreground hover:bg-muted-hover hover:text-foreground',
 };
 type Look = { variant?: keyof typeof buttonVariants; icon?: boolean };
-const buttonClass = ({ variant = 'secondary', icon }: Look) => clsx(buttonBase, buttonVariants[variant], icon ? 'size-9' : 'min-h-9 px-3.5 py-1.5');
+export const buttonClass = ({ variant = 'secondary', icon }: Look) => clsx(buttonBase, buttonVariants[variant], icon ? 'size-9' : 'min-h-9 px-3.5 py-1.5');
 
 export function Button({ variant, icon, className, type = 'button', ...props }: ComponentProps<'button'> & Look) {
     return <button type={type} className={clsx(buttonClass({ variant, icon }), className)} {...props} />;

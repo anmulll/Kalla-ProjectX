@@ -56,7 +56,7 @@ class ApprovalController extends Controller
                 throw ValidationException::withMessages(['type' => 'Masih ada pengajuan sejenis yang menunggu keputusan.']);
             }
 
-            return $project->approvals()->create($data + [
+            $approval = $project->approvals()->create($data + [
                 'requested_by' => $request->user()->id,
                 'old_value' => match ($type) {
                     ApprovalType::Jadwal => $project->end_date->toDateString(),
@@ -65,6 +65,9 @@ class ApprovalController extends Controller
                 },
                 'status' => ApprovalStatus::Menunggu,
             ]);
+            $approval->record('ajukan', $request->user());
+
+            return $approval;
         });
 
         return back()->with('message', 'Pengajuan dikirim ke '.$approval->decidingRole()->label().'.');
@@ -86,10 +89,10 @@ class ApprovalController extends Controller
         });
     }
 
-    public function withdraw(Approval $approval): RedirectResponse
+    public function withdraw(Request $request, Approval $approval): RedirectResponse
     {
         Gate::authorize('withdraw', $approval);
-        $approval->withdraw();
+        $approval->withdraw($request->user());
 
         return back()->with('message', 'Pengajuan ditarik.');
     }

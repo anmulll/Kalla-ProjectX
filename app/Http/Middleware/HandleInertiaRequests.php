@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Approval;
+use App\Models\Notice;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\DemoData;
@@ -17,6 +18,9 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        if ($user) {
+            Notice::remind($user);
+        }
 
         return [
             ...parent::share($request),
@@ -42,6 +46,7 @@ class HandleInertiaRequests extends Middleware
                 'canPropose' => $user->can('create', Project::class),
                 // Pengajuan yang menunggu keputusan pengguna ini.
                 'toDecide' => Approval::countFor($user),
+                'unread' => Notice::where('user_id', $user->id)->whereNull('read_at')->count(),
             ] : null,
         ];
     }

@@ -16,6 +16,21 @@ class Feedback extends Model
         return ['handled_at' => 'datetime'];
     }
 
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    /** Mencatat feedback atau jawabannya di riwayat proyek dan memberi tahu lawan bicaranya. */
+    public function record(string $step, User $by, ?\DateTimeInterface $at = null): void
+    {
+        [$text, $body, $to, $title] = $step === 'kirim'
+            ? ['memberi feedback', $this->body, $this->project->manager_id, "Feedback baru dari $by->name"]
+            : ["menindaklanjuti feedback {$this->author->name}", $this->reply, $this->author_id, 'Feedback Anda sudah ditindaklanjuti'];
+        $this->project->log($by, 'feedback', $text, $body, $at);
+        Notice::send([$to], $by, 'feedback', $title, $body, "/proyek/$this->project_id/feedback", $this->project, $at);
+    }
+
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'author_id');

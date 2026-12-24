@@ -32,6 +32,12 @@ class Task extends Model
         return $this->belongsTo(User::class, 'assignee_id');
     }
 
+    /** Meeting yang keputusannya menjadi tugas ini. */
+    public function event(): BelongsTo
+    {
+        return $this->belongsTo(CalendarEvent::class);
+    }
+
     /** Bukti pengerjaan. */
     public function files(): HasMany
     {
@@ -51,6 +57,22 @@ class Task extends Model
     public function log(User $by, string $type, ?string $body = null, ?TaskStatus $status = null): void
     {
         $this->logs()->create(['user_id' => $by->id, 'type' => $type, 'body' => $body, 'status' => $status]);
+    }
+
+    public function url(): string
+    {
+        return "/proyek/$this->project_id/tugas/$this->id";
+    }
+
+    /** Hanya tugas selesai dan terhambat yang masuk riwayat proyek. Perubahan lain cukup di riwayat tugasnya. */
+    public function recordStatus(User $by, TaskStatus $status, ?string $reason, ?\DateTimeInterface $at = null): void
+    {
+        if ($status === TaskStatus::Selesai) {
+            $this->project->log($by, 'tugas', "menyelesaikan tugas $this->title", null, $at);
+        } elseif ($status === TaskStatus::Terhambat) {
+            $this->project->log($by, 'tugas', "menandai tugas $this->title terhambat", $reason, $at);
+            Notice::send([$this->project->manager_id], $by, 'tugas', "Tugas terhambat: $this->title", $reason, $this->url(), $this->project, $at);
+        }
     }
 
     /** Satu folder per tugas, supaya semua buktinya bisa dihapus sekaligus. */

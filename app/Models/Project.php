@@ -65,6 +65,21 @@ class Project extends Model
         return $this->hasMany(Task::class);
     }
 
+    public function events(): HasMany
+    {
+        return $this->hasMany(CalendarEvent::class);
+    }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(ProjectLog::class);
+    }
+
+    public function log(User $by, string $kind, string $text, ?string $detail = null, ?\DateTimeInterface $at = null): void
+    {
+        $this->logs()->create(['user_id' => $by->id, 'kind' => $kind, 'text' => $text, 'detail' => $detail, 'created_at' => $at ?? now()]);
+    }
+
     public function approvals(): HasMany
     {
         return $this->hasMany(Approval::class);

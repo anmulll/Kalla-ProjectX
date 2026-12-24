@@ -10,7 +10,8 @@
         (function () {
             var t = localStorage.getItem('tema');
             var dark = t ? t === 'gelap' : matchMedia('(prefers-color-scheme: dark)').matches;
-            document.documentElement.classList.toggle('dark', dark);
+            // Laporan untuk dicetak selalu terang.
+            document.documentElement.classList.toggle('dark', dark && !/\/laporan$/.test(location.pathname));
         })();
     </script>
     @viteReactRefresh

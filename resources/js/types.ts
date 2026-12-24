@@ -13,6 +13,8 @@ export type SharedProps = {
         unit: string | null;
         canPropose: boolean;
         toDecide: number;
+        /** Notifikasi yang belum dibaca. */
+        unread: number;
     } | null;
 };
 
@@ -78,11 +80,15 @@ export type CalendarEvent = {
     location: string | null;
     project: { id: number; name: string } | null;
     creator: string;
+    hasMinutes: boolean;
     attendees: string[];
     attendeeIds: number[];
     canUpdate: boolean;
     canDelete: boolean;
 };
+
+/** Satu kejadian di riwayat proyek. text dibaca setelah nama pelakunya. */
+export type ProjectLog = { id: number; kind: 'pengajuan' | 'status' | 'anggaran' | 'tugas' | 'meeting' | 'tim' | 'dokumen' | 'feedback'; text: string; detail: string | null; user: string; at: string };
 
 export type Approval = {
     id: number;

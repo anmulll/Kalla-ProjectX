@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\TaskStatus;
 use App\Models\Document;
+use App\Models\Notice;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskFile;
@@ -55,7 +56,7 @@ class TaskController extends Controller
         $tasks = $project->tasks()->with('assignee')->orderBy('start_date')->orderBy('id')->get();
 
         return Inertia::render('task', [
-            'task' => Present::task($task, $user) + ['description' => $task->description],
+            'task' => Present::task($task, $user) + ['description' => $task->description, 'meeting' => $task->event?->only('id', 'title')],
             'project' => [
                 'id' => $project->id, 'name' => $project->name, 'unit' => $project->unit->name, 'manager' => $project->manager->name,
                 'start' => $project->start_date->toDateString(), 'end' => $project->end_date->toDateString(), 'team' => Present::team($project),
@@ -82,7 +83,17 @@ class TaskController extends Controller
     public function store(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('manage', $project);
-        $project->tasks()->create($this->validated($request, $project) + ['status' => TaskStatus::Belum]);
+        // Tugas dari keputusan meeting mengingat meeting dan keputusan asalnya.
+        $data = $this->validated($request, $project) + $request->validate([
+            'event_id' => ['nullable', Rule::exists('events', 'id')->where('project_id', $project->id)->whereNotNull('minutes_at')],
+            'decision' => 'nullable|string|max:255',
+        ]);
+        DB::transaction(function () use ($project, $data, $request) {
+            $task = $project->tasks()->create($data + ['status' => TaskStatus::Belum]);
+            $due = $task->due_date->translatedFormat('j M Y');
+            $project->log($request->user(), 'tugas', "menambahkan tugas $task->title", "Penanggung jawab {$task->assignee->name}, tenggat $due");
+            Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas baru: $task->title", "$project->name, tenggat $due", $task->url(), $project);
+        });
 
         return back()->with('message', 'Tugas ditambahkan.');
     }
@@ -98,20 +109,28 @@ class TaskController extends Controller
             $task->isDirty('start_date') ? "Mulai {$date($task->getOriginal('start_date'))} menjadi {$date($task->start_date)}" : null,
             $task->isDirty('due_date') ? "Tenggat {$date($task->getOriginal('due_date'))} menjadi {$date($task->due_date)}" : null,
         ]);
-        DB::transaction(function () use ($task, $changes, $request) {
+        DB::transaction(function () use ($project, $task, $changes, $request) {
             $task->save();
             if ($changes) {
                 $task->log($request->user(), 'ubah', implode("\n", $changes));
+                $project->log($request->user(), 'tugas', "mengubah tugas $task->title", implode("\n", $changes));
+            }
+            if ($task->wasChanged('assignee_id')) {
+                Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas baru: $task->title", "$project->name, tenggat {$task->due_date->translatedFormat('j M Y')}", $task->url(), $project);
             }
         });
 
         return back()->with('message', 'Tugas diperbarui.');
     }
 
-    public function destroy(Project $project, Task $task): RedirectResponse
+    public function destroy(Request $request, Project $project, Task $task): RedirectResponse
     {
         Gate::authorize('manage', $project);
-        $task->delete();
+        DB::transaction(function () use ($project, $task, $request) {
+            Notice::where('url', $task->url())->delete();
+            $task->delete();
+            $project->log($request->user(), 'tugas', "menghapus tugas $task->title");
+        });
         Storage::deleteDirectory($task->fileFolder());
 
         // Bukan back(): bila dihapus dari halaman tugas itu sendiri, alamatnya sudah tidak ada.
@@ -130,9 +149,14 @@ class TaskController extends Controller
             'blocked_reason' => $data['status'] === TaskStatus::Terhambat->value ? $data['blocked_reason'] : null,
         ]);
         if ($task->isDirty()) {
-            DB::transaction(function () use ($task, $request) {
+            $reopened = $task->getOriginal('status') === TaskStatus::Selesai;
+            DB::transaction(function () use ($task, $request, $reopened) {
                 $task->save();
                 $task->log($request->user(), 'status', $task->blocked_reason, $task->status);
+                if ($reopened) {
+                    $task->project->log($request->user(), 'tugas', "membuka lagi tugas $task->title");
+                }
+                $task->recordStatus($request->user(), $task->status, $task->blocked_reason);
             });
         }
 

@@ -10,6 +10,7 @@ use App\Enums\TaskStatus;
 use App\Models\Approval;
 use App\Models\CalendarEvent;
 use App\Models\Document;
+use App\Models\Notice;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
@@ -52,6 +53,8 @@ class ProjectController extends Controller
         ]);
     }
 
+    private const RECENT = 5;
+
     public function show(Request $request, Project $project, ?string $section = null): Response
     {
         Gate::authorize('view', $project);
@@ -64,6 +67,9 @@ class ProjectController extends Controller
         $proposal = $project->approvals()->where('type', ApprovalType::ProyekBaru)->with('decider')->latest('id')->first();
 
         $tasks = $project->tasks->load('assignee')->each(fn (Task $t) => $t->setRelation('project', $project));
+
+        $logs = $project->logs()->with('user')->latest()->latest('id');
+        $logCount = (clone $logs)->count();
 
         return Inertia::render($section ? 'project-section' : 'project', [
             'section' => $section,
@@ -87,6 +93,13 @@ class ProjectController extends Controller
             'candidates' => $manage && $section === 'tim'
                 ? User::whereIn('role', [Role::Manajer, Role::Anggota])->whereNotIn('id', $project->members->modelKeys())->orderBy('name')->get()->map(Present::person(...))
                 : [],
+            // Riwayat lengkap hanya dikirim ke halamannya sendiri.
+            'logs' => (match ($section) {
+                null => $logs->limit(self::RECENT)->get(),
+                'riwayat' => $logs->get(),
+                default => collect(),
+            })->map(Present::log(...)),
+            'logCount' => $logCount,
             'kinds' => Document::KINDS,
             'canManage' => $manage,
             'canAnswer' => $answers,
@@ -155,11 +168,15 @@ class ProjectController extends Controller
 
     private function propose(Project $project, User $by, string $reason): Approval
     {
-        return $project->approvals()->create([
+        $approval = $project->approvals()->create([
             'requested_by' => $by->id, 'type' => ApprovalType::ProyekBaru,
             // Dicatat di sini karena anggaran proyek bisa berubah sesudahnya.
             'new_value' => $project->budget, 'reason' => $reason, 'status' => ApprovalStatus::Menunggu,
         ]);
+        $approval->record('ajukan', $by);
+        Notice::send([$project->manager_id], $by, 'tim', "Proyek yang Anda kelola diajukan: $project->name", null, "/proyek/$project->id", $project);
+
+        return $approval;
     }
 
     private static function managerRule(User $head): array
@@ -179,7 +196,16 @@ class ProjectController extends Controller
     {
         Gate::authorize('assignManager', $project);
         $data = $request->validate(['manager_id' => self::managerRule($request->user())]);
-        DB::transaction(fn () => $project->assignManager((int) $data['manager_id']));
+        $id = (int) $data['manager_id'];
+        if ($id !== $project->manager_id) {
+            DB::transaction(function () use ($project, $id, $request) {
+                [$old, $new] = [$project->manager, User::find($id)];
+                $project->assignManager($id);
+                $project->log($request->user(), 'tim', 'mengganti manajer proyek', "$old->name menjadi $new->name");
+                Notice::send([$new], $request->user(), 'tim', "Anda sekarang mengelola $project->name", "Menggantikan $old->name", "/proyek/$project->id", $project);
+                Notice::send([$old], $request->user(), 'tim', "$project->name sekarang dikelola $new->name", 'Anda tetap di tim proyek ini.', "/proyek/$project->id", $project);
+            });
+        }
 
         return back()->with('message', 'Manajer proyek diganti.');
     }
@@ -187,12 +213,19 @@ class ProjectController extends Controller
     public function updateSpent(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('manage', $project);
-        $project->update($request->validate(['spent' => 'required|integer|min:0|max:1000000000000000']));
+        $old = $project->spent;
+        $project->fill($request->validate(['spent' => 'required|integer|min:0|max:1000000000000000']));
+        if ($project->isDirty('spent')) {
+            DB::transaction(function () use ($project, $old, $request) {
+                $project->save();
+                $project->log($request->user(), 'anggaran', 'memperbarui realisasi', Present::rupiah($old).' menjadi '.Present::rupiah($project->spent));
+            });
+        }
 
         return back()->with('message', 'Realisasi anggaran diperbarui.');
     }
 
-    public function complete(Project $project): RedirectResponse
+    public function complete(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('manage', $project);
         if (! $project->tasks()->exists() || $project->tasks()->where('status', '!=', TaskStatus::Selesai)->exists()) {
@@ -201,7 +234,12 @@ class ProjectController extends Controller
         if ($project->approvals()->where('status', ApprovalStatus::Menunggu)->exists()) {
             throw ValidationException::withMessages(['project' => 'Masih ada pengajuan yang menunggu keputusan.']);
         }
-        $project->update(['status' => ProjectStatus::Selesai]);
+        DB::transaction(function () use ($project, $request) {
+            $project->update(['status' => ProjectStatus::Selesai]);
+            $project->log($request->user(), 'status', 'menandai proyek selesai');
+            $heads = User::where('role', Role::KepalaUnit)->where('unit_id', $project->unit_id)->pluck('id');
+            Notice::send([...$heads, ...$project->members->modelKeys()], $request->user(), 'status', "Proyek selesai: $project->name", null, "/proyek/$project->id", $project);
+        });
 
         return back()->with('message', 'Proyek ditandai selesai.');
     }

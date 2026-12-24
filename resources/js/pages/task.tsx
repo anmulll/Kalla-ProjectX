@@ -4,7 +4,7 @@ import { ArrowLeft, CheckCircle2, FileSpreadsheet, FileText, FileUp, History, Pe
 import { useRef, useState, type ReactNode } from 'react';
 import { DocumentModal } from '../document-modal';
 import { date, dateTime, daysBetween, dueIn, fileSize, shortDate } from '../format';
-import { DocumentItem, GRID, isLate, NavPill, RIGHT, taskUrl, WIDE, WIDE_RIGHT, type Document } from '../project-parts';
+import { DocumentItem, GRID, isLate, meetingUrl, NavPill, RIGHT, taskUrl, WIDE, WIDE_RIGHT, type Document } from '../project-parts';
 import { TaskModal } from '../task-modal';
 import { TaskStatusPicker } from '../task-status';
 import type { Member, SharedProps, Task, TaskStatus } from '../types';
@@ -12,7 +12,7 @@ import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, Figure, PageH
 
 type Evidence = { id: number; name: string; mime: string; size: number; note: string | null; user: string; at: string; canDelete: boolean };
 type Log = { id: number; type: 'status' | 'catatan' | 'bukti' | 'hapus' | 'ubah'; status: TaskStatus | null; body: string | null; user: string; at: string };
-type FullTask = Task & { description: string | null };
+type FullTask = Task & { description: string | null; meeting: { id: number; title: string } | null };
 type Props = {
     task: FullTask;
     project: { id: number; name: string; unit: string; manager: string; start: string; end: string; team: Member[] };
@@ -161,6 +161,14 @@ function DetailCard({ task, project }: { task: FullTask; project: Props['project
         ['Tahap', task.phase],
         ['Manajer proyek', project.manager],
     ];
+    if (task.meeting) {
+        rows.push([
+            'Keputusan dari',
+            <Link href={meetingUrl(project.id, task.meeting.id)} className="text-primary-text underline-offset-4 hover:underline">
+                {task.meeting.title}
+            </Link>,
+        ]);
+    }
     return (
         <Card title="Rincian" className={WIDE_RIGHT}>
             <p className={clsx('break-words whitespace-pre-line', !task.description && 'text-caption-foreground')}>{task.description ?? 'Belum ada deskripsi. Manajer proyek bisa menambahkannya lewat Ubah tugas.'}</p>

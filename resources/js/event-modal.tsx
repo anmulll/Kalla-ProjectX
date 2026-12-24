@@ -6,7 +6,7 @@ import { Field, FormActions, Modal } from './ui';
 const ms = (at: string) => Date.parse(`${at}Z`);
 
 /** on: hari untuk acara baru, atau acara yang diubah. */
-type Props = { on: string | CalendarEvent; people: Person[]; onClose: () => void } & ({ project: Project } | { project?: undefined; projects: { id: number; name: string }[]; canCreateGeneral: boolean });
+type Props = { on: string | CalendarEvent; people: Person[]; onClose: () => void } & ({ project: Pick<Project, 'id' | 'team'> } | { project?: undefined; projects: { id: number; name: string }[]; canCreateGeneral: boolean });
 
 /** Formulir acara di Kalender. Dengan project, menjadi formulir meeting proyek itu dan timnya langsung dipilih sebagai peserta. */
 export function EventModal({ on, people, onClose, ...props }: Props) {

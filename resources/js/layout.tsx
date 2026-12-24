@@ -1,10 +1,10 @@
 import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import clsx from 'clsx';
-import { CalendarDays, CheckCircle2, ClipboardCheck, FolderKanban, LayoutGrid, ListChecks, LogOut, Menu, Moon, RotateCcw, Sun, X, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarDays, CheckCircle2, ClipboardCheck, FolderKanban, LayoutGrid, ListChecks, LogOut, Menu, Moon, RotateCcw, Sun, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LogoKalla } from './logo';
 import type { Account, SharedProps } from './types';
-import { Avatar, Badge, Button, ConfirmButton } from './ui';
+import { Avatar, Badge, Button, ConfirmButton, LinkButton } from './ui';
 
 const NAV: [string, string, LucideIcon][] = [
     ['/', 'Ringkasan', LayoutGrid],
@@ -12,7 +12,17 @@ const NAV: [string, string, LucideIcon][] = [
     ['/tugas', 'Tugas', ListChecks],
     ['/kalender', 'Kalender', CalendarDays],
     ['/persetujuan', 'Persetujuan', ClipboardCheck],
+    ['/notifikasi', 'Notifikasi', Bell],
 ];
+
+function Count({ n, label, className }: { n: number; label: string; className?: string }) {
+    return (
+        <span className={clsx('rounded-full bg-accent px-2 text-xs font-bold text-accent-foreground tabular-nums', className)}>
+            {n > 99 ? '99+' : n}
+            <span className="sr-only"> {label}</span>
+        </span>
+    );
+}
 
 export function ThemeToggle() {
     const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
@@ -74,12 +84,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                         >
                             <Icon aria-hidden className={clsx('size-[18px] shrink-0', active && 'text-sidebar-primary')} />
                             {label}
-                            {href === '/persetujuan' && user.toDecide > 0 && (
-                                <span className="ml-auto rounded-full bg-accent px-2 text-xs font-bold text-accent-foreground tabular-nums">
-                                    {user.toDecide}
-                                    <span className="sr-only"> menunggu keputusan Anda</span>
-                                </span>
-                            )}
+                            {href === '/persetujuan' && user.toDecide > 0 && <Count n={user.toDecide} label="menunggu keputusan Anda" className="ml-auto" />}
+                            {href === '/notifikasi' && user.unread > 0 && <Count n={user.unread} label="belum dibaca" className="ml-auto" />}
                         </Link>
                     );
                 })}
@@ -180,6 +186,7 @@ function Toast() {
 
 export function Layout({ children }: { children: ReactNode }) {
     const [menu, setMenu] = useState(false);
+    const unread = usePage<SharedProps>().props.user!.unread;
     // Perubahan dari perangkat lain muncul tanpa memuat ulang halaman.
     usePoll(15_000);
     return (
@@ -205,6 +212,10 @@ export function Layout({ children }: { children: ReactNode }) {
                     </div>
                     <div className="flex items-center gap-3">
                         <Badge tone="warning">Data contoh</Badge>
+                        <LinkButton icon href="/notifikasi" aria-label={unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'} className="relative">
+                            <Bell />
+                            {unread > 0 && <Count n={unread} label="belum dibaca" className="absolute -top-2 -right-2 px-1.5!" />}
+                        </LinkButton>
                         <ThemeToggle />
                     </div>
                 </div>
