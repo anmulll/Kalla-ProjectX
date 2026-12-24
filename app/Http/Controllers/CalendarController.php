@@ -20,6 +20,15 @@ use Inertia\Response;
 
 class CalendarController extends Controller
 {
+    private const RULES = [
+        'title' => 'required|string|max:255',
+        'starts_at' => 'required|date_format:Y-m-d\TH:i|after:2000-01-01|before:2100-01-01',
+        'ends_at' => 'required|date_format:Y-m-d\TH:i|after:starts_at|before:2100-01-01',
+        'location' => 'nullable|string|max:255',
+        'attendees' => 'array|max:200',
+        'attendees.*' => 'integer|exists:users,id',
+    ];
+
     public function index(Request $request): Response
     {
         $user = $request->user();
@@ -61,13 +70,7 @@ class CalendarController extends Controller
         $data = $request->validate([
             'project_id' => 'nullable|integer',
             'type' => ['required', Rule::in(['meeting', 'event'])],
-            'title' => 'required|string|max:255',
-            'starts_at' => 'required|date_format:Y-m-d\TH:i|after:2000-01-01|before:2100-01-01',
-            'ends_at' => 'required|date_format:Y-m-d\TH:i|after:starts_at|before:2100-01-01',
-            'location' => 'nullable|string|max:255',
-            'attendees' => 'array|max:200',
-            'attendees.*' => 'integer|exists:users,id',
-        ]);
+        ] + self::RULES);
 
         DB::transaction(function () use ($data, $request) {
             $event = CalendarEvent::create([...collect($data)->except('attendees'), 'created_by' => $request->user()->id]);
@@ -75,6 +78,20 @@ class CalendarController extends Controller
         });
 
         return back()->with('message', 'Acara ditambahkan ke kalender.');
+    }
+
+    /** Jenis dan proyek acara tetap. */
+    public function update(Request $request, CalendarEvent $event): RedirectResponse
+    {
+        Gate::authorize('update', $event);
+        $data = $request->validate(self::RULES);
+
+        DB::transaction(function () use ($data, $event) {
+            $event->update(collect($data)->except('attendees')->all());
+            $event->attendees()->sync($data['attendees'] ?? []);
+        });
+
+        return back()->with('message', 'Jadwal diperbarui.');
     }
 
     public function destroy(CalendarEvent $event): RedirectResponse

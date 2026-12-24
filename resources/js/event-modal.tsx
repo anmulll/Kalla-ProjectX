@@ -1,35 +1,57 @@
 import { useForm } from '@inertiajs/react';
-import type { Person, Project } from './types';
+import { useRef } from 'react';
+import type { CalendarEvent, Person, Project } from './types';
 import { Field, FormActions, Modal } from './ui';
 
-type Props = { day: string; people: Person[]; onClose: () => void } & ({ project: Project } | { project?: undefined; projects: { id: number; name: string }[]; canCreateGeneral: boolean });
+const ms = (at: string) => Date.parse(`${at}Z`);
+
+/** on: hari untuk acara baru, atau acara yang diubah. */
+type Props = { on: string | CalendarEvent; people: Person[]; onClose: () => void } & ({ project: Project } | { project?: undefined; projects: { id: number; name: string }[]; canCreateGeneral: boolean });
 
 /** Formulir acara di Kalender. Dengan project, menjadi formulir meeting proyek itu dan timnya langsung dipilih sebagai peserta. */
-export function EventModal({ day, people, onClose, ...props }: Props) {
-    const team = props.project?.team.map((m) => m.id) ?? [];
-    // Tim proyek ditulis lebih dulu supaya peserta yang sudah dipilih langsung terlihat.
-    const invitees = [...people.filter((p) => team.includes(p.id)), ...people.filter((p) => !team.includes(p.id))];
-    const form = useForm({ type: 'meeting', title: '', project_id: String(props.project?.id ?? ''), starts_at: `${day}T09:00`, ends_at: `${day}T10:00`, location: '', attendees: team });
+export function EventModal({ on, people, onClose, ...props }: Props) {
+    const event = typeof on === 'object' ? on : null;
+    const invited = event?.attendeeIds ?? props.project?.team.map((m) => m.id) ?? [];
+    // Yang sudah dipilih ditulis lebih dulu supaya langsung terlihat.
+    const invitees = [...people.filter((p) => invited.includes(p.id)), ...people.filter((p) => !invited.includes(p.id))];
+    const form = useForm({
+        type: 'meeting',
+        title: event?.title ?? '',
+        project_id: String(props.project?.id ?? ''),
+        starts_at: event?.start.replace(' ', 'T') ?? `${on}T09:00`,
+        ends_at: event?.end.replace(' ', 'T') ?? `${on}T10:00`,
+        location: event?.location ?? '',
+        attendees: invited,
+    });
     const { data, setData, errors } = form;
+    // Waktu selesai ikut bergeser saat waktu mulai diubah, sehingga lama acara tetap.
+    const length = useRef(ms(data.ends_at) - ms(data.starts_at));
     const changeStart = (starts_at: string) => {
-        // Waktu selesai ikut bergeser satu jam setelah mulai bila jadi lebih awal.
-        const ends_at = starts_at && data.ends_at <= starts_at ? new Date(Date.parse(`${starts_at}Z`) + 3_600_000).toISOString().slice(0, 16) : data.ends_at;
-        setData({ ...data, starts_at, ends_at });
+        // Isian yang belum lengkap atau tahunnya salah ketik tidak menggeser waktu selesai.
+        const end = new Date(ms(starts_at) + length.current);
+        setData({ ...data, starts_at, ends_at: Number.isNaN(end.getTime()) ? data.ends_at : end.toISOString().slice(0, 16) });
     };
+    const changeEnd = (ends_at: string) => {
+        if (ends_at > data.starts_at && data.starts_at) length.current = ms(ends_at) - ms(data.starts_at);
+        setData('ends_at', ends_at);
+    };
+    const [title, submit] = event ? [props.project ? 'Ubah meeting' : 'Ubah acara', 'Simpan perubahan'] : props.project ? ['Jadwalkan meeting', 'Jadwalkan meeting'] : ['Tambah acara', 'Tambah acara'];
     return (
-        <Modal title={props.project ? 'Jadwalkan meeting' : 'Tambah acara'} onClose={onClose}>
+        <Modal title={title} onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    form.post('/kalender', { preserveScroll: true, onSuccess: onClose });
+                    const options = { preserveScroll: true, onSuccess: onClose };
+                    if (event) form.patch(`/kalender/${event.id}`, options);
+                    else form.post('/kalender', options);
                 }}
             >
                 <Field label="Judul" error={errors.title}>
                     {(p) => <input {...p} required maxLength={255} value={data.title} onChange={(e) => setData('title', e.target.value)} />}
                 </Field>
                 <div className="grid gap-4 sm:grid-cols-2">
-                    {!props.project && (
+                    {!event && !props.project && (
                         <>
                             <Field label="Jenis" error={errors.type}>
                                 {(p) => (
@@ -57,7 +79,7 @@ export function EventModal({ day, people, onClose, ...props }: Props) {
                         {(p) => <input {...p} type="datetime-local" required value={data.starts_at} onChange={(e) => changeStart(e.target.value)} />}
                     </Field>
                     <Field label="Selesai" error={errors.ends_at}>
-                        {(p) => <input {...p} type="datetime-local" required value={data.ends_at} onChange={(e) => setData('ends_at', e.target.value)} />}
+                        {(p) => <input {...p} type="datetime-local" required value={data.ends_at} onChange={(e) => changeEnd(e.target.value)} />}
                     </Field>
                 </div>
                 <Field label="Lokasi atau tautan rapat" error={errors.location}>
@@ -81,7 +103,7 @@ export function EventModal({ day, people, onClose, ...props }: Props) {
                     </div>
                 </fieldset>
                 <FormActions onCancel={onClose} busy={form.processing}>
-                    {props.project ? 'Jadwalkan meeting' : 'Tambah acara'}
+                    {submit}
                 </FormActions>
             </form>
         </Modal>

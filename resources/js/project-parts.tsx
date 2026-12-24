@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import clsx from 'clsx';
 import { CalendarClock, ExternalLink, FileText, ListChecks } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { date, dateTime, dayNumber, dueIn, fromDayNumber, longDate, time } from './format';
@@ -70,7 +71,7 @@ export function MeetingItem({ meeting: m, today, names, children }: { meeting: C
     const sameDay = m.start.slice(0, 10) === m.end.slice(0, 10);
     const link = m.location && /^https?:\/\//i.test(m.location);
     return (
-        <li className="flex items-start gap-4 border-t border-border-faint px-5 py-3 sm:px-6">
+        <li className={clsx('flex items-start gap-4 border-t border-border-faint px-5 py-3 sm:px-6', children && 'max-sm:flex-wrap max-sm:gap-y-1')}>
             <CalendarClock aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1 text-xs text-caption-foreground">
                 <p className="text-sm font-medium text-foreground">{m.title}</p>
@@ -91,8 +92,11 @@ export function MeetingItem({ meeting: m, today, names, children }: { meeting: C
                 )}
                 {m.attendees.length > 0 && <p>{names ? `Peserta: ${m.attendees.join(', ')}` : `${m.attendees.length} peserta`}</p>}
             </div>
-            {!m.past && <Badge tone={m.start.slice(0, 10) <= today ? 'warning' : 'info'}>{m.start.slice(0, 10) <= today ? 'Hari ini' : dueIn(today, m.start)}</Badge>}
-            {children}
+            {/* Di ponsel, label hari dan tombol turun ke baris sendiri supaya teksnya tidak terjepit. */}
+            <div className={clsx('flex shrink-0 items-start gap-4', children && 'max-sm:w-full max-sm:items-center max-sm:pl-9')}>
+                {!m.past && <Badge tone={m.start.slice(0, 10) <= today ? 'warning' : 'info'}>{m.start.slice(0, 10) <= today ? 'Hari ini' : dueIn(today, m.start)}</Badge>}
+                {children}
+            </div>
         </li>
     );
 }

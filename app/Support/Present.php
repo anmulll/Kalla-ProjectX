@@ -88,6 +88,8 @@ class Present
             'project' => $event->project && $viewer->can('view', $event->project) ? $event->project->only('id', 'name') : null,
             'creator' => $event->creator->name,
             'attendees' => $event->attendees->pluck('name'),
+            'attendeeIds' => $event->attendees->modelKeys(),
+            'canUpdate' => $viewer->can('update', $event),
             'canDelete' => $viewer->can('delete', $event),
         ];
     }

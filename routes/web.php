@@ -29,6 +29,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/tugas', [TaskController::class, 'index']);
     Route::get('/kalender', [CalendarController::class, 'index']);
     Route::post('/kalender', [CalendarController::class, 'store']);
+    Route::patch('/kalender/{event}', [CalendarController::class, 'update']);
     Route::delete('/kalender/{event}', [CalendarController::class, 'destroy']);
     Route::get('/persetujuan', [ApprovalController::class, 'index']);
     Route::post('/persetujuan/{approval}', [ApprovalController::class, 'decide']);

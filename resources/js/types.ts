@@ -79,6 +79,8 @@ export type CalendarEvent = {
     project: { id: number; name: string } | null;
     creator: string;
     attendees: string[];
+    attendeeIds: number[];
+    canUpdate: boolean;
     canDelete: boolean;
 };
 

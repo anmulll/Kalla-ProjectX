@@ -73,7 +73,7 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
 
             {modal === 'change' && <ChangeModal project={project} pending={pending} onClose={close} />}
             {modal === 'spent' && <SpentModal project={project} onClose={close} />}
-            {modal === 'meeting' && <EventModal project={project} people={people} day={tomorrow(today)} onClose={close} />}
+            {modal === 'meeting' && <EventModal project={project} people={people} on={tomorrow(today)} onClose={close} />}
         </>
     );
 }

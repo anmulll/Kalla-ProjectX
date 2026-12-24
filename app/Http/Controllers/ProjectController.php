@@ -75,7 +75,7 @@ class ProjectController extends Controller
             // Nama proyek sudah tampil di halamannya. Tanpa relasi ini, Present tidak memeriksa akses proyek satu per satu.
             'meetings' => CalendarEvent::where('project_id', $project->id)->where('type', 'meeting')
                 ->with(['creator', 'attendees'])->orderBy('starts_at')->get()
-                ->map(fn (CalendarEvent $e) => Present::event($e->setRelation('project', null), $user)),
+                ->map(fn (CalendarEvent $e) => ['canUpdate' => $schedule && $e->created_by === $user->id] + Present::event($e->setRelation('project', null), $user)),
             'people' => $schedule && in_array($section, [null, 'meeting'], true) ? User::orderBy('name')->get()->map(Present::person(...)) : [],
             'canSchedule' => $schedule,
             'pending' => $project->approvals()->where('status', ApprovalStatus::Menunggu)->pluck('type'),

@@ -145,6 +145,23 @@ class AccessTest extends TestCase
         $this->assertModelMissing($event);
     }
 
+    public function test_only_the_creator_changes_an_event_while_the_project_runs(): void
+    {
+        [$project, , $people] = $this->cast();
+        $times = ['starts_at' => '2026-12-28T09:00', 'ends_at' => '2026-12-28T10:00'];
+        $event = CalendarEvent::create(['created_by' => $people['manajer']->id, 'project_id' => $project->id, 'type' => 'meeting', 'title' => 'X'] + $times);
+        $change = ['title' => 'Y'] + $times;
+
+        $this->assertOnly(['manajer'], $people, fn ($as) => $as->patch("/kalender/{$event->id}", $change));
+
+        $project->update(['status' => ProjectStatus::Selesai]);
+        $this->actingAs($people['manajer'])->patch("/kalender/{$event->id}", $change)->assertForbidden();
+        foreach (['', '/meeting'] as $section) {
+            $this->get("/proyek/{$project->id}$section")->assertInertia(fn ($page) => $page->where('meetings.0.canUpdate', false));
+        }
+        $this->get('/kalender?bulan=2026-12')->assertInertia(fn ($page) => $page->where('events.0.canUpdate', false));
+    }
+
     public function test_items_cannot_be_reached_through_another_project(): void
     {
         [$project] = $this->cast();

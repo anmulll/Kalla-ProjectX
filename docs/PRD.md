@@ -145,6 +145,7 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 | **KAL-3** | Setiap acara memuat judul, jenis, waktu, lokasi, dan peserta. | **Wajib** |
 | **KAL-4** | Setiap proyek memiliki jadwal meeting sendiri berisi yang akan datang dan yang sudah lewat. | **Wajib** |
 | **KAL-5** | Manajer Proyek dan Kepala Unit dapat menjadwalkan meeting langsung dari halaman proyek, dan meeting itu juga tampil di kalender. | **Wajib** |
+| **KAL-6** | Pembuat acara dapat mengubah judul, waktu, lokasi, dan peserta, atau menghapusnya. Acara proyek hanya bisa diubah selama proyek berjalan. | **Wajib** |
 
 ## 6.7 Direksi & Kepala Unit — Persetujuan
 

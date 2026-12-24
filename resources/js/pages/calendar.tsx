@@ -1,6 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { EventModal } from '../event-modal';
 import { dayNumber, fromDayNumber, longDate, monthName, time } from '../format';
@@ -24,7 +24,7 @@ const shiftMonth = (month: string, step: number) => {
 export default function Calendar({ month, events, deadlines, projects, canCreateGeneral, people }: Props) {
     const { today } = usePage<SharedProps>().props;
     const [open, setOpen] = useState<string | null>(null);
-    const [adding, setAdding] = useState<string | null>(null);
+    const [editing, setEditing] = useState<string | CalendarEvent | null>(null);
 
     const first = dayNumber(`${month}-01`);
     const last = dayNumber(`${shiftMonth(month, 1)}-01`) - 1;
@@ -40,6 +40,10 @@ export default function Calendar({ month, events, deadlines, projects, canCreate
     }
     const busy = days.filter((d) => d.date.startsWith(month) && d.events.length + d.deadlines.length > 0);
     const opened = days.find((d) => d.date === open);
+    const edit = (what: string | CalendarEvent) => {
+        setOpen(null);
+        setEditing(what);
+    };
     const canAdd = canCreateGeneral || projects.length > 0;
 
     return (
@@ -49,7 +53,7 @@ export default function Calendar({ month, events, deadlines, projects, canCreate
                 title="Kalender"
                 actions={
                     canAdd && (
-                        <Button variant="primary" onClick={() => setAdding(today.startsWith(month) ? today : `${month}-01`)}>
+                        <Button variant="primary" onClick={() => setEditing(today.startsWith(month) ? today : `${month}-01`)}>
                             <Plus /> Tambah acara
                         </Button>
                     )
@@ -134,7 +138,7 @@ export default function Calendar({ month, events, deadlines, projects, canCreate
                                     {longDate(d.date)}
                                     {d.date === today && ' (hari ini)'}
                                 </h3>
-                                <DayItems day={d} />
+                                <DayItems day={d} onEdit={setEditing} />
                             </section>
                         ))
                     ) : (
@@ -147,27 +151,24 @@ export default function Calendar({ month, events, deadlines, projects, canCreate
 
             {opened && (
                 <Modal title={longDate(opened.date)} onClose={() => setOpen(null)}>
-                    {opened.events.length + opened.deadlines.length ? <DayItems day={opened} /> : <p className="text-caption-foreground">Tidak ada kegiatan di hari ini.</p>}
+                    {opened.events.length + opened.deadlines.length ? <DayItems day={opened} onEdit={edit} /> : <p className="text-caption-foreground">Tidak ada kegiatan di hari ini.</p>}
                     {canAdd && (
                         <Button
                             variant="outline"
                             className="mt-5"
-                            onClick={() => {
-                                setOpen(null);
-                                setAdding(opened.date);
-                            }}
+                            onClick={() => edit(opened.date)}
                         >
                             <Plus /> Tambah acara
                         </Button>
                     )}
                 </Modal>
             )}
-            {adding && <EventModal day={adding} projects={projects} people={people} canCreateGeneral={canCreateGeneral} onClose={() => setAdding(null)} />}
+            {editing && <EventModal on={editing} projects={projects} people={people} canCreateGeneral={canCreateGeneral} onClose={() => setEditing(null)} />}
         </>
     );
 }
 
-function DayItems({ day }: { day: Day }) {
+function DayItems({ day, onEdit }: { day: Day; onEdit: (event: CalendarEvent) => void }) {
     return (
         <ul className="space-y-4">
             {day.events.map((e) => (
@@ -186,6 +187,11 @@ function DayItems({ day }: { day: Day }) {
                         )}
                         {e.attendees.length > 0 && <p className="mt-1 text-xs text-caption-foreground">Peserta: {e.attendees.join(', ')}</p>}
                     </div>
+                    {e.canUpdate && (
+                        <Button variant="ghost" icon className="-mr-2" aria-label={`Ubah ${e.title}`} onClick={() => onEdit(e)}>
+                            <Pencil />
+                        </Button>
+                    )}
                     {e.canDelete && (
                         <ConfirmButton variant="ghost" icon aria-label={`Hapus ${e.title}`} url={`/kalender/${e.id}`} title="Hapus acara?" body={`"${e.title}" akan hilang dari kalender semua peserta.`} confirm="Hapus acara">
                             <Trash2 />

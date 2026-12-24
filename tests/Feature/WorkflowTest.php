@@ -177,6 +177,27 @@ class WorkflowTest extends TestCase
         $this->get('/kalender?bulan=ngawur')->assertOk();
     }
 
+    public function test_a_meeting_can_be_rescheduled(): void
+    {
+        $project = $this->project();
+        $manager = $project->manager;
+        $guest = $this->user(Role::Direksi);
+        $form = ['title' => 'Rapat', 'starts_at' => '2026-12-28T09:00', 'ends_at' => '2026-12-28T10:00', 'location' => 'Lantai 2'];
+        $this->actingAs($manager)->post('/kalender', ['type' => 'meeting', 'project_id' => $project->id, 'attendees' => [$manager->id]] + $form);
+        $url = '/kalender/'.CalendarEvent::sole()->id;
+
+        $this->patch($url, ['ends_at' => '2026-12-28T08:00'] + $form)->assertSessionHasErrors('ends_at');
+        // Proyek dan jenis yang ikut dikirim diabaikan.
+        $this->patch($url, ['title' => 'Rapat baru', 'starts_at' => '2026-12-30T13:00', 'ends_at' => '2026-12-30T15:00', 'location' => '', 'attendees' => [$guest->id], 'type' => 'event', 'project_id' => null])
+            ->assertSessionHasNoErrors();
+
+        $this->get("/proyek/{$project->id}/meeting")->assertInertia(fn (Page $page) => $page
+            ->has('meetings', 1)->where('meetings.0.title', 'Rapat baru')->where('meetings.0.start', '2026-12-30 13:00')
+            ->where('meetings.0.end', '2026-12-30 15:00')->where('meetings.0.location', null)
+            ->where('meetings.0.attendeeIds', [$guest->id])->where('meetings.0.canUpdate', true));
+        $this->get('/kalender?bulan=2026-12')->assertInertia(fn (Page $page) => $page->where('events.0.canUpdate', true)->where('events.0.project.id', $project->id));
+    }
+
     public function test_a_project_has_its_own_meeting_schedule(): void
     {
         $project = $this->project();
