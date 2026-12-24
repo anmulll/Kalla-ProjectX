@@ -75,12 +75,18 @@ class AccessTest extends TestCase
     {
         [$project, $task, $people] = $this->cast();
         $base = "/proyek/{$project->id}";
+        $expense = $project->expenses()->create(['user_id' => $project->manager_id, 'category' => 'Material', 'amount' => 1, 'spent_on' => today(), 'note' => 'Semen'])->id;
+        $risk = $project->risks()->create(['title' => 'Hujan', 'likelihood' => 1, 'impact' => 1, 'mitigation' => 'Terpal', 'owner_id' => $project->manager_id])->id;
         $requests = [
             fn ($as) => $as->post("$base/tugas"),
             fn ($as) => $as->put("$base/tugas/{$task->id}"),
             fn ($as) => $as->post("$base/tim"),
             fn ($as) => $as->post("$base/dokumen"),
-            fn ($as) => $as->patch("$base/realisasi"),
+            fn ($as) => $as->put("$base/anggaran"),
+            fn ($as) => $as->post("$base/pengeluaran"),
+            fn ($as) => $as->patch("$base/pengeluaran/$expense"),
+            fn ($as) => $as->post("$base/risiko"),
+            fn ($as) => $as->patch("$base/risiko/$risk"),
             fn ($as) => $as->post("$base/selesai"),
             fn ($as) => $as->post("$base/pengajuan"),
             fn ($as) => $as->patch("$base/tim/{$people['anggota']->id}"),
@@ -93,6 +99,8 @@ class AccessTest extends TestCase
         // Manajer terakhir, karena setelah itu tugasnya sudah tidak ada.
         foreach (collect($people)->except('manajer') as $person) {
             $this->actingAs($person)->delete("$base/tugas/{$task->id}")->assertForbidden();
+            $this->delete("$base/pengeluaran/$expense")->assertForbidden();
+            $this->delete("$base/risiko/$risk")->assertForbidden();
         }
         $this->actingAs($people['manajer'])->delete("$base/tugas/{$task->id}")->assertRedirect();
         $this->assertModelMissing($task);

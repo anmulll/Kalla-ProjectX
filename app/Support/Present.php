@@ -6,8 +6,10 @@ use App\Enums\ApprovalStatus;
 use App\Models\Approval;
 use App\Models\CalendarEvent;
 use App\Models\Document;
+use App\Models\Expense;
 use App\Models\Project;
 use App\Models\ProjectLog;
+use App\Models\Risk;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -77,6 +79,7 @@ class Present
         ];
     }
 
+    /** Butuh relasi project, assignee, dan dependencies. */
     public static function task(Task $task, User $viewer): array
     {
         return [
@@ -92,6 +95,8 @@ class Present
             'status' => $task->status->value,
             'state' => $task->step(),
             'reason' => $task->blocked_reason,
+            'dependsOn' => $task->dependencies->modelKeys(),
+            'waitingFor' => $task->waitingFor(),
             'canUpdate' => $viewer->can('updateStatus', $task),
         ];
     }
@@ -122,6 +127,22 @@ class Present
         return [
             'id' => $log->id, 'kind' => $log->kind, 'text' => $log->text, 'detail' => $log->detail,
             'user' => $log->user->name, 'at' => $log->created_at->format('Y-m-d H:i'),
+        ];
+    }
+
+    public static function expense(Expense $expense): array
+    {
+        return [
+            'id' => $expense->id, 'category' => $expense->category, 'amount' => $expense->amount, 'date' => $expense->spent_on->toDateString(),
+            'note' => $expense->note, 'user' => $expense->user->name,
+        ];
+    }
+
+    public static function risk(Risk $risk): array
+    {
+        return [
+            'id' => $risk->id, 'title' => $risk->title, 'likelihood' => $risk->likelihood, 'impact' => $risk->impact, 'level' => $risk->level(),
+            'mitigation' => $risk->mitigation, 'status' => $risk->status, 'ownerId' => $risk->owner_id, 'owner' => $risk->owner->name,
         ];
     }
 

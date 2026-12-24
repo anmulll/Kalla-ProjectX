@@ -34,7 +34,7 @@ ProjectX adalah aplikasi web yang memusatkan pengelolaan proyek seluruh grup dal
 
 - **Direksi :** melihat semua proyek di seluruh unit, memberi feedback, mengambil keputusan akhir atas proyek baru, memutuskan perubahan status proyek dan perubahan anggaran di atas batas, serta membuat acara umum.
 - **Kepala Unit :** melihat proyek di unitnya, mengajukan proyek baru, memeriksa proyek baru dari Manajer Proyek, memutuskan perubahan jadwal dan anggaran, mengganti Manajer Proyek, membuat acara, dan memberi feedback.
-- **Manajer Proyek :** mengelola tugas, tim, dokumen, dan acara pada proyeknya, menindaklanjuti feedback, serta mengajukan proyek baru dan perubahan jadwal, anggaran, atau status proyek.
+- **Manajer Proyek :** mengelola tugas, tim, dokumen, anggaran, risiko, dan acara pada proyeknya, menindaklanjuti feedback, serta mengajukan proyek baru dan perubahan jadwal, anggaran, atau status proyek.
 - **Anggota :** melihat proyek yang diikuti, memperbarui status tugasnya sendiri, dan memberi feedback.
 - **Pemantau :** melihat progres semua proyek dan memberi feedback, tanpa hak mengubah data lain.
 
@@ -55,11 +55,14 @@ ProjectX adalah aplikasi web yang memusatkan pengelolaan proyek seluruh grup dal
 - Laporan siap cetak per proyek dan rekap unit.
 - Notulen meeting dan tindak lanjutnya menjadi tugas.
 - Riwayat perubahan proyek.
+- Rincian anggaran per kategori, pencatatan pengeluaran, dan kurva-S.
+- Ketergantungan antar tugas dan perkiraan mundurnya jadwal.
+- Daftar risiko per proyek.
 - Data contoh dan mode demo untuk presentasi.
 
 ## 4.2 Di Luar Lingkup Awal / Fase Lanjutan
 
-Unggah dokumen proyek, impor Excel, notifikasi lewat email atau WhatsApp, layar pengelolaan akun, RAB rinci dan kurva-S, ketergantungan antar tugas, SSO, aplikasi ponsel, dan integrasi kalender luar ditunda. Rinciannya ada di Bab 11.
+Unggah dokumen proyek, impor Excel, notifikasi lewat email atau WhatsApp, layar pengelolaan akun, SSO, aplikasi ponsel, dan integrasi kalender luar ditunda. Rinciannya ada di Bab 11.
 
 # 5. Asumsi & Batasan (Assumptions & Constraints)
 
@@ -71,7 +74,7 @@ Unggah dokumen proyek, impor Excel, notifikasi lewat email atau WhatsApp, layar 
 - **Asumsi pengembang:** saat demo, aplikasi berjalan di laptop presenter dengan MySQL dari Laragon, sehingga bisa dipakai tanpa internet.
 - **Asumsi pengembang:** dokumen disimpan sebagai tautan ke penyimpanan yang sudah ada, bukan diunggah. Yang diunggah ke ProjectX hanya bukti pengerjaan tugas.
 - **Asumsi pengembang:** akun dibuat melalui data contoh dan tidak ada pendaftaran mandiri.
-- **Asumsi pengembang:** realisasi anggaran diisi manual oleh Manajer Proyek.
+- **Asumsi pengembang:** pengeluaran dicatat manual oleh Manajer Proyek, dan realisasi dihitung dari catatan itu. Kategori biayanya umum karena format biaya Kalla belum diterima.
 - **Asumsi pengembang:** tampilan diutamakan untuk laptop dan proyektor. Tugas dan kalender tetap nyaman di ponsel.
 - **Asumsi pengembang:** prioritas di Bab 6 ditetapkan pengembang berdasarkan alur demo dan perlu dikonfirmasi klien.
 - **Potensi biaya:** hosting dan database terkelola bila aplikasi dibuka secara online.
@@ -111,15 +114,15 @@ Unggah dokumen proyek, impor Excel, notifikasi lewat email atau WhatsApp, layar 
 | **PRJ-5** | Sistem menghitung progres dari jumlah tugas selesai dibagi seluruh tugas. | **Wajib** |
 | **PRJ-6** | Sistem menandai proyek terlambat bila tenggat proyek atau tenggat salah satu tugas yang belum selesai sudah lewat. | **Wajib** |
 | **PRJ-7** | Sistem menandai proyek berisiko bila tidak terlambat tetapi memiliki tugas terhambat. | **Wajib** |
-| **PRJ-8** | Manajer Proyek dapat memperbarui realisasi anggaran. | **Penting** |
+| **PRJ-8** | Sistem memperbarui realisasi anggaran setiap kali pengeluaran dicatat, diubah, atau dihapus. | **Penting** |
 | **PRJ-9** | Manajer Proyek dapat menandai proyek selesai bila semua tugasnya selesai. | **Penting** |
-| **PRJ-10** | Sistem menampilkan kondisi, angka utama, timeline per tahap, tugas, meeting, tim, feedback, dokumen, dan riwayat proyek dalam satu halaman ringkasan. | **Wajib** |
-| **PRJ-11** | Pengguna dapat membuka halaman detail untuk timeline, tugas, meeting, tim, dokumen, feedback, dan riwayat dari ringkasan proyek. | **Wajib** |
+| **PRJ-10** | Sistem menampilkan kondisi, angka utama, timeline per tahap, kurva-S, rincian anggaran, tugas, meeting, tim, risiko, feedback, dokumen, dan riwayat proyek dalam satu halaman ringkasan. | **Wajib** |
+| **PRJ-11** | Pengguna dapat membuka halaman detail untuk timeline, tugas, meeting, tim, anggaran, risiko, dokumen, feedback, dan riwayat dari ringkasan proyek. | **Wajib** |
 | **PRJ-12** | Sistem menampilkan daftar proyek sebagai kartu berisi kondisi, progres, tiga tugas terdekat, tim, meeting berikutnya, anggaran, dan tindak lanjut. Pengguna dapat beralih ke tampilan tabel. | **Penting** |
 | **PRJ-13** | Sistem menampilkan batang progres tugas yang terpotong per tugas. Warna potongan mengikuti keadaan tugas, dan saat disorot potongan menampilkan nama, tahap, keadaan, dan tenggat tugas itu. | **Penting** |
 | **PRJ-14** | Kepala Unit dapat mengganti Manajer Proyek pada proyek di unitnya. Manajer sebelumnya tetap menjadi anggota tim. | **Wajib** |
-| **PRJ-15** | Selama proyek ditunda, selesai, atau dibatalkan, tugas, tim, meeting, dokumen, dan realisasinya tidak dapat diubah. Tenggat tidak ikut bergeser. | **Wajib** |
-| **PRJ-16** | Sistem mencatat riwayat proyek: siapa mengubah apa dan kapan, untuk pengajuan, status, realisasi, tugas, meeting, tim, dokumen, dan feedback. Riwayat dapat disaring per jenis dan tidak dapat diubah lewat aplikasi. | **Wajib** |
+| **PRJ-15** | Selama proyek ditunda, selesai, atau dibatalkan, tugas, tim, meeting, dokumen, risiko, dan pengeluarannya tidak dapat diubah. Tenggat tidak ikut bergeser. | **Wajib** |
+| **PRJ-16** | Sistem mencatat riwayat proyek: siapa mengubah apa dan kapan, untuk pengajuan, status, anggaran, risiko, tugas, meeting, tim, dokumen, dan feedback. Riwayat dapat disaring per jenis dan tidak dapat diubah lewat aplikasi. | **Wajib** |
 
 ## 6.4 Manajer Proyek & Anggota — Manajemen Tugas
 
@@ -137,6 +140,10 @@ Unggah dokumen proyek, impor Excel, notifikasi lewat email atau WhatsApp, layar 
 | **TGS-10** | Bukti hanya bisa dibuka oleh pengguna yang boleh melihat proyeknya, dan hanya bisa dihapus oleh pengunggahnya atau Manajer Proyek. | **Wajib** |
 | **TGS-11** | Semua yang dapat melihat proyek dapat menulis catatan pada tugas. | **Penting** |
 | **TGS-12** | Sistem mencatat riwayat tugas: perubahan status, bukti yang diunggah atau dihapus, serta perubahan penanggung jawab dan jadwal. | **Penting** |
+| **TGS-13** | Manajer Proyek dapat menentukan tugas lain yang harus selesai lebih dulu. Sistem menolak tugas yang saling menunggu. | **Wajib** |
+| **TGS-14** | Tugas yang masih menunggu tidak dapat ditandai "Berjalan" atau "Selesai". | **Wajib** |
+| **TGS-15** | Sistem memperkirakan mundurnya setiap tugas yang menunggu tugas terlambat, dan perkiraan selesai proyek bila melewati tenggat. Tanggal rencananya tidak ikut berubah. | **Wajib** |
+| **TGS-16** | Sistem memberi tahu penanggung jawab saat semua tugas yang ditunggunya selesai. | **Penting** |
 
 ## 6.5 Manajer Proyek — Manajemen Tim
 
@@ -218,9 +225,29 @@ Unggah dokumen proyek, impor Excel, notifikasi lewat email atau WhatsApp, layar 
 
 | **ID** | **Kebutuhan Fungsional** | **Prioritas** |
 | --- | --- | --- |
-| **LPR-1** | Pengguna dapat mencetak laporan proyek yang boleh dilihatnya atau menyimpannya sebagai PDF. Isinya angka utama, tahap, tugas yang perlu perhatian, pengajuan yang menunggu, keputusan meeting terakhir, dan kejadian terakhir. | **Wajib** |
+| **LPR-1** | Pengguna dapat mencetak laporan proyek yang boleh dilihatnya atau menyimpannya sebagai PDF. Isinya angka utama, tahap, tugas yang perlu perhatian, risiko, pengajuan yang menunggu, keputusan meeting terakhir, dan kejadian terakhir. | **Wajib** |
 | **LPR-2** | Pengguna dapat mencetak rekap proyek berjalan untuk semua unit yang boleh dilihatnya atau satu unit saja. | **Wajib** |
 | **LPR-3** | Laporan mencantumkan waktu pembuatan, pembuatnya, dan keterangan bila memakai data contoh. | **Penting** |
+
+## 6.13 Manajer Proyek — Anggaran dan Pengeluaran
+
+| **ID** | **Kebutuhan Fungsional** | **Prioritas** |
+| --- | --- | --- |
+| **ANG-1** | Manajer Proyek dapat membagi anggaran proyek ke kategori: tenaga kerja, material, peralatan, jasa dan vendor, perizinan, operasional, dan lain-lain. | **Wajib** |
+| **ANG-2** | Sistem menolak rincian yang jumlahnya melebihi anggaran proyek. | **Wajib** |
+| **ANG-3** | Manajer Proyek dapat mencatat, mengubah, dan menghapus pengeluaran berisi keperluan, kategori, tanggal, dan jumlah. Realisasi proyek selalu sama dengan jumlah semua pengeluaran. | **Wajib** |
+| **ANG-4** | Sistem membandingkan pengeluaran dengan rencana per kategori dan menandai kategori yang melebihi rencananya. | **Wajib** |
+| **ANG-5** | Sistem menampilkan kurva-S: rencana tugas, tugas selesai, dan anggaran terpakai dalam persen dari awal proyek sampai hari ini, beserta angkanya per tanggal. | **Wajib** |
+
+## 6.14 Manajer Proyek — Risiko
+
+| **ID** | **Kebutuhan Fungsional** | **Prioritas** |
+| --- | --- | --- |
+| **RSK-1** | Manajer Proyek dapat mencatat risiko berisi kemungkinan, dampak, cara menangani, dan penanggung jawab dari tim proyek. | **Wajib** |
+| **RSK-2** | Sistem menghitung tingkat risiko dari kemungkinan dikali dampak, masing-masing bernilai 1 sampai 3: tinggi mulai 6, sedang mulai 3, selebihnya rendah. | **Wajib** |
+| **RSK-3** | Manajer Proyek dapat menandai risiko sudah terjadi, menutupnya, atau membukanya lagi. | **Wajib** |
+| **RSK-4** | Sistem menampilkan jumlah risiko tinggi yang belum ditutup pada kondisi proyek dan menampilkan risiko di laporan proyek. | **Penting** |
+| **RSK-5** | Sistem memberi tahu penanggung jawab saat ia ditunjuk, dan menolak mengeluarkannya dari tim selama risikonya belum ditutup. | **Penting** |
 
 # 7. Alur Pengguna Utama (Key User Flows)
 
@@ -293,6 +320,20 @@ Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use
 2. Untuk satu proyek, pengguna memilih "Cetak laporan" di halaman proyek.
 3. Pengguna mencetak laporan atau menyimpannya sebagai PDF.
 
+## 7.11 Mencatat Pengeluaran
+
+1. Manajer Proyek membagi anggaran proyek ke kategori biaya.
+2. Manajer Proyek mencatat setiap pengeluaran. Realisasi proyek langsung bertambah.
+3. Direksi dan Kepala Unit melihat kategori yang melebihi rencana, dan membandingkan biaya dengan progres di kurva-S.
+4. Bila anggaran proyek tidak cukup, Manajer Proyek mengajukan perubahan anggaran.
+
+## 7.12 Melihat Dampak Tugas yang Terlambat
+
+1. Manajer Proyek menentukan tugas mana yang harus menunggu tugas lain.
+2. Satu tugas terlambat. Sistem menampilkan perkiraan mundurnya tugas-tugas berikutnya dan perkiraan selesai proyek.
+3. Manajer Proyek mengatur ulang tugas, atau mengajukan perubahan jadwal.
+4. Setelah tugas itu selesai, penanggung jawab tugas berikutnya mendapat notifikasi bahwa tugasnya bisa dimulai.
+
 # 8. Model Data (High-Level)
 
 | **Entitas** | **Field Utama** | **Keterangan** |
@@ -301,7 +342,11 @@ Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use
 | **user** | id, name, email, role, unit_id | Akun pengguna dengan satu peran |
 | **project** | id, name, description, unit_id, manager_id, status, start_date, end_date, budget, initial_budget, spent | Status: diajukan, berjalan, ditunda, selesai, ditolak, ditarik, dibatalkan |
 | **project_member** | project_id, user_id, duty | Keanggotaan tim proyek |
-| **task** | id, project_id, phase, title, description, assignee_id, start_date, due_date, status, blocked_reason, event_id, decision, [depends_on] | Satu penanggung jawab per tugas. event_id dan decision terisi bila tugas berasal dari keputusan meeting |
+| **task** | id, project_id, phase, title, description, assignee_id, start_date, due_date, status, blocked_reason, event_id, decision | Satu penanggung jawab per tugas. event_id dan decision terisi bila tugas berasal dari keputusan meeting |
+| **task_dependency** | task_id, depends_on_id | Tugas yang harus selesai lebih dulu |
+| **budget_item** | id, project_id, category, amount | Rencana biaya per kategori |
+| **expense** | id, project_id, user_id, category, amount, spent_on, note | Pengeluaran. Jumlahnya menjadi spent pada project |
+| **risk** | id, project_id, owner_id, title, likelihood, impact, mitigation, status | Status: terbuka, terjadi, ditutup |
 | **task_file** | id, task_id, user_id, name, path, mime, size, note | Bukti pengerjaan, berkasnya disimpan di server ProjectX |
 | **task_log** | id, task_id, user_id, type, status, body, created_at | Riwayat dan catatan tugas |
 | **project_log** | id, project_id, user_id, kind, text, detail, created_at | Riwayat proyek |
@@ -338,8 +383,7 @@ Fitur berikut diusulkan pengembang dan belum dibahas rinci dengan klien.
 - **Notifikasi lewat email atau WhatsApp.** Pemberitahuan tetap sampai saat pengguna tidak membuka ProjectX.
 - **Pengelolaan akun.** Administrator dapat menambah pengguna serta mengatur peran dan unitnya.
 - **SSO.** Karyawan dapat masuk dengan akun perusahaan.
-- **Ketergantungan antar tugas.** Keterlambatan satu tugas dapat terlihat dampaknya pada tugas berikutnya.
-- **RAB rinci dan kurva-S.** Kebutuhan khusus untuk proyek konstruksi.
+- **Kurva-S dengan bobot biaya.** Rencana dihitung dari nilai pekerjaan, bukan jumlah tugas, sesuai kebiasaan proyek konstruksi.
 - **Integrasi kalender luar.** Meeting tersambung dengan kalender yang dipakai karyawan.
 - **Aplikasi ponsel.** Akses lebih mudah bagi tim lapangan.
 
@@ -352,6 +396,8 @@ Fitur berikut diusulkan pengembang dan belum dibahas rinci dengan klien.
 - Apakah ProjectX nama final, dan apakah tanda K di KALLA Design System sudah boleh dipakai sebagai logo?
 - Kapan tanggal presentasi kepada direksi? Sejauh ini hanya disebutkan "secepatnya".
 - Apakah pembagian kewenangan persetujuan sudah sesuai aturan Kalla? Berapa batas kenaikan anggaran yang boleh diputuskan Kepala Unit? Angka 10% dari anggaran awal adalah usulan pengembang.
+- Bagaimana format rincian biaya yang dipakai Kalla saat ini, dan apakah tujuh kategori di Bab 6.13 sudah cukup? Apakah pengeluaran perlu disetujui sebelum dicatat?
+- Apakah semua peran boleh melihat rincian pengeluaran proyek? Saat ini semua yang bisa melihat proyek bisa melihatnya.
 - Apakah Pemantau boleh melihat semua proyek, atau hanya proyek tertentu?
 - Apakah batas 5 tugas aktif tepat sebagai tanda kelebihan beban?
 - Di mana proyek dicatat saat ini, dan apakah data lamanya perlu dipindahkan?
@@ -374,7 +420,10 @@ Fitur berikut diusulkan pengembang dan belum dibahas rinci dengan klien.
 - **Anggaran awal :** anggaran proyek saat disetujui pertama kali, menjadi dasar batas kenaikan anggaran.
 - **Ditunda :** proyek dihentikan sementara dan bisa dilanjutkan lagi.
 - **Ditarik :** pengajuan yang dibatalkan sendiri oleh pengajunya sebelum diputuskan.
-- **Realisasi :** biaya proyek yang sudah terpakai.
+- **Realisasi :** biaya proyek yang sudah terpakai, yaitu jumlah semua pengeluaran yang dicatat.
+- **Kurva-S :** grafik yang membandingkan rencana, tugas selesai, dan biaya terpakai sepanjang proyek.
+- **Menunggu :** keadaan tugas yang baru bisa dimulai setelah tugas lain selesai. Berbeda dengan Terhambat, yang disebabkan kendala.
+- **Risiko :** hal yang mungkin mengganggu proyek, beserta cara menanganinya. Berbeda dengan kondisi Berisiko, yaitu proyek yang memiliki tugas terhambat.
 - **Terhambat :** status tugas yang tidak bisa dilanjutkan karena suatu kendala.
 - **MVP :** versi awal dengan fitur minimum yang sudah dapat dipakai.
 - **SSO :** masuk ke banyak aplikasi dengan satu akun perusahaan.

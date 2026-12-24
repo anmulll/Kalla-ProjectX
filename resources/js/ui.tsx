@@ -328,6 +328,32 @@ export function Field({ label, error, hint, children }: { label: string; error?:
     );
 }
 
+/** Pilihan lebih dari satu. options: [nilai, tulisan, keterangan]. */
+export function CheckList({ legend, options, value, onChange, error, hint }: { legend: string; options: [number, string, string][]; value: number[]; onChange: (value: number[]) => void; error?: string; hint?: string }) {
+    return (
+        <fieldset>
+            <legend className="mb-1.5 text-xs font-medium text-caption-foreground">
+                {legend}
+                {value.length > 0 && `, ${value.length} dipilih`}
+            </legend>
+            <div className="max-h-44 overflow-y-auto rounded-lg border border-input bg-field p-1.5">
+                {options.map(([id, label, note]) => (
+                    <label key={id} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted-hover">
+                        <input type="checkbox" className="size-4 accent-primary" checked={value.includes(id)} onChange={(e) => onChange(e.target.checked ? [...value, id] : value.filter((v) => v !== id))} />
+                        <span className="min-w-0 flex-1 truncate">{label}</span>
+                        <span className="text-xs text-caption-foreground">{note}</span>
+                    </label>
+                ))}
+            </div>
+            {(error || hint) && (
+                <p role={error ? 'alert' : undefined} className={clsx('mt-1.5 text-xs', error ? 'text-destructive-text' : 'text-caption-foreground')}>
+                    {error ?? hint}
+                </p>
+            )}
+        </fieldset>
+    );
+}
+
 /** Angka rupiah dengan pemisah ribuan. Nilainya string digit saja. */
 export function MoneyInput({ value, onValue, ...props }: Omit<ComponentProps<'input'>, 'value' | 'onChange'> & { value: string; onValue: (digits: string) => void }) {
     return (

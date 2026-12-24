@@ -15,13 +15,14 @@ type Props = {
     meeting: FullMeeting;
     tasks: FollowUp[];
     phases: string[];
+    others: Pick<Task, 'id' | 'title' | 'phase'>[];
     people: Person[];
     canWrite: boolean;
     canManage: boolean;
 };
 
 /** Satu meeting proyek: /proyek/22/meeting/7. Keputusannya bisa langsung menjadi tugas. */
-export default function MeetingPage({ project, meeting, tasks, phases, people, canWrite, canManage }: Props) {
+export default function MeetingPage({ project, meeting, tasks, phases, others, people, canWrite, canManage }: Props) {
     const [modal, setModal] = useState<'schedule' | 'minutes' | null>(null);
     const [decision, setDecision] = useState<string | null>(null);
     const close = () => setModal(null);
@@ -83,7 +84,7 @@ export default function MeetingPage({ project, meeting, tasks, phases, people, c
 
             {modal === 'schedule' && <EventModal project={project} people={people} on={meeting} onClose={close} />}
             {modal === 'minutes' && <MinutesModal url={`/proyek/${project.id}/meeting/${meeting.id}/notulen`} meeting={meeting} onClose={close} />}
-            {decision && <TaskModal project={project} members={project.team} phases={phases} from={{ eventId: meeting.id, decision }} onClose={() => setDecision(null)} />}
+            {decision && <TaskModal project={project} members={project.team} phases={phases} others={others} from={{ eventId: meeting.id, decision }} onClose={() => setDecision(null)} />}
         </>
     );
 }

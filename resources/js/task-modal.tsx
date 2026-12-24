@@ -1,25 +1,27 @@
 import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import type { Member, Project, Task } from './types';
-import { Field, FormActions, Modal } from './ui';
+import { CheckList, Field, FormActions, Modal } from './ui';
 
 /** Nilai pilihan "Tahap baru". Lebih panjang dari batas 60 huruf, jadi tidak bisa sama dengan nama tahap. */
 const NEW = 'baru'.repeat(16);
 
-/** from: keputusan meeting yang dijadikan tugas. Deskripsi hanya dikirim dari halaman tugas, karena daftar tugas tidak memuatnya. */
-export function TaskModal({ project, members, phases, task, from, onClose }: { project: Pick<Project, 'id' | 'start' | 'end'>; members: Member[]; phases: string[]; task?: Task & { description?: string | null }; from?: { eventId: number; decision: string }; onClose: () => void }) {
+/** others: tugas lain di proyek ini yang bisa ditunggu. from: keputusan meeting yang dijadikan tugas. Deskripsi hanya dikirim dari halaman tugas, karena daftar tugas tidak memuatnya. */
+export function TaskModal({ project, members, phases, others, task, from, onClose }: { project: Pick<Project, 'id' | 'start' | 'end'>; members: Member[]; phases: string[]; others: Pick<Task, 'id' | 'title' | 'phase'>[]; task?: Task & { description?: string | null }; from?: { eventId: number; decision: string }; onClose: () => void }) {
     const writesDescription = !task || task.description !== undefined;
-    const form = useForm<{ phase: string; title: string; assignee_id: string; start_date: string; due_date: string; description?: string; event_id?: number; decision?: string }>({
+    const form = useForm<{ phase: string; title: string; assignee_id: string; start_date: string; due_date: string; depends_on: number[]; description?: string; event_id?: number; decision?: string }>({
         phase: task?.phase ?? '',
         title: task?.title ?? from?.decision ?? '',
         assignee_id: String(task?.assigneeId ?? ''),
         start_date: task?.start ?? '',
         due_date: task?.due ?? '',
+        depends_on: task?.dependsOn ?? [],
         ...(from && { event_id: from.eventId, decision: from.decision }),
         ...(writesDescription && { description: task?.description ?? '' }),
     });
     const { data, setData, errors } = form;
     const url = `/proyek/${project.id}/tugas`;
+    const choices = others.filter((t) => t.id !== task?.id);
     // Tahap dipilih dari yang sudah ada di proyek, atau ditulis bila baru.
     const [newPhase, setNewPhase] = useState(!phases.length);
     return (
@@ -89,6 +91,16 @@ export function TaskModal({ project, members, phases, task, from, onClose }: { p
                         {(p) => <input {...p} type="date" required min={data.start_date || project.start} max={project.end} value={data.due_date} onChange={(e) => setData('due_date', e.target.value)} />}
                     </Field>
                 </div>
+                {choices.length > 0 && (
+                    <CheckList
+                        legend="Menunggu tugas lain (opsional)"
+                        options={choices.map((t) => [t.id, t.title, t.phase])}
+                        value={data.depends_on}
+                        onChange={(v) => setData('depends_on', v)}
+                        error={errors.depends_on ?? Object.entries(errors).find(([key]) => key.startsWith('depends_on.'))?.[1]}
+                        hint="Tugas ini baru bisa dimulai setelah yang dipilih selesai."
+                    />
+                )}
                 <FormActions onCancel={onClose} busy={form.processing}>
                     {task ? 'Simpan perubahan' : 'Tambah tugas'}
                 </FormActions>

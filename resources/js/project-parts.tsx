@@ -3,12 +3,13 @@ import clsx from 'clsx';
 import { CalendarClock, ExternalLink, FileText, History, ListChecks } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { date, dateTime, dayNumber, dueIn, fromDayNumber, longDate, time } from './format';
-import type { Approval, CalendarEvent, Person, Project, ProjectLog, Task } from './types';
+import type { CurvePoint } from './curve';
+import type { Approval, CalendarEvent, Delay, Person, Project, ProjectBudget, ProjectLog, Risk, Task } from './types';
 import { Avatar, Badge, Button, Empty, Field, FormActions, Modal } from './ui';
 
 export type Document = { id: number; name: string; kind: string; url: string; adder: string; at: string };
 export type Feedback = { id: number; body: string; author: string; role: string; at: string; reply: string | null; handler: string | null; handledAt: string | null; open: boolean };
-export type Section = 'timeline' | 'tugas' | 'meeting' | 'tim' | 'dokumen' | 'feedback' | 'riwayat';
+export type Section = 'timeline' | 'tugas' | 'meeting' | 'tim' | 'anggaran' | 'risiko' | 'dokumen' | 'feedback' | 'riwayat';
 export type ProjectProps = {
     section: Section | null;
     project: Project & { description: string | null; managerId: number; budgetLimit: number };
@@ -18,6 +19,12 @@ export type ProjectProps = {
     meetings: CalendarEvent[];
     logs: ProjectLog[];
     logCount: number;
+    budget: ProjectBudget;
+    expenseCount: number;
+    curve: CurvePoint[];
+    /** tasks: tugas yang mundur karena tugas lain. end: perkiraan selesai, hanya bila lewat tenggat proyek. */
+    forecast: { tasks: Record<number, Delay>; end: string | null };
+    risks: Risk[];
     people: Person[];
     canSchedule: boolean;
     pending: Approval['type'][];
@@ -64,6 +71,18 @@ export function TaskLink({ task }: { task: Task }) {
         <Link href={taskUrl(task)} className="font-medium underline-offset-4 hover:text-primary-text hover:underline">
             {task.title}
         </Link>
+    );
+}
+
+/** Yang menahan tugas ini: alasan terhambat, atau tugas lain yang belum selesai. */
+export function TaskNote({ task: t, delay }: { task: Task; delay?: Delay }) {
+    if (t.reason) return <p className="mt-1 text-xs text-warning-soft-foreground">Terhambat: {t.reason}</p>;
+    if (t.status === 'selesai' || !t.waitingFor.length) return null;
+    return (
+        <p className="mt-1 text-xs text-caption-foreground">
+            Menunggu {t.waitingFor.join(', ')}
+            {delay && <span className="text-warning-soft-foreground">, perkiraan mundur {delay.days} hari</span>}
+        </p>
     );
 }
 

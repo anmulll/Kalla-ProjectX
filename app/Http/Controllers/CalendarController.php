@@ -52,7 +52,7 @@ class CalendarController extends Controller
             'deadlines' => Task::open()->whereBetween('due_date', [$from, $to])
                 ->whereHas('project', fn ($q) => $q->visibleTo($user))
                 ->when($user->role === Role::Anggota, fn ($q) => $q->where('assignee_id', $user->id))
-                ->with(['project', 'assignee'])->orderBy('due_date')->get()
+                ->with(['project', 'assignee', 'dependencies'])->orderBy('due_date')->get()
                 ->map(fn (Task $t) => Present::task($t, $user)),
             'projects' => $projects->map->only('id', 'name'),
             'canCreateGeneral' => $general,

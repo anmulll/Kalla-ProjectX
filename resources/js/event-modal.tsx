@@ -1,7 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { useRef } from 'react';
 import type { CalendarEvent, Person, Project } from './types';
-import { Field, FormActions, Modal } from './ui';
+import { CheckList, Field, FormActions, Modal } from './ui';
 
 const ms = (at: string) => Date.parse(`${at}Z`);
 
@@ -85,23 +85,7 @@ export function EventModal({ on, people, onClose, ...props }: Props) {
                 <Field label="Lokasi atau tautan rapat" error={errors.location}>
                     {(p) => <input {...p} maxLength={255} value={data.location} onChange={(e) => setData('location', e.target.value)} />}
                 </Field>
-                <fieldset>
-                    <legend className="mb-1.5 text-xs font-medium text-caption-foreground">Peserta{data.attendees.length > 0 && `, ${data.attendees.length} dipilih`}</legend>
-                    <div className="max-h-44 overflow-y-auto rounded-lg border border-input bg-field p-1.5">
-                        {invitees.map((person) => (
-                            <label key={person.id} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted-hover">
-                                <input
-                                    type="checkbox"
-                                    className="size-4 accent-primary"
-                                    checked={data.attendees.includes(person.id)}
-                                    onChange={(e) => setData('attendees', e.target.checked ? [...data.attendees, person.id] : data.attendees.filter((id) => id !== person.id))}
-                                />
-                                <span className="min-w-0 flex-1 truncate">{person.name}</span>
-                                <span className="text-xs text-caption-foreground">{person.role}</span>
-                            </label>
-                        ))}
-                    </div>
-                </fieldset>
+                <CheckList legend="Peserta" options={invitees.map((p) => [p.id, p.name, p.role])} value={data.attendees} onChange={(v) => setData('attendees', v)} />
                 <FormActions onCancel={onClose} busy={form.processing}>
                     {submit}
                 </FormActions>

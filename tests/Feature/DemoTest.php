@@ -13,6 +13,7 @@ use App\Models\Task;
 use App\Models\Unit;
 use App\Models\User;
 use App\Support\DemoData;
+use App\Support\Forecast;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\TestCase;
 
@@ -49,6 +50,26 @@ class DemoTest extends TestCase
             $this->assertTrue($task->due_date->lte($task->project->end_date) && $task->due_date->gte($task->start_date), $task->title);
             $this->assertTrue($task->project->members->contains($task->assignee_id), $task->title);
         }
+    }
+
+    public function test_sample_costs_and_dependencies_are_consistent(): void
+    {
+        foreach (Project::with(['tasks.dependencies', 'expenses', 'budgetItems', 'risks.owner', 'members'])->get() as $project) {
+            $this->assertSame($project->spent, $project->expenses->sum('amount'), $project->name);
+            $this->assertContains($project->budgetItems->sum('amount'), [0, $project->budget], $project->name);
+            foreach ($project->expenses as $expense) {
+                $this->assertTrue($expense->spent_on->between($project->start_date, today()), "$project->name: $expense->note");
+            }
+            foreach ($project->tasks as $task) {
+                $this->assertTrue($task->status === TaskStatus::Belum || $task->status === TaskStatus::Terhambat || $task->waitingFor()->isEmpty(), "$project->name: $task->title");
+            }
+            foreach ($project->risks as $risk) {
+                $this->assertTrue($project->members->contains($risk->owner_id), "$project->name: $risk->title");
+            }
+            $this->assertTrue($project->status !== ProjectStatus::Berjalan || $project->risks->isNotEmpty(), $project->name);
+        }
+        // Alur demo: baja yang terlambat menggeser perkiraan selesainya gudang.
+        $this->assertNotNull(Forecast::of(Project::with('tasks.dependencies')->firstWhere('name', 'Gudang Distribusi Kariango'))['end']);
     }
 
     public function test_sample_approvals_are_requested_before_they_are_decided(): void
@@ -174,7 +195,7 @@ class DemoTest extends TestCase
         $task = Project::find($id)->tasks()->value('id');
         $meeting = Project::find($id)->events()->whereNotNull('minutes_at')->value('id');
         foreach (['nurhayati', 'syamsul', 'rahmat', 'irfan', 'ridwan'] as $name) {
-            foreach (['/', '/proyek', "/proyek/$id", "/proyek/$id/tim", "/proyek/$id/riwayat", "/proyek/$id/laporan", "/proyek/$id/meeting/$meeting", "/proyek/$id/tugas/$task", '/tugas', '/kalender', '/persetujuan', '/notifikasi', '/laporan'] as $url) {
+            foreach (['/', '/proyek', "/proyek/$id", "/proyek/$id/tim", "/proyek/$id/riwayat", "/proyek/$id/timeline", "/proyek/$id/anggaran", "/proyek/$id/risiko", "/proyek/$id/laporan", "/proyek/$id/meeting/$meeting", "/proyek/$id/tugas/$task", '/tugas', '/kalender', '/persetujuan', '/notifikasi', '/laporan'] as $url) {
                 $this->as($name)->get($url)->assertOk();
             }
         }

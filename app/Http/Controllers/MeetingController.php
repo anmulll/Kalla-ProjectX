@@ -36,8 +36,9 @@ class MeetingController extends Controller
                 'minutes' => $event->minutes, 'decisions' => $event->decisionLines(),
                 'author' => $event->minutesAuthor?->name, 'minutesAt' => $event->minutes_at?->format('Y-m-d H:i'),
             ],
-            'tasks' => $event->tasks()->with('assignee')->orderBy('id')->get()
+            'tasks' => $event->tasks()->with(['assignee', 'dependencies'])->orderBy('id')->get()
                 ->map(fn (Task $t) => Present::task($t->setRelation('project', $project), $user) + ['decision' => $t->decision]),
+            'others' => $manage ? $project->tasks()->orderBy('start_date')->orderBy('id')->get(['id', 'title', 'phase']) : [],
             'phases' => $manage ? $project->tasks()->orderBy('start_date')->pluck('phase')->unique()->values() : [],
             'people' => $schedule ? User::orderBy('name')->get()->map(Present::person(...)) : [],
             'canWrite' => $schedule && $event->starts_at->isPast(),

@@ -67,7 +67,29 @@ export type Task = {
     status: TaskStatus;
     state: StepState;
     reason: string | null;
+    dependsOn: number[];
+    /** Judul tugas yang ditunggu dan belum selesai. */
+    waitingFor: string[];
     canUpdate: boolean;
+};
+
+/** Perkiraan mundurnya tugas karena tugas yang ditunggunya belum selesai. */
+export type Delay = { days: number; due: string; cause: string };
+
+export type Expense = { id: number; category: string; amount: number; date: string; note: string; user: string };
+/** plan dan used: rencana dan realisasi per kategori. */
+export type ProjectBudget = { categories: string[]; plan: Record<string, number>; used: Record<string, number>; expenses: Expense[] };
+
+export type Risk = {
+    id: number;
+    title: string;
+    likelihood: 1 | 2 | 3;
+    impact: 1 | 2 | 3;
+    level: 'rendah' | 'sedang' | 'tinggi';
+    mitigation: string;
+    status: 'terbuka' | 'terjadi' | 'ditutup';
+    ownerId: number;
+    owner: string;
 };
 
 export type CalendarEvent = {
@@ -88,7 +110,7 @@ export type CalendarEvent = {
 };
 
 /** Satu kejadian di riwayat proyek. text dibaca setelah nama pelakunya. */
-export type ProjectLog = { id: number; kind: 'pengajuan' | 'status' | 'anggaran' | 'tugas' | 'meeting' | 'tim' | 'dokumen' | 'feedback'; text: string; detail: string | null; user: string; at: string };
+export type ProjectLog = { id: number; kind: 'pengajuan' | 'status' | 'anggaran' | 'tugas' | 'meeting' | 'tim' | 'dokumen' | 'feedback' | 'risiko'; text: string; detail: string | null; user: string; at: string };
 
 export type Approval = {
     id: number;

@@ -1,6 +1,6 @@
 # ProjectX
 
-Manajemen proyek Kalla Group: timeline semua proyek, tugas per orang, kalender, persetujuan, tim, dokumen, feedback, notulen meeting, notifikasi, dan laporan siap cetak. Versi ini untuk demo ke Direksi. Isinya 21 unit: 20 unit bisnis sesuai bagan grup di kalla.co.id dan Departemen ICT. Nama unitnya asli, sedangkan proyek, orang, dan angkanya fiktif.
+Manajemen proyek Kalla Group: timeline semua proyek, tugas per orang, kalender, persetujuan, tim, dokumen, feedback, notulen meeting, rincian anggaran, kurva-S, risiko, notifikasi, dan laporan siap cetak. Versi ini untuk demo ke Direksi. Isinya 21 unit: 20 unit bisnis sesuai bagan grup di kalla.co.id dan Departemen ICT. Nama unitnya asli, sedangkan proyek, orang, dan angkanya fiktif.
 
 Laravel 13, React 19 (Inertia), MySQL 8, dan KALLA Design System dari FigCraft.
 
@@ -25,11 +25,11 @@ Untuk masuk dengan email dan kata sandi, isi `DEMO_PASSWORD` di `.env` lalu jala
 
 ## Alur demo
 
-1. **Direksi**: di Ringkasan, Gudang Distribusi Kariango yang terlambat 12 hari sudah terbuka di Perlu perhatian. Baca alasan tugas yang terhambat, lalu tulis feedback langsung di sana.
+1. **Direksi**: di Ringkasan, Gudang Distribusi Kariango yang terlambat 12 hari sudah terbuka di Perlu perhatian. Baca alasan tugas yang terhambat, lalu tulis feedback langsung di sana. Di halaman proyeknya terlihat dampaknya: tugas berikutnya ikut mundur dan proyek diperkirakan lewat tenggat, sementara di Kurva-S biaya sudah mendahului progres.
 2. **Manajer Proyek**: buka proyek yang sama, pilih Ajukan perubahan, dan isi tenggat baru.
 3. **Kepala Unit**: buka Persetujuan, lalu setujui.
 4. **Direksi**: timeline sudah bergeser dan proyek tidak lagi terlambat. Di Riwayat terlihat siapa yang mengajukan dan memutuskan.
-5. **Manajer Proyek**: buka meeting terakhir proyek itu, lalu pilih Jadikan tugas pada salah satu keputusannya. Penanggung jawabnya mendapat notifikasi.
+5. **Manajer Proyek**: buka meeting terakhir proyek itu, lalu pilih Jadikan tugas pada salah satu keputusannya. Penanggung jawabnya mendapat notifikasi. Coba juga Catat pengeluaran, realisasinya langsung bertambah.
 6. **Direksi**: pilih Cetak rekap di Ringkasan, atau Cetak laporan di halaman proyek, lalu simpan sebagai PDF.
 
 Untuk menunjukkan satu unit atau sektor saja, klik sektornya di Ringkasan, atau pakai saringan unit di Ringkasan, Proyek, Tugas, dan Persetujuan.

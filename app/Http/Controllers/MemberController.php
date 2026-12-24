@@ -51,6 +51,7 @@ class MemberController extends Controller
         $error = match (true) {
             $member->id === $project->manager_id => 'Manajer proyek tidak bisa dikeluarkan.',
             $project->tasks()->where('assignee_id', $member->id)->where('status', '!=', TaskStatus::Selesai)->exists() => "$member->name masih memegang tugas. Alihkan tugasnya lebih dulu.",
+            $project->risks()->where('owner_id', $member->id)->where('status', '!=', 'ditutup')->exists() => "$member->name masih memegang risiko. Alihkan risikonya lebih dulu.",
             default => null,
         };
         if ($error) {

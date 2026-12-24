@@ -7,12 +7,13 @@ import { date, dateTime, daysBetween, dueIn, fileSize, shortDate } from '../form
 import { DocumentItem, GRID, isLate, meetingUrl, NavPill, RIGHT, taskUrl, WIDE, WIDE_RIGHT, type Document } from '../project-parts';
 import { TaskModal } from '../task-modal';
 import { TaskStatusPicker } from '../task-status';
-import type { Member, SharedProps, Task, TaskStatus } from '../types';
+import type { Delay, Member, SharedProps, Task, TaskStatus } from '../types';
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, Figure, PageHeader, Progress, taskStates } from '../ui';
 
 type Evidence = { id: number; name: string; mime: string; size: number; note: string | null; user: string; at: string; canDelete: boolean };
 type Log = { id: number; type: 'status' | 'catatan' | 'bukti' | 'hapus' | 'ubah'; status: TaskStatus | null; body: string | null; user: string; at: string };
 type FullTask = Task & { description: string | null; meeting: { id: number; title: string } | null };
+type Linked = { id: number; title: string; done: boolean };
 type Props = {
     task: FullTask;
     project: { id: number; name: string; unit: string; manager: string; start: string; end: string; team: Member[] };
@@ -23,11 +24,16 @@ type Props = {
     kinds: string[];
     phaseTasks: Task[];
     phases: string[];
+    /** Tugas yang ditunggu tugas ini, dan yang menunggunya. */
+    before: Linked[];
+    after: Linked[];
+    forecast: Delay | null;
+    others: Pick<Task, 'id' | 'title' | 'phase'>[];
     canManage: boolean;
 };
 
 /** Satu tugas: /proyek/22/tugas/7. Grid dan urutannya sama dengan halaman proyek. */
-export default function TaskPage({ task, project, files, logs, documents, available, kinds, phaseTasks, phases, canManage }: Props) {
+export default function TaskPage({ task, project, files, logs, documents, available, kinds, phaseTasks, phases, before, after, forecast, others, canManage }: Props) {
     const { today } = usePage<SharedProps>().props;
     const [modal, setModal] = useState<'edit' | 'document' | null>(null);
     const close = () => setModal(null);
@@ -65,9 +71,9 @@ export default function TaskPage({ task, project, files, logs, documents, availa
 
             <div className={GRID}>
                 <StatusCard task={task} hasEvidence={files.length > 0} />
-                <TimeCard task={task} today={today} />
+                <TimeCard task={task} today={today} delay={forecast} />
                 <AssigneeCard task={task} project={project} />
-                <DetailCard task={task} project={project} />
+                <DetailCard task={task} project={project} before={before} after={after} />
                 <EvidenceCard url={url} files={files} canUpload={task.canUpdate} />
                 <Card
                     title="Dokumen terkait"
@@ -98,7 +104,7 @@ export default function TaskPage({ task, project, files, logs, documents, availa
                 <PhaseCard task={task} tasks={phaseTasks} today={today} />
             </div>
 
-            {modal === 'edit' && <TaskModal project={project} members={project.team} phases={phases} task={task} onClose={close} />}
+            {modal === 'edit' && <TaskModal project={project} members={project.team} phases={phases} others={others} task={task} onClose={close} />}
             {modal === 'document' && <DocumentModal url={`${url}/dokumen`} kinds={kinds} available={available} onClose={close} />}
         </>
     );
@@ -108,6 +114,7 @@ function StatusCard({ task, hasEvidence }: { task: Task; hasEvidence: boolean })
     return (
         <Figure label="Status" value={taskStates[task.status].label} className="col-span-2 md:col-span-6 xl:col-span-2">
             {task.reason && <p className="max-w-[70ch] grow text-warning-soft-foreground">{task.reason}</p>}
+            {task.status !== 'selesai' && task.waitingFor.length > 0 && <p className="max-w-[70ch] grow text-secondary-foreground">{`Menunggu ${task.waitingFor.join(', ')}. Tugas ini bisa dimulai setelah itu selesai.`}</p>}
             {task.canUpdate && (
                 <div className="space-y-2.5">
                     {!hasEvidence && task.status === 'selesai' && <p className="text-xs text-caption-foreground">Belum ada bukti. Unggah bukti supaya hasilnya bisa diperiksa.</p>}
@@ -118,7 +125,7 @@ function StatusCard({ task, hasEvidence }: { task: Task; hasEvidence: boolean })
     );
 }
 
-function TimeCard({ task, today }: { task: Task; today: string }) {
+function TimeCard({ task, today, delay }: { task: Task; today: string; delay: Delay | null }) {
     const done = task.status === 'selesai';
     const late = isLate(task, today);
     const length = Math.max(1, daysBetween(task.start, task.due));
@@ -131,6 +138,11 @@ function TimeCard({ task, today }: { task: Task; today: string }) {
                 {!done && <Progress value={passed} tone={late ? 'danger' : 'info'} label="Waktu terpakai" className="mb-3" />}
                 <p className="text-secondary-foreground">Mulai {date(task.start)}</p>
                 <p className={clsx('mt-1', late ? 'font-semibold text-destructive-text' : 'text-secondary-foreground')}>Tenggat {date(task.due)}</p>
+                {delay && (
+                    <p className="mt-1 font-semibold text-warning-soft-foreground">
+                        Perkiraan selesai {shortDate(delay.due)}, mundur {delay.days} hari
+                    </p>
+                )}
                 {!done && waiting > 0 && <p className="mt-1">Dimulai {dueIn(today, task.start).toLowerCase()}</p>}
             </div>
         </Figure>
@@ -154,13 +166,27 @@ function AssigneeCard({ task, project }: { task: Task; project: Props['project']
     );
 }
 
-function DetailCard({ task, project }: { task: FullTask; project: Props['project'] }) {
+function DetailCard({ task, project, before, after }: { task: FullTask; project: Props['project']; before: Linked[]; after: Linked[] }) {
+    const links = (list: Linked[]) => (
+        <ul className="space-y-1">
+            {list.map((t) => (
+                <li key={t.id}>
+                    <Link href={`/proyek/${project.id}/tugas/${t.id}`} className="text-primary-text underline-offset-4 hover:underline">
+                        {t.title}
+                    </Link>
+                    {t.done && <span className="text-caption-foreground">, selesai</span>}
+                </li>
+            ))}
+        </ul>
+    );
     const rows: [string, ReactNode][] = [
         ['Proyek', project.name],
         ['Unit', project.unit],
         ['Tahap', task.phase],
         ['Manajer proyek', project.manager],
     ];
+    if (before.length) rows.push(['Menunggu', links(before)]);
+    if (after.length) rows.push(['Ditunggu oleh', links(after)]);
     if (task.meeting) {
         rows.push([
             'Keputusan dari',

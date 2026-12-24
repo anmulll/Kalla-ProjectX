@@ -5,6 +5,9 @@ import { useState } from 'react';
 import type { Task, TaskStatus } from './types';
 import { Badge, Field, FormActions, Modal, taskStates } from './ui';
 
+/** Tugas yang masih menunggu tugas lain belum bisa dimulai atau diselesaikan. */
+const waits = (task: Task, status: TaskStatus) => task.waitingFor.length > 0 && status !== task.status && (status === 'berjalan' || status === 'selesai');
+
 /** Status yang bisa diubah di tempat. "Terhambat" meminta alasan lebih dulu. */
 export function TaskStatusControl({ task }: { task: Task }) {
     const { change, busy, modal } = useStatusChange(task);
@@ -14,7 +17,7 @@ export function TaskStatusControl({ task }: { task: Task }) {
         <>
             <select aria-label={`Status ${task.title}`} disabled={busy} className="control w-36! rounded-md! py-2!" value={task.status} onChange={(e) => change(e.target.value as TaskStatus)}>
                 {Object.entries(taskStates).map(([key, { label }]) => (
-                    <option key={key} value={key}>
+                    <option key={key} value={key} disabled={waits(task, key as TaskStatus)}>
                         {label}
                     </option>
                 ))}
@@ -35,7 +38,7 @@ export function TaskStatusPicker({ task }: { task: Task }) {
                         key={status}
                         type="button"
                         aria-pressed={status === task.status}
-                        disabled={busy}
+                        disabled={busy || waits(task, status)}
                         onClick={() => (status !== task.status || status === 'terhambat') && change(status)}
                         className={clsx(
                             'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-50',

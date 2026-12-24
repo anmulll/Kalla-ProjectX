@@ -2,7 +2,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
 import { ListChecks } from 'lucide-react';
 import { daysBetween, shortDate } from '../format';
-import { TaskLink } from '../project-parts';
+import { TaskLink, TaskNote } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
 import type { Person, SharedProps, Task } from '../types';
 import { Avatar, Badge, Card, Empty, PageHeader } from '../ui';
@@ -62,7 +62,7 @@ export default function Tasks({ people: all, overload }: { people: Worker[]; ove
                                                 <Link href={`/proyek/${task.projectId}`} className="block w-fit text-xs text-primary-text underline-offset-4 hover:underline">
                                                     {task.project}
                                                 </Link>
-                                                {task.reason && <p className="mt-1 text-xs text-warning-soft-foreground">Terhambat: {task.reason}</p>}
+                                                <TaskNote task={task} />
                                             </div>
                                             <p className={clsx('text-xs tabular-nums sm:text-right xl:text-left', late > 0 ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>
                                                 Tenggat {shortDate(task.due)}

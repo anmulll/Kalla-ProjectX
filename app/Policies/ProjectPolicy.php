@@ -19,7 +19,7 @@ class ProjectPolicy
         return $user->unit_id && in_array($user->role, [Role::KepalaUnit, Role::Manajer], true);
     }
 
-    /** Mengelola tugas, tim, dokumen, realisasi, dan mengajukan perubahan. */
+    /** Mengelola tugas, tim, dokumen, anggaran, risiko, dan mengajukan perubahan. */
     public function manage(User $user, Project $project): bool
     {
         return $project->isManagedBy($user)

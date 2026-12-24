@@ -2,13 +2,15 @@ import { usePage } from '@inertiajs/react';
 import { date, dateTime, daysBetween, dueIn, rupiahShort } from '../format';
 import { isLate, phasesOf } from '../project-parts';
 import { Facts, Report, ReportSection, ReportTable, WaitingTable, type Waiting } from '../report';
-import type { Project, ProjectLog, SharedProps, Task } from '../types';
+import type { Project, ProjectLog, Risk, SharedProps, Task } from '../types';
 import { Badge, projectState, StepBar, StepLegend, taskStates } from '../ui';
 
 type Props = {
     at: string;
     project: Project & { description: string | null };
     tasks: Task[];
+    forecastEnd: string | null;
+    risks: Risk[];
     waiting: Waiting[];
     meeting: { title: string; at: string; decisions: string[] } | null;
     logs: ProjectLog[];
@@ -16,8 +18,9 @@ type Props = {
 
 /** Tugas bermasalah yang ditulis satu per satu. Sisanya dijumlahkan supaya laporan tetap satu halaman. */
 const SHOWN = 6;
+const RISKS = 3;
 
-export default function ReportProject({ at, project, tasks, waiting, meeting, logs }: Props) {
+export default function ReportProject({ at, project, tasks, forecastEnd, risks, waiting, meeting, logs }: Props) {
     const { today } = usePage<SharedProps>().props;
     const state = projectState(project);
     const plan = project.tasks ? Math.floor((project.planned / project.tasks) * 100) : 0;
@@ -34,7 +37,7 @@ export default function ReportProject({ at, project, tasks, waiting, meeting, lo
                     ['Tugas selesai', `${project.progress}%`, `${project.done} dari ${project.tasks}, rencana ${plan}%`],
                     ['Realisasi', rupiahShort(project.spent), `${Math.round((project.spent / project.budget) * 100)}% dari ${rupiahShort(project.budget)}`],
                     ['Sisa anggaran', project.overBudget ? `Lebih ${rupiahShort(project.spent - project.budget)}` : rupiahShort(project.budget - project.spent), project.overBudget ? 'Melebihi anggaran' : `${100 - Math.round((project.spent / project.budget) * 100)}% belum terpakai`],
-                    ['Tenggat', date(project.end), running ? dueIn(today, project.end) : `Mulai ${date(project.start)}`],
+                    ['Tenggat', date(project.end), forecastEnd ? `Perkiraan selesai ${date(forecastEnd)}, lewat ${daysBetween(project.end, forecastEnd)} hari` : running ? dueIn(today, project.end) : `Mulai ${date(project.start)}`],
                 ]}
             />
             {project.steps.length > 0 && (
@@ -97,6 +100,26 @@ export default function ReportProject({ at, project, tasks, waiting, meeting, lo
                 </ReportSection>
             )}
 
+            {risks.length > 0 && (
+                <ReportSection title="Risiko">
+                    <ReportTable
+                        head={['Risiko', 'Tingkat', 'Penanganan']}
+                        rows={risks.slice(0, RISKS).map((r) => ({
+                            key: r.id,
+                            cells: [
+                                <span className="font-medium">{r.title}</span>,
+                                <span className="whitespace-nowrap">
+                                    <span className="inline-block first-letter:uppercase">{r.level}</span>
+                                    {r.status === 'terjadi' && <span className="block text-destructive-text">Sudah terjadi</span>}
+                                </span>,
+                                r.mitigation,
+                            ],
+                        }))}
+                    />
+                    {risks.length > RISKS && <p className="mt-2 text-caption-foreground">{risks.length - RISKS} risiko lainnya ada di halaman proyek.</p>}
+                </ReportSection>
+            )}
+
             {waiting.length > 0 && (
                 <ReportSection title="Menunggu keputusan">
                     <WaitingTable waiting={waiting} />
@@ -123,7 +146,6 @@ export default function ReportProject({ at, project, tasks, waiting, meeting, lo
                                 <span className="whitespace-nowrap tabular-nums">{dateTime(l.at)}</span>,
                                 <>
                                     <span className="font-medium">{l.user}</span> {l.text}
-                                    {l.detail && <span className="block text-caption-foreground">{l.detail.split('\n')[0]}</span>}
                                 </>,
                             ],
                         }))}

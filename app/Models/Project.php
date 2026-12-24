@@ -95,6 +95,21 @@ class Project extends Model
         return $this->hasMany(Feedback::class);
     }
 
+    public function budgetItems(): HasMany
+    {
+        return $this->hasMany(BudgetItem::class);
+    }
+
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(Expense::class);
+    }
+
+    public function risks(): HasMany
+    {
+        return $this->hasMany(Risk::class);
+    }
+
     /** Feedback dari orang lain yang belum dijawab manajer proyek. */
     public function openFeedback(): HasMany
     {

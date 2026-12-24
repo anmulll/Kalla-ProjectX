@@ -7,7 +7,9 @@ use App\Enums\ApprovalType;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
+use App\Models\BudgetItem;
 use App\Models\CalendarEvent;
+use App\Models\Expense;
 use App\Models\Notice;
 use App\Models\Project;
 use App\Models\Task;
@@ -459,7 +461,10 @@ class DemoData
         self::progressMeetings($projects);
         self::taskDetails();
         self::minutes($projects);
+        self::dependencies($projects);
+        self::costs($projects);
         History::rebuild();
+        self::risks($projects, $people);
         self::recentChanges();
     }
 
@@ -599,7 +604,8 @@ class DemoData
                 TaskLog::forceCreate(['task_id' => $task->id, 'user_id' => $task->project->manager_id, 'type' => 'catatan', 'body' => 'Tolong kabari di sini setiap ada perkembangan.', 'created_at' => $since->copy()->addHours(2)->min(now()), 'updated_at' => now()]);
             }
             if ($task->status === TaskStatus::Selesai) {
-                $end = $task->due_date->copy()->setTime(15, 0);
+                // Ada yang selesai lebih cepat dan ada yang lebih lambat dari tenggatnya, seperti di lapangan.
+                $end = $task->due_date->copy()->addDays([0, 4, -3, 7, -1][$task->id % 5])->max($task->start_date->copy()->addDay())->min(now()->subDay())->setTime(15, 0);
                 $name = "Laporan hasil $task->title.pdf";
                 $content = self::pdf(['Laporan hasil pekerjaan (data contoh)', '', "Proyek: {$task->project->name}", "Tugas: $task->title", "Tahap: $task->phase", "Penanggung jawab: {$task->assignee->name}", "Selesai: {$end->translatedFormat('j F Y')}"]);
                 $path = $task->fileFolder().'/laporan-hasil.pdf';
@@ -664,13 +670,135 @@ class DemoData
         }
     }
 
-    /** Kejadian beberapa hari terakhir: realisasi yang diperbarui, undangan meeting, dan tugas yang segera dimulai. */
+    /** Tiap tugas menunggu tugas terakhir yang selesai sebelum ia dimulai. Tugas yang sudah berjalan tidak dibuat menunggu yang belum selesai. */
+    private static function dependencies(array $projects): void
+    {
+        foreach ($projects as $project) {
+            $tasks = $project->tasks()->orderBy('due_date')->get();
+            foreach ($tasks as $task) {
+                $before = $tasks->filter(fn (Task $t) => $t->id !== $task->id && $t->due_date->lte($task->start_date)
+                    && ($t->status === TaskStatus::Selesai || $task->status === TaskStatus::Belum))->last();
+                $task->dependencies()->attach($before);
+            }
+        }
+        // Serah terima gudang juga menunggu rak, sehingga baja yang terlambat terasa sampai ke tenggat proyek.
+        $task = fn (string $title) => $projects['Gudang Distribusi Kariango']->tasks()->firstWhere('title', $title);
+        $task('Uji fungsi dan serah terima')->dependencies()->attach($task('Pemasangan rak dan dok muat'));
+    }
+
+    /** Bagian tiap kategori dari anggaran, dalam persen. Sisa pembulatannya masuk kategori terakhir. */
+    private const COST_PLAN = [
+        'fisik' => ['Material' => 46, 'Tenaga kerja' => 22, 'Peralatan' => 14, 'Jasa dan vendor' => 8, 'Perizinan' => 4, 'Operasional' => 6],
+        'sistem' => ['Tenaga kerja' => 42, 'Jasa dan vendor' => 28, 'Peralatan' => 20, 'Operasional' => 10],
+    ];
+
+    /** [kategori, keterangan, bagian dari realisasi, letak di antara awal proyek dan pengeluaran terakhir]. */
+    private const COSTS = [
+        'fisik' => [
+            ['Perizinan', 'Pengurusan izin dan retribusi', 5, 0.04], ['Jasa dan vendor', 'Gambar kerja dan konsultan pengawas', 7, 0.1],
+            ['Material', 'Uang muka material', 17, 0.18], ['Tenaga kerja', 'Upah kerja termin 1', 6, 0.28], ['Peralatan', 'Sewa alat berat', 8, 0.36],
+            ['Operasional', 'Operasional kantor proyek', 3, 0.42], ['Material', 'Pembelian material tahap 1', 21, 0.52], ['Tenaga kerja', 'Upah kerja termin 2', 7, 0.63],
+            ['Peralatan', 'Sewa alat angkat', 5, 0.72], ['Material', 'Pembelian material tahap 2', 12, 0.82], ['Tenaga kerja', 'Upah kerja termin 3', 6, 0.92], ['Operasional', 'Operasional dan transportasi', 3, 1],
+        ],
+        'sistem' => [
+            ['Operasional', 'Rapat kerja dan perjalanan survei', 4, 0.08], ['Tenaga kerja', 'Tim pelaksana bulan 1', 15, 0.3], ['Peralatan', 'Pembelian perangkat', 24, 0.42],
+            ['Jasa dan vendor', 'Lisensi dan langganan layanan', 14, 0.55], ['Tenaga kerja', 'Tim pelaksana bulan 2', 18, 0.7], ['Jasa dan vendor', 'Jasa pemasangan', 10, 0.85],
+            ['Operasional', 'Operasional tim', 4, 0.93], ['Tenaga kerja', 'Tim pelaksana bulan ini', 11, 1],
+        ],
+    ];
+
+    private const SYSTEM_PROJECTS = [
+        'Sistem Pelacakan Armada', 'Aplikasi Booking Servis', 'Pembaruan Jaringan Kantor Cabang', 'Portal Layanan Karyawan', 'Penguatan Keamanan Email', 'Penjadwalan Kapal Terpadu',
+        'Pemantauan Debit Air Otomatis', 'Kajian Lingkungan Lokasi Bendungan', 'Sistem Akademik Kampus',
+    ];
+
+    /** Rincian anggaran dan pengeluaran. Jumlah pengeluarannya selalu sama dengan realisasi proyek. */
+    private static function costs(array $projects): void
+    {
+        foreach (array_values($projects) as $i => $project) {
+            if (! $project->spent) {
+                continue;
+            }
+            $kind = in_array($project->name, self::SYSTEM_PROJECTS, true) ? 'sistem' : 'fisik';
+            $stamp = ['project_id' => $project->id, 'updated_at' => now()];
+            $split = function (int $total, array $shares): array {
+                $parts = array_map(fn (int $share) => intdiv($total * $share, 100_000_000) * 1_000_000, $shares);
+                $parts[array_key_last($parts)] += $total - array_sum($parts);
+
+                return $parts;
+            };
+
+            $plan = $split($project->budget, self::COST_PLAN[$kind]);
+            BudgetItem::insert(array_map(fn (string $category, int $amount) => $stamp + ['category' => $category, 'amount' => $amount, 'created_at' => $project->start_date], array_keys($plan), $plan));
+
+            $last = $project->end_date->min(today()->subDays(1 + $i % 7));
+            $days = (int) $project->start_date->diffInDays($last);
+            $amounts = $split($project->spent, array_column(self::COSTS[$kind], 2));
+            Expense::insert(array_map(function (array $cost, int $amount) use ($stamp, $project, $days, $i) {
+                $day = $project->start_date->copy()->addDays((int) round($days * $cost[3]));
+
+                return $stamp + ['user_id' => $project->manager_id, 'category' => $cost[0], 'note' => $cost[1], 'amount' => $amount, 'spent_on' => $day->toDateString(), 'created_at' => $day->setTime(16, 5 + $i)];
+            }, self::COSTS[$kind], $amounts));
+        }
+    }
+
+    /** proyek => [judul, kemungkinan, dampak, pemegang, status, penanganan]. Kemungkinan dan dampak: 1 rendah, 2 sedang, 3 tinggi. */
+    private const RISKS = [
+        'Gudang Distribusi Kariango' => [
+            ['Baja WF 300 terlambat tiba', 3, 3, 'rahmat', 'terjadi', 'Minta jadwal kirim tertulis dan siapkan pemasok cadangan untuk sisa kebutuhan.'],
+            ['Hujan menghentikan pemasangan atap', 2, 3, 'irfan', 'terbuka', 'Mulai dari bentang yang berdekatan supaya bisa cepat ditutup terpal.'],
+            ['Daya listrik PLN belum cukup saat serah terima', 2, 2, 'wulan', 'terbuka', 'Ajukan tambah daya sekarang dan siapkan genset sewaan.'],
+            ['Sengketa batas lahan sisi timur', 1, 3, 'rahmat', 'ditutup', 'Batas sudah diukur ulang bersama pemilik lahan sebelah.'],
+        ],
+        'Sistem Pelacakan Armada' => [['Sinyal hilang di rute pegunungan', 3, 2, 'irfan', 'terbuka', 'Pilih perangkat yang menyimpan data saat tidak ada sinyal.'], ['Pengemudi mencabut perangkat', 2, 2, 'wulan', 'terbuka', 'Pasang di tempat tertutup dan jelaskan tujuannya saat pelatihan.']],
+        'Pelebaran Jalan Akses Pelabuhan' => [
+            ['Pemindahan pipa air mundur lagi', 3, 3, 'andi', 'terjadi', 'Sepakati tanggal tertulis dengan pemilik pipa dan kerjakan segmen 1 lebih dulu.'],
+            ['Harga aspal naik', 2, 3, 'andi', 'terbuka', 'Kunci harga dengan pemasok sebelum pengaspalan dimulai.'],
+            ['Kemacetan memicu keluhan warga', 2, 2, 'mira', 'terbuka', 'Pasang jadwal pengalihan arus seminggu sebelumnya.'],
+        ],
+        'Perumahan Karyawan Tahap 1' => [['Sambungan listrik rumah terlambat', 2, 2, 'mira', 'ditutup', 'Permohonan diajukan sebelum atap selesai.']],
+        'Pabrik Campuran Aspal Maros' => [['Uji emisi pertama tidak lolos', 2, 3, 'suriani', 'terbuka', 'Lakukan uji awal bersama pemasok sebelum pemeriksaan resmi.'], ['Biaya kelistrikan melebihi rencana', 3, 2, 'suriani', 'terbuka', 'Minta tiga penawaran dan pakai kabel dari proyek lama.']],
+        'Jembatan Timbang Digital' => [['Alat angkat 25 ton tidak tersedia', 3, 3, 'jufri', 'terjadi', 'Sewa dari luar kota begitu tambahan anggaran disetujui.']],
+        'Aplikasi Booking Servis' => [['Bengkel tetap mencatat di buku', 2, 3, 'dedi', 'terbuka', 'Dampingi bengkel pertama selama dua minggu.']],
+        'Taman Rekreasi Karyawan' => [['Lahan dipakai lebih lama dari rencana', 2, 2, 'andi', 'terbuka', 'Tinjau tanggal pengosongan lahan setiap bulan.']],
+        'Renovasi Lobi Gedung Kantor' => [['Harga granit naik', 3, 3, 'nadia', 'terjadi', 'Ajukan tambahan anggaran dengan penawaran terendah dari tiga pemasok.'], ['Debu mengganggu kerja karyawan', 2, 1, 'bayu', 'terbuka', 'Kerjakan pemotongan di luar jam kantor.']],
+        'Pemeliharaan Turbin Unit 2' => [['Bantalan pengganti tidak pas', 1, 3, 'taufik', 'terbuka', 'Ukur poros sebelum bantalan lama dilepas.'], ['Debit air naik sebelum selesai', 2, 3, 'salma', 'terbuka', 'Pantau prakiraan hujan mingguan dan siapkan regu malam.']],
+        'Pembaruan Jaringan Kantor Cabang' => [['Layanan cabang terputus saat penggantian', 3, 2, 'rendi', 'terbuka', 'Pasang di luar jam layanan dan siapkan jaringan cadangan.'], ['Perangkat tertahan di pengiriman', 2, 2, 'fikri', 'terbuka', 'Kirim perangkat cabang jauh lebih dulu.']],
+        'Portal Layanan Karyawan' => [['Data karyawan antarunit tidak seragam', 3, 2, 'sinta', 'terbuka', 'Samakan format data dengan SDM tiap unit sebelum uji coba.']],
+        'Ruang Pamer Kendaraan Listrik' => [['Daya listrik kurang untuk pengisi cepat', 2, 3, 'vina', 'terbuka', 'Ajukan tambah daya sebelum pemasangan dimulai.']],
+        'Cabang OtoXpert Gowa' => [['Izin limbah oli terbit setelah pembukaan', 3, 3, 'sari', 'terbuka', 'Titipkan oli bekas ke pengelola berizin selama menunggu.']],
+        'Peremajaan Bus Cahaya Bone' => [['Suku cadang bus lama sulit didapat', 2, 3, 'fajar', 'terbuka', 'Pesan untuk enam bus sekaligus dan simpan cadangan.']],
+        'Penjadwalan Kapal Terpadu' => [['Data muatan terlambat diisi', 2, 2, 'hendra', 'terbuka', 'Sediakan pengisian dari ponsel di dermaga.']],
+        'Lini Produksi U-Ditch' => [['Biaya terus naik di atas anggaran', 3, 3, 'indah', 'terjadi', 'Hentikan pembelian yang belum mendesak dan ajukan perubahan anggaran.']],
+        'Klaster Hunian Baru Tahap 2' => [['Penjualan lebih lambat dari rencana', 2, 3, 'citra', 'terbuka', 'Bangun bertahap per sepuluh rumah sesuai pesanan.']],
+        'Pembaruan Dapur Ballroom' => [['Acara besar bertabrakan dengan pekerjaan', 2, 3, 'galih', 'terbuka', 'Kunci kalender acara sampai dapur selesai.']],
+        'Gudang Bahan Baku Smelter' => [['Tanah lunak di sisi selatan', 2, 3, 'arman', 'terbuka', 'Tambah titik uji tanah sebelum tiang dipancang.']],
+        'Pemantauan Debit Air Otomatis' => [['Sensor hanyut saat banjir', 2, 3, 'farid', 'terbuka', 'Pasang pelindung baja dan simpan satu sensor cadangan.']],
+        'Kajian Lingkungan Lokasi Bendungan' => [['Warga menolak lokasi', 2, 3, 'edi', 'terbuka', 'Libatkan tokoh desa sejak pertemuan pertama.']],
+        'Jalan Akses Lokasi Pembangkit' => [['Longsor di km 6', 2, 3, 'bagus', 'terbuka', 'Buat saluran air sebelum tebing dipotong.']],
+        'Laboratorium Sains Baru' => [['Alat praktik impor terlambat', 2, 2, 'laila', 'terbuka', 'Pakai alat pinjaman untuk semester pertama.']],
+        'Sistem Akademik Kampus' => [['Nilai lama tidak bisa dipindahkan', 2, 3, 'rizky', 'terbuka', 'Uji pemindahan dengan satu angkatan lebih dulu.']],
+        'Sumur Bersih 20 Desa' => [['Air tidak layak minum di beberapa desa', 2, 3, 'wahyuni', 'terbuka', 'Uji contoh air sebelum pengeboran dilanjutkan.']],
+    ];
+
+    private static function risks(array $projects, $people): void
+    {
+        foreach (self::RISKS as $name => $risks) {
+            $project = $projects[$name];
+            foreach ($risks as $n => [$title, $likelihood, $impact, $owner, $status, $mitigation]) {
+                $at = $project->start_date->copy()->addDays(3 + 4 * $n)->setTime(10, 15);
+                $risk = $project->risks()->forceCreate(['title' => $title, 'likelihood' => $likelihood, 'impact' => $impact, 'owner_id' => $people[$owner], 'status' => $status, 'mitigation' => $mitigation, 'created_at' => $at]);
+                $project->log($project->manager, 'risiko', "mencatat risiko $title", "{$risk->rating()}. Penanggung jawab {$risk->owner->name}", $at);
+            }
+        }
+    }
+
+    /** Kejadian beberapa hari terakhir: pengeluaran terbaru, undangan meeting, dan tugas yang segera dimulai. */
     private static function recentChanges(): void
     {
-        foreach (Project::where('status', ProjectStatus::Berjalan)->with('manager')->orderBy('id')->get() as $i => $project) {
-            $at = now()->subDays(1 + $i % 7)->setTime(16, 5 + $i);
-            $old = intdiv($project->spent * 94, 100_000_000) * 1_000_000;
-            $project->log($project->manager, 'anggaran', 'memperbarui realisasi', Present::rupiah($old).' menjadi '.Present::rupiah($project->spent), $at);
+        foreach (Project::where('status', ProjectStatus::Berjalan)->with('manager')->get() as $project) {
+            $expense = $project->expenses()->latest('spent_on')->first();
+            $project->log($project->manager, 'anggaran', 'mencatat pengeluaran', $expense->summary(), $expense->created_at);
         }
         $at = now()->subDay()->setTime(14, 0);
         foreach (CalendarEvent::with(['project', 'creator', 'attendees'])->whereBetween('starts_at', [now(), today()->addDays(4)])->get() as $event) {

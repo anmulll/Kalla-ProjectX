@@ -54,14 +54,13 @@ class HistoryTest extends TestCase
 
     public function test_every_change_of_the_manager_is_recorded(): void
     {
-        $project = $this->project(['spent' => 100]);
+        $project = $this->project();
         $manager = $project->manager;
         $member = $this->user(Role::Anggota);
         $this->actingAs($manager);
         $url = "/proyek/$project->id";
 
-        $this->patch("$url/realisasi", ['spent' => 250]);
-        $this->patch("$url/realisasi", ['spent' => 250]);
+        $this->post("$url/pengeluaran", ['category' => 'Material', 'amount' => 250, 'spent_on' => '2026-12-22', 'note' => 'Semen']);
         $this->post("$url/tim", ['user_id' => $member->id, 'duty' => 'Teknisi']);
         $form = ['phase' => 'Konstruksi', 'title' => 'Pondasi', 'assignee_id' => $member->id, 'start_date' => '2026-12-23', 'due_date' => '2026-12-30'];
         $this->post("$url/tugas", $form)->assertSessionHasNoErrors();
@@ -74,10 +73,10 @@ class HistoryTest extends TestCase
         $this->delete("$url/tugas/$task->id");
 
         $this->assertSame([
-            'memperbarui realisasi', "menambahkan $member->name ke tim", 'menambahkan tugas Pondasi', 'mengubah tugas Pondasi',
+            'mencatat pengeluaran', "menambahkan $member->name ke tim", 'menambahkan tugas Pondasi', 'mengubah tugas Pondasi',
             'menyelesaikan tugas Pondasi', 'membuka lagi tugas Pondasi', 'menambahkan dokumen Kontrak', 'menghapus dokumen Kontrak', 'menghapus tugas Pondasi',
         ], $this->texts($project));
-        $this->assertSame('Rp 100 menjadi Rp 250', $project->logs()->oldest('id')->value('detail'));
+        $this->assertSame("Rp 250 untuk Material, 22 Des 2026\nSemen", $project->logs()->oldest('id')->value('detail'));
         // Notifikasi tugas yang dihapus ikut hilang, supaya tidak menuju halaman yang tidak ada.
         $this->assertSame(["Anda masuk tim $project->name"], $this->titles($member));
 

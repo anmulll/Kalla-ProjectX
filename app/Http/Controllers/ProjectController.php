@@ -10,10 +10,13 @@ use App\Enums\TaskStatus;
 use App\Models\Approval;
 use App\Models\CalendarEvent;
 use App\Models\Document;
+use App\Models\Expense;
 use App\Models\Notice;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use App\Support\Curve;
+use App\Support\Forecast;
 use App\Support\Present;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,7 +37,7 @@ class ProjectController extends Controller
 
         $projects = Project::visibleTo($user)->withHealth()->with(['unit', 'manager', 'members'])
             ->withCount(['openFeedback', 'approvals as waiting_count' => fn ($q) => $q->where('status', ApprovalStatus::Menunggu)])
-            ->orderBy('name')->get()->loadMissing('tasks.assignee');
+            ->orderBy('name')->get()->loadMissing(['tasks.assignee', 'tasks.dependencies']);
         $meetings = CalendarEvent::visibleTo($user)->whereIn('project_id', $projects->modelKeys())
             ->where('type', 'meeting')->where('ends_at', '>=', now())->orderBy('starts_at')->get()
             ->unique('project_id')->keyBy('project_id');
@@ -66,7 +69,7 @@ class ProjectController extends Controller
         $answers = $user->can('answerFeedback', $project);
         $proposal = $project->approvals()->where('type', ApprovalType::ProyekBaru)->with('decider')->latest('id')->first();
 
-        $tasks = $project->tasks->load('assignee')->each(fn (Task $t) => $t->setRelation('project', $project));
+        $tasks = $project->tasks->load(['assignee', 'dependencies'])->each(fn (Task $t) => $t->setRelation('project', $project));
 
         $logs = $project->logs()->with('user')->latest()->latest('id');
         $logCount = (clone $logs)->count();
@@ -89,6 +92,17 @@ class ProjectController extends Controller
                 ->map(fn (CalendarEvent $e) => ['canUpdate' => $schedule && $e->created_by === $user->id] + Present::event($e->setRelation('project', null), $user)),
             'people' => $schedule && in_array($section, [null, 'meeting'], true) ? User::orderBy('name')->get()->map(Present::person(...)) : [],
             'canSchedule' => $schedule,
+            'budget' => [
+                'categories' => Expense::CATEGORIES,
+                'plan' => (object) $project->budgetItems()->pluck('amount', 'category')->all(),
+                'used' => (object) $project->expenses()->groupBy('category')->selectRaw('category, SUM(amount) as total')->pluck('total', 'category')->map(fn ($total) => (int) $total)->all(),
+                // Daftar lengkapnya hanya dikirim ke halamannya sendiri.
+                'expenses' => $section === 'anggaran' ? $project->expenses()->with('user')->latest('spent_on')->latest('id')->get()->map(Present::expense(...)) : [],
+            ],
+            'expenseCount' => $project->expenses()->count(),
+            'curve' => in_array($section, [null, 'timeline'], true) ? Curve::of($project) : [],
+            'forecast' => Forecast::of($project),
+            'risks' => $project->risks()->with('owner')->get()->map(Present::risk(...)),
             'pending' => $project->approvals()->where('status', ApprovalStatus::Menunggu)->pluck('type'),
             'candidates' => $manage && $section === 'tim'
                 ? User::whereIn('role', [Role::Manajer, Role::Anggota])->whereNotIn('id', $project->members->modelKeys())->orderBy('name')->get()->map(Present::person(...))
@@ -208,21 +222,6 @@ class ProjectController extends Controller
         }
 
         return back()->with('message', 'Manajer proyek diganti.');
-    }
-
-    public function updateSpent(Request $request, Project $project): RedirectResponse
-    {
-        Gate::authorize('manage', $project);
-        $old = $project->spent;
-        $project->fill($request->validate(['spent' => 'required|integer|min:0|max:1000000000000000']));
-        if ($project->isDirty('spent')) {
-            DB::transaction(function () use ($project, $old, $request) {
-                $project->save();
-                $project->log($request->user(), 'anggaran', 'memperbarui realisasi', Present::rupiah($old).' menjadi '.Present::rupiah($project->spent));
-            });
-        }
-
-        return back()->with('message', 'Realisasi anggaran diperbarui.');
     }
 
     public function complete(Request $request, Project $project): RedirectResponse

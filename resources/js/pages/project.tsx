@@ -1,23 +1,26 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { Check, CheckCircle2, MessageSquare, Printer, Users } from 'lucide-react';
+import { Check, CheckCircle2, Printer, ShieldCheck, Users } from 'lucide-react';
 import { useState } from 'react';
+import { CostList, ExpenseModal } from '../costs';
+import { Curve, curveNote } from '../curve';
 import { date, daysBetween, rupiah, rupiahShort, shortDate } from '../format';
 import { FeedbackForm } from '../feedback-form';
 import { EventModal } from '../event-modal';
-import { DocumentItem, FeedbackItem, FULL, GRID, isCurrent, isLate, LEFT, LogItem, MeetingItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, tomorrow, WIDE, type Document, type Feedback, type ProjectProps } from '../project-parts';
+import { DocumentItem, FeedbackItem, FULL, GRID, isCurrent, isLate, LEFT, LogItem, MeetingItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, TaskNote, tomorrow, WIDE, type Document, type Feedback, type ProjectProps } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
 import { ProposeModal } from '../propose-modal';
-import type { Approval, CalendarEvent, Person, Project, SharedProps, Task } from '../types';
+import { byUrgency, NoRisks, openRisks, RiskItem } from '../risks';
+import type { Approval, CalendarEvent, Delay, Person, Project, ProjectBudget, Risk, SharedProps, Task } from '../types';
 import { Avatar, Badge, Button, buttonClass, Card, ConfirmButton, Empty, Field, Figure, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, StepBar, StepLegend, taskStates } from '../ui';
 
 const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status' };
 
 /** Ringkasan satu proyek. Setiap kartu menampilkan yang terpenting dan menuju halaman detailnya. */
-export default function ProjectPage({ project, tasks, documents, feedback, meetings, logs, logCount, people, canSchedule, pending, canManage, canAnswer, nextStatuses, canResubmit, canAssignManager, managers, proposal }: ProjectProps) {
+export default function ProjectPage({ project, tasks, documents, feedback, meetings, logs, logCount, budget, curve, forecast, risks, people, canSchedule, pending, canManage, canAnswer, nextStatuses, canResubmit, canAssignManager, managers, proposal }: ProjectProps) {
     const { today, user } = usePage<SharedProps>().props;
-    const [modal, setModal] = useState<'change' | 'spent' | 'meeting' | 'resubmit' | 'manager' | null>(null);
+    const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'resubmit' | 'manager' | null>(null);
     const close = () => setModal(null);
     const allDone = tasks.length > 0 && tasks.every((t) => t.status === 'selesai');
 
@@ -66,15 +69,32 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
 
             {/* Satu grid untuk semua kartu, supaya garis kolom dan tinggi baris sama. dense mengisi tempat Timeline bila proyek belum punya tugas. */}
             <div className={GRID}>
-                <StateCard project={project} pending={pending} openFeedback={feedback.filter((f) => f.open).length} rejection={project.status === 'ditolak' ? proposal : null} />
+                <StateCard project={project} pending={pending} highRisks={openRisks(risks).filter((r) => r.level === 'tinggi').length} openFeedback={feedback.filter((f) => f.open).length} rejection={project.status === 'ditolak' ? proposal : null} />
                 <ProgressCard project={project} />
-                <BudgetCard project={project} onUpdate={canManage ? () => setModal('spent') : undefined} />
-                <ScheduleCard project={project} today={today} />
+                <BudgetCard project={project} />
+                <ScheduleCard project={project} today={today} expected={forecast.end} />
                 {tasks.length > 0 && <PhaseCard project={project} tasks={tasks} today={today} />}
                 <MeetingCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setModal('meeting') : undefined} />
-                <TaskCard project={project} tasks={tasks} today={today} />
+                {curve.length > 0 && (
+                    <Card
+                        title="Kurva-S"
+                        note={project.status === 'berjalan' && curveNote(curve)}
+                        className={WIDE}
+                        fill
+                        action={
+                            <SectionLink project={project} section="timeline">
+                                Lihat angkanya
+                            </SectionLink>
+                        }
+                    >
+                        <Curve points={curve} today={today} />
+                    </Card>
+                )}
+                <CostCard project={project} budget={budget} left={tasks.length === 0} onAdd={canManage ? () => setModal('expense') : undefined} />
+                <TaskCard project={project} tasks={tasks} delays={forecast.tasks} today={today} />
                 <TeamCard project={project} tasks={tasks} today={today} />
-                <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} tall={tasks.length === 0} />
+                <RiskCard project={project} risks={risks} />
+                <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />
                 <DocumentCard project={project} documents={documents} />
                 <Card
                     title="Riwayat"
@@ -102,17 +122,18 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
             {modal === 'change' && <ChangeModal project={project} pending={pending} types={canManage ? ['jadwal', 'anggaran', 'status'] : ['status']} nextStatuses={nextStatuses} onClose={close} />}
             {modal === 'manager' && <ManagerModal project={project} managers={managers} onClose={close} />}
             {modal === 'resubmit' && <ProposeModal managers={managers} picksManager={user!.role === 'kepala_unit'} draft={{ ...project, reason: proposal?.reason ?? '' }} onClose={close} />}
-            {modal === 'spent' && <SpentModal project={project} onClose={close} />}
+            {modal === 'expense' && <ExpenseModal project={project} categories={budget.categories} today={today} onClose={close} />}
             {modal === 'meeting' && <EventModal project={project} people={people} on={tomorrow(today)} onClose={close} />}
         </>
     );
 }
 
 /** rejection: catatan penolakan, untuk proyek yang ditolak. */
-function StateCard({ project, pending, openFeedback, rejection }: { project: ProjectProps['project']; pending: Approval['type'][]; openFeedback: number; rejection: ProjectProps['proposal'] }) {
+function StateCard({ project, pending, highRisks, openFeedback, rejection }: { project: ProjectProps['project']; pending: Approval['type'][]; highRisks: number; openFeedback: number; rejection: ProjectProps['proposal'] }) {
     const notes = [
         project.blocked > 0 && (['warning', `${project.blocked} tugas terhambat`] as const),
         project.overBudget && (['danger', 'Melebihi anggaran'] as const),
+        highRisks > 0 && (['danger', `${highRisks} risiko tinggi`] as const),
         ...pending.map((type) => ['info', `${PENDING[type]} menunggu`] as const),
         openFeedback > 0 && (['warning', `${openFeedback} feedback belum ditindaklanjuti`] as const),
     ].filter((n) => !!n);
@@ -157,8 +178,7 @@ function ProgressCard({ project }: { project: Project }) {
     );
 }
 
-/** onUpdate hanya ada bila pengguna boleh memperbarui realisasi. */
-function BudgetCard({ project, onUpdate }: { project: Project; onUpdate?: () => void }) {
+function BudgetCard({ project }: { project: Project }) {
     const value = Math.round((project.spent / project.budget) * 100);
     const left = project.budget - project.spent;
     return (
@@ -169,17 +189,13 @@ function BudgetCard({ project, onUpdate }: { project: Project; onUpdate?: () => 
                     {rupiahShort(project.spent)} dari {rupiahShort(project.budget)}
                 </p>
                 <p className={clsx('mt-1', left < 0 && 'text-destructive-text')}>{left < 0 ? `Lebih ${rupiahShort(-left)}` : `Sisa ${rupiahShort(left)}`}</p>
-                {onUpdate && (
-                    <button type="button" onClick={onUpdate} className="-mb-2 rounded-md py-2 font-medium text-primary-text underline-offset-4 hover:underline">
-                        Perbarui realisasi
-                    </button>
-                )}
             </div>
         </Figure>
     );
 }
 
-function ScheduleCard({ project, today }: { project: Project; today: string }) {
+/** expected: perkiraan selesai yang lewat tenggat, dihitung dari tugas yang saling menunggu. */
+function ScheduleCard({ project, today, expected }: { project: Project; today: string; expected: string | null }) {
     const running = project.status === 'berjalan';
     const left = daysBetween(today, project.end);
     const length = daysBetween(project.start, project.end);
@@ -190,6 +206,11 @@ function ScheduleCard({ project, today }: { project: Project; today: string }) {
                 {running && <Progress value={passed} tone={left < 0 ? 'danger' : 'info'} label="Waktu terpakai" className="mb-3" />}
                 <p className="text-secondary-foreground">Mulai {date(project.start)}</p>
                 <p className="mt-1 text-secondary-foreground">Tenggat {date(project.end)}</p>
+                {expected && (
+                    <p className="mt-1 font-semibold text-destructive-text">
+                        Perkiraan selesai {shortDate(expected)}, lewat {daysBetween(project.end, expected)} hari
+                    </p>
+                )}
             </div>
         </Figure>
     );
@@ -249,7 +270,7 @@ function PhaseCard({ project, tasks, today }: { project: Project; tasks: Task[];
 
 const SHOWN = 5;
 
-function TaskCard({ project, tasks, today }: { project: Project; tasks: Task[]; today: string }) {
+function TaskCard({ project, tasks, delays, today }: { project: Project; tasks: Task[]; delays: Record<number, Delay>; today: string }) {
     const count = (status: Task['status']) => tasks.filter((t) => t.status === status).length;
     const note = (['terhambat', 'berjalan', 'belum', 'selesai'] as const).flatMap((s) => (count(s) ? `${count(s)} ${taskStates[s].label.toLowerCase()}` : [])).join(', ');
     // Yang lewat tenggat, lalu terhambat, lalu berjalan, lalu belum mulai.
@@ -274,7 +295,7 @@ function TaskCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
                             <div className="min-w-0">
                                 <TaskLink task={t} />
                                 <p className="text-xs text-caption-foreground">{t.assignee}</p>
-                                {t.reason && <p className="mt-1 text-xs text-warning-soft-foreground">Terhambat: {t.reason}</p>}
+                                <TaskNote task={t} delay={delays[t.id]} />
                             </div>
                             <p className={clsx('text-xs tabular-nums', isLate(t, today) ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>
                                 Tenggat {shortDate(t.due)}
@@ -364,13 +385,12 @@ function TeamCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
     );
 }
 
-/** tall: setinggi Tim dan Dokumen di sebelahnya, untuk proyek tanpa Timeline. */
-function FeedbackCard({ project, feedback, canAnswer, tall }: { project: Project; feedback: Feedback[]; canAnswer: boolean; tall: boolean }) {
+function FeedbackCard({ project, feedback, canAnswer }: { project: Project; feedback: Feedback[]; canAnswer: boolean }) {
     const [writing, setWriting] = useState(false);
     return (
         <Card
             title="Feedback"
-            className={clsx(LEFT, tall && 'xl:row-span-2')}
+            className={LEFT}
             footer={writing ? <FeedbackForm projectId={project.id} onCancel={() => setWriting(false)} onSent={() => setWriting(false)} /> : <Button onClick={() => setWriting(true)}>Beri feedback</Button>}
             note={feedback.length > 0 && `${feedback.length} pesan`}
             flush
@@ -386,10 +406,56 @@ function FeedbackCard({ project, feedback, canAnswer, tall }: { project: Project
                         <FeedbackItem key={f.id} feedback={f} answerUrl={canAnswer ? `/proyek/${project.id}/feedback` : undefined} />
                     ))}
                 </ul>
-            ) : tall ? (
-                <Empty icon={MessageSquare} title="Belum ada feedback" />
             ) : (
                 <p className="border-t border-border-faint px-5 py-4 text-caption-foreground sm:px-6">Belum ada feedback. Pesan untuk tim proyek akan muncul di sini.</p>
+            )}
+        </Card>
+    );
+}
+
+/** onAdd hanya ada bila pengguna boleh mencatat pengeluaran. left: proyek tanpa tugas belum punya Kurva-S, jadi kartu ini berpasangan dengan tim. */
+function CostCard({ project, budget, left, onAdd }: { project: Project; budget: ProjectBudget; left: boolean; onAdd?: () => void }) {
+    return (
+        <Card
+            title="Rincian anggaran"
+            className={left ? LEFT : RIGHT}
+            footer={onAdd && <Button onClick={onAdd}>Catat pengeluaran</Button>}
+            flush
+            action={
+                <SectionLink project={project} section="anggaran">
+                    Lihat pengeluaran
+                </SectionLink>
+            }
+        >
+            <CostList project={project} budget={budget} />
+        </Card>
+    );
+}
+
+function RiskCard({ project, risks }: { project: Project; risks: Risk[] }) {
+    const open = byUrgency(openRisks(risks));
+    return (
+        <Card
+            title="Risiko"
+            className={FULL}
+            note={open.length > 0 && `${open.length} terbuka`}
+            flush
+            action={
+                <SectionLink project={project} section="risiko">
+                    Lihat semua risiko
+                </SectionLink>
+            }
+        >
+            {open.length ? (
+                <ul>
+                    {open.slice(0, 3).map((r) => (
+                        <RiskItem key={r.id} risk={r} />
+                    ))}
+                </ul>
+            ) : risks.length ? (
+                <Empty icon={ShieldCheck} title="Semua risiko sudah ditutup" />
+            ) : (
+                <NoRisks />
             )}
         </Card>
     );
@@ -399,7 +465,8 @@ function DocumentCard({ project, documents }: { project: Project; documents: Doc
     return (
         <Card
             title="Dokumen"
-            className={RIGHT}
+            // Di tablet kartu ini tidak berpasangan, jadi memakai satu baris penuh.
+            className={clsx(RIGHT, 'md:max-xl:col-span-6')}
             note={documents.length > 0 && `${documents.length} tautan`}
             flush
             action={
@@ -522,28 +589,6 @@ function ManagerModal({ project, managers, onClose }: { project: ProjectProps['p
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing}>
                     Ganti manajer
-                </FormActions>
-            </form>
-        </Modal>
-    );
-}
-
-function SpentModal({ project, onClose }: { project: Project; onClose: () => void }) {
-    const form = useForm({ spent: String(project.spent) });
-    return (
-        <Modal title="Perbarui realisasi" onClose={onClose}>
-            <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    form.patch(`/proyek/${project.id}/realisasi`, { preserveScroll: true, onSuccess: onClose });
-                }}
-            >
-                <Field label="Total yang sudah terpakai" error={form.errors.spent} hint={`Anggaran ${rupiah(project.budget)}`}>
-                    {(p) => <MoneyInput {...p} required value={form.data.spent} onValue={(v) => form.setData('spent', v)} />}
-                </Field>
-                <FormActions onCancel={onClose} busy={form.processing}>
-                    Simpan realisasi
                 </FormActions>
             </form>
         </Modal>

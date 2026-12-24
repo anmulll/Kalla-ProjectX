@@ -1,20 +1,23 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { ArrowLeft, MessageSquare, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { daysBetween, shortDate } from '../format';
+import { CostList, ExpenseModal, PlanModal } from '../costs';
+import { Curve, curveNote } from '../curve';
+import { date, daysBetween, rupiah, shortDate } from '../format';
 import { FeedbackForm } from '../feedback-form';
 import { DocumentModal } from '../document-modal';
 import { EventModal } from '../event-modal';
-import { DocumentItem, FeedbackItem, isCurrent, LogItem, MeetingItem, meetingUrl, NavPill, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, TaskLink, taskUrl, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
+import { DocumentItem, FeedbackItem, isCurrent, LogItem, MeetingItem, meetingUrl, NavPill, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, TaskLink, TaskNote, taskUrl, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
+import { byUrgency, NoRisks, openRisks, RiskItem, RiskModal } from '../risks';
 import { TaskModal } from '../task-modal';
 import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
-import type { CalendarEvent, Member, Person, Project, ProjectLog, SharedProps, Task } from '../types';
+import type { CalendarEvent, Delay, Expense, Member, Person, Project, ProjectBudget, ProjectLog, Risk, SharedProps, Task } from '../types';
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, PageHeader, Pill, taskStates } from '../ui';
 
 /** Halaman detail satu bagian proyek: /proyek/22/tugas dan seterusnya. */
-export default function ProjectSection({ section, project, tasks, documents, feedback, meetings, logs, logCount, people, canSchedule, candidates, kinds, canManage, canAnswer }: ProjectProps & { section: Section }) {
+export default function ProjectSection({ section, project, tasks, documents, feedback, meetings, logs, logCount, budget, expenseCount, curve, forecast, risks, people, canSchedule, candidates, kinds, canManage, canAnswer }: ProjectProps & { section: Section }) {
     const { today } = usePage<SharedProps>().props;
     const [modal, setModal] = useState<'task' | 'document' | Task | null>(null);
     const [meeting, setMeeting] = useState<string | CalendarEvent | null>(null);
@@ -29,6 +32,8 @@ export default function ProjectSection({ section, project, tasks, documents, fee
         tugas: ['Tugas', tasks.length],
         meeting: ['Meeting', meetings.length],
         tim: ['Tim', project.team.length],
+        anggaran: ['Anggaran', expenseCount],
+        risiko: ['Risiko', openRisks(risks).length],
         dokumen: ['Dokumen', documents.length],
         feedback: ['Feedback', feedback.length],
         riwayat: ['Riwayat', logCount],
@@ -52,10 +57,21 @@ export default function ProjectSection({ section, project, tasks, documents, fee
                 ))}
             </nav>
 
-            {section === 'timeline' && <TimelineCard project={project} tasks={tasks} today={today} action={addTask} />}
-            {section === 'tugas' && <TasksCard project={project} tasks={tasks} today={today} canManage={canManage} action={addTask} onEdit={setModal} />}
+            {section === 'timeline' && (
+                <div className="space-y-4">
+                    <TimelineCard project={project} tasks={tasks} delays={forecast.tasks} today={today} action={addTask} />
+                    {curve.length > 0 && (
+                        <Card title="Kurva-S" note={project.status === 'berjalan' && curveNote(curve)}>
+                            <Curve points={curve} today={today} table />
+                        </Card>
+                    )}
+                </div>
+            )}
+            {section === 'tugas' && <TasksCard project={project} tasks={tasks} delays={forecast.tasks} today={today} canManage={canManage} action={addTask} onEdit={setModal} />}
             {section === 'meeting' && <MeetingsCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setMeeting(tomorrow(today)) : undefined} onEdit={setMeeting} />}
             {section === 'tim' && <TeamCard project={project} tasks={tasks} today={today} candidates={candidates} canManage={canManage} />}
+            {section === 'anggaran' && <BudgetCards project={project} budget={budget} today={today} canManage={canManage} />}
+            {section === 'risiko' && <RisksCard project={project} risks={risks} canManage={canManage} />}
             {section === 'dokumen' && <DocumentsCard project={project} documents={documents} canManage={canManage} onAdd={() => setModal('document')} />}
             {section === 'feedback' && <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />}
 
@@ -63,24 +79,26 @@ export default function ProjectSection({ section, project, tasks, documents, fee
 
             {meeting && <EventModal project={project} people={people} on={meeting} onClose={() => setMeeting(null)} />}
             {modal === 'document' && <DocumentModal url={`/proyek/${project.id}/dokumen`} kinds={kinds} onClose={close} />}
-            {modal === 'task' && <TaskModal project={project} members={project.team} phases={phasesOf(tasks)} onClose={close} />}
-            {modal && typeof modal === 'object' && <TaskModal project={project} members={project.team} phases={phasesOf(tasks)} task={modal} onClose={close} />}
+            {modal === 'task' && <TaskModal project={project} members={project.team} phases={phasesOf(tasks)} others={tasks} onClose={close} />}
+            {modal && typeof modal === 'object' && <TaskModal project={project} members={project.team} phases={phasesOf(tasks)} others={tasks} task={modal} onClose={close} />}
         </>
     );
 }
 
-function TimelineCard({ project, tasks, today, action }: { project: Project; tasks: Task[]; today: string; action: ReactNode }) {
+function TimelineCard({ project, tasks, delays, today, action }: { project: Project; tasks: Task[]; delays: Record<number, Delay>; today: string; action: ReactNode }) {
     const bar = (t: Task): Bar => {
+        const delay = delays[t.id];
         const late = t.status !== 'selesai' && t.due < today;
         const state = taskStates[t.status];
         return {
             id: t.id,
             label: t.title,
-            note: `${t.assignee}, ${late ? `lewat ${daysBetween(t.due, today)} hari` : state.label.toLowerCase()}`,
+            note: `${t.assignee}, ${late ? `lewat ${daysBetween(t.due, today)} hari` : state.label.toLowerCase()}${delay ? `, perkiraan mundur ${delay.days} hari` : ''}`,
             start: t.start,
             end: t.due,
             tone: state.tone,
             state: state.label,
+            tip: t.status !== 'selesai' && t.waitingFor.length ? `${state.label}, menunggu ${t.waitingFor.join(', ')}` : undefined,
             progress: t.status === 'selesai' ? 100 : 0,
             lateSince: late ? t.due : undefined,
             alert: t.reason,
@@ -94,7 +112,7 @@ function TimelineCard({ project, tasks, today, action }: { project: Project; tas
     );
 }
 
-function TasksCard({ project, tasks, today, canManage, action, onEdit }: { project: Project; tasks: Task[]; today: string; canManage: boolean; action: ReactNode; onEdit: (t: Task) => void }) {
+function TasksCard({ project, tasks, delays, today, canManage, action, onEdit }: { project: Project; tasks: Task[]; delays: Record<number, Delay>; today: string; canManage: boolean; action: ReactNode; onEdit: (t: Task) => void }) {
     return (
         <Card title="Tugas" action={action} flush>
             {tasks.length ? (
@@ -108,7 +126,7 @@ function TasksCard({ project, tasks, today, canManage, action, onEdit }: { proje
                                     <p className="text-xs text-caption-foreground">
                                         {t.phase}, {t.assignee}
                                     </p>
-                                    {t.reason && <p className="mt-1 text-xs text-warning-soft-foreground">Terhambat: {t.reason}</p>}
+                                    <TaskNote task={t} delay={delays[t.id]} />
                                 </div>
                                 <p className={clsx('text-xs tabular-nums', late ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>
                                     {shortDate(t.start)} – {shortDate(t.due)}
@@ -307,7 +325,7 @@ function MeetingsCard({ project, meetings, today, onAdd, onEdit }: { project: Pr
     );
 }
 
-const LOG_KINDS: Record<ProjectLog['kind'], string> = { pengajuan: 'Pengajuan', status: 'Status', anggaran: 'Realisasi', tugas: 'Tugas', meeting: 'Meeting', tim: 'Tim', dokumen: 'Dokumen', feedback: 'Feedback' };
+const LOG_KINDS: Record<ProjectLog['kind'], string> = { pengajuan: 'Pengajuan', status: 'Status', anggaran: 'Anggaran', tugas: 'Tugas', meeting: 'Meeting', tim: 'Tim', dokumen: 'Dokumen', feedback: 'Feedback', risiko: 'Risiko' };
 
 function HistoryCard({ logs }: { logs: ProjectLog[] }) {
     const [kind, setKind] = useState<ProjectLog['kind'] | null>(null);
@@ -337,6 +355,134 @@ function HistoryCard({ logs }: { logs: ProjectLog[] }) {
             ) : (
                 <NoLogs />
             )}
+        </Card>
+    );
+}
+
+const EXPENSES = 20;
+
+function BudgetCards({ project, budget, today, canManage }: { project: Project; budget: ProjectBudget; today: string; canManage: boolean }) {
+    const [modal, setModal] = useState<'plan' | 'add' | Expense | null>(null);
+    const [category, setCategory] = useState<string | null>(null);
+    const [all, setAll] = useState(false);
+    const close = () => setModal(null);
+    const used = budget.categories.filter((c) => budget.expenses.some((e) => e.category === c));
+    const list = budget.expenses.filter((e) => !category || e.category === category);
+    return (
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <Card
+                title="Rincian anggaran"
+                note={`${Math.round((project.spent / project.budget) * 100)}% terpakai`}
+                flush
+                footer={canManage && <Button onClick={() => setModal('plan')}>Atur rincian</Button>}
+            >
+                <CostList project={project} budget={budget} />
+            </Card>
+            <Card
+                title="Pengeluaran"
+                note={budget.expenses.length > 0 && `${budget.expenses.length} catatan`}
+                flush
+                action={
+                    canManage && (
+                        <Button variant="outline" onClick={() => setModal('add')}>
+                            <Plus /> Catat pengeluaran
+                        </Button>
+                    )
+                }
+            >
+                {used.length > 1 && (
+                    <div role="group" aria-label="Saring pengeluaran" className="flex flex-wrap gap-2 px-5 pb-4 sm:px-6">
+                        <Pill on={!category} count={budget.expenses.length} onClick={() => setCategory(null)}>
+                            Semua
+                        </Pill>
+                        {used.map((c) => (
+                            <Pill key={c} on={category === c} count={budget.expenses.filter((e) => e.category === c).length} onClick={() => setCategory(category === c ? null : c)}>
+                                {c}
+                            </Pill>
+                        ))}
+                    </div>
+                )}
+                {list.length ? (
+                    <ul>
+                        {list.slice(0, all ? undefined : EXPENSES).map((e) => (
+                            <li key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border-faint px-5 py-3 sm:px-6">
+                                <div className="min-w-0 flex-1 basis-48">
+                                    <p className="font-medium break-words">{e.note}</p>
+                                    <p className="text-xs text-caption-foreground">
+                                        {e.category}, {date(e.date)}, dicatat {e.user}
+                                    </p>
+                                </div>
+                                <p className="font-semibold tabular-nums">{rupiah(e.amount)}</p>
+                                {canManage && (
+                                    <div className="flex gap-1">
+                                        <Button variant="ghost" icon aria-label={`Ubah ${e.note}`} onClick={() => setModal(e)}>
+                                            <Pencil />
+                                        </Button>
+                                        <ConfirmButton variant="ghost" icon aria-label={`Hapus ${e.note}`} url={`/proyek/${project.id}/pengeluaran/${e.id}`} title="Hapus pengeluaran?" body={`"${e.note}" sebesar ${rupiah(e.amount)} tidak lagi dihitung dalam realisasi proyek.`} confirm="Hapus pengeluaran">
+                                            <Trash2 />
+                                        </ConfirmButton>
+                                    </div>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <Empty icon={Receipt} title="Belum ada pengeluaran">
+                        Setiap pengeluaran yang dicatat manajer proyek langsung menambah realisasi.
+                    </Empty>
+                )}
+                {list.length > EXPENSES && (
+                    <div className="border-t border-border-faint px-5 py-2 sm:px-6">
+                        <Button variant="ghost" className="w-full text-xs" aria-expanded={all} onClick={() => setAll(!all)}>
+                            {all ? 'Tampilkan lebih sedikit' : `Tampilkan ${list.length - EXPENSES} pengeluaran lainnya`}
+                        </Button>
+                    </div>
+                )}
+            </Card>
+            {modal === 'plan' && <PlanModal project={project} budget={budget} onClose={close} />}
+            {modal === 'add' && <ExpenseModal project={project} categories={budget.categories} today={today} onClose={close} />}
+            {modal && typeof modal === 'object' && <ExpenseModal project={project} categories={budget.categories} today={today} expense={modal} onClose={close} />}
+        </div>
+    );
+}
+
+function RisksCard({ project, risks, canManage }: { project: Project; risks: Risk[]; canManage: boolean }) {
+    const [modal, setModal] = useState<'add' | Risk | null>(null);
+    const open = openRisks(risks).length;
+    return (
+        <Card
+            title="Risiko"
+            note={risks.length > 0 && [open && `${open} terbuka`, risks.length > open && `${risks.length - open} ditutup`].filter(Boolean).join(', ')}
+            flush
+            action={
+                canManage && (
+                    <Button variant="outline" onClick={() => setModal('add')}>
+                        <Plus /> Tambah risiko
+                    </Button>
+                )
+            }
+        >
+            {risks.length ? (
+                <ul>
+                    {byUrgency(risks).map((r) => (
+                        <RiskItem key={r.id} risk={r}>
+                            {canManage && (
+                                <>
+                                    <Button variant="ghost" icon aria-label={`Ubah ${r.title}`} onClick={() => setModal(r)}>
+                                        <Pencil />
+                                    </Button>
+                                    <ConfirmButton variant="ghost" icon aria-label={`Hapus ${r.title}`} url={`/proyek/${project.id}/risiko/${r.id}`} title="Hapus risiko?" body={`"${r.title}" akan hilang dari daftar. Bila sudah tidak mungkin terjadi, risikonya bisa ditutup saja supaya tetap tercatat.`} confirm="Hapus risiko">
+                                        <Trash2 />
+                                    </ConfirmButton>
+                                </>
+                            )}
+                        </RiskItem>
+                    ))}
+                </ul>
+            ) : (
+                <NoRisks />
+            )}
+            {modal && <RiskModal project={project} members={project.team} risk={modal === 'add' ? undefined : modal} onClose={() => setModal(null)} />}
         </Card>
     );
 }

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Task extends Model
 {
@@ -52,6 +53,24 @@ class Task extends Model
     public function documents(): BelongsToMany
     {
         return $this->belongsToMany(Document::class);
+    }
+
+    /** Tugas yang harus selesai sebelum tugas ini dimulai. */
+    public function dependencies(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'task_dependencies', 'task_id', 'depends_on_id')->orderBy('tasks.due_date')->orderBy('tasks.id');
+    }
+
+    /** Tugas yang menunggu tugas ini. */
+    public function dependents(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'task_dependencies', 'depends_on_id', 'task_id')->orderBy('tasks.start_date')->orderBy('tasks.id');
+    }
+
+    /** Judul tugas yang ditunggu dan belum selesai. */
+    public function waitingFor(): Collection
+    {
+        return $this->dependencies->where('status', '!=', TaskStatus::Selesai)->pluck('title')->values();
     }
 
     public function log(User $by, string $type, ?string $body = null, ?TaskStatus $status = null): void
