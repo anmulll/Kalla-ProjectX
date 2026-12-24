@@ -64,10 +64,7 @@ class ProjectController extends Controller
             'section' => $section,
             'project' => Present::project($project) + ['description' => $project->description, 'managerId' => $project->manager_id],
             'tasks' => $tasks->map(fn (Task $t) => Present::task($t, $user)),
-            'documents' => $project->documents->sortByDesc('id')->values()->map(fn (Document $d) => [
-                'id' => $d->id, 'name' => $d->name, 'kind' => $d->kind, 'url' => $d->url,
-                'adder' => $d->adder->name, 'at' => $d->created_at->format('Y-m-d H:i'),
-            ]),
+            'documents' => $project->documents->sortByDesc('id')->values()->map(Present::document(...)),
             'feedback' => $project->feedback->sortByDesc('id')->values()->map(fn ($f) => [
                 'id' => $f->id, 'body' => $f->body, 'author' => $f->author->name,
                 'role' => $f->author->role->label(), 'at' => $f->created_at->format('Y-m-d H:i'),

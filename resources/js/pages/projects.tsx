@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { Banknote, CalendarClock, FolderKanban, LayoutGrid, ListChecks, Plus, Rows3, Search, SearchX, Users, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { date, dueIn, rupiahShort, time } from '../format';
+import { TaskLink } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
 import type { Person, Project, SharedProps, Task } from '../types';
 import { AvatarStack, Badge, Button, Card, Empty, Field, FormActions, Modal, MoneyInput, PageHeader, Pill, projectState, StepBar, StepLegend, teamLabel } from '../ui';
@@ -210,7 +211,7 @@ function ProjectCard({ project: p, today }: { project: Listed; today: string }) 
                         {p.next.map((t) => (
                             <li key={t.id} className="flex items-center justify-between gap-3 border-b border-border-faint py-2.5">
                                 <div className="min-w-0">
-                                    <p className="font-medium">{t.title}</p>
+                                    <TaskLink task={t} />
                                     <p className="text-xs text-caption-foreground">
                                         {t.assignee}, <span className={clsx(t.due < today && 'font-semibold text-destructive-text')}>{dueIn(today, t.due).toLowerCase()}</span>
                                     </p>

@@ -4,6 +4,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'l
 import { useState } from 'react';
 import { EventModal } from '../event-modal';
 import { dayNumber, fromDayNumber, longDate, monthName, time } from '../format';
+import { taskUrl } from '../project-parts';
 import type { CalendarEvent, Person, SharedProps, Task } from '../types';
 import { Badge, Button, Card, ConfirmButton, Empty, LinkButton, Modal, PageHeader, type Tone } from '../ui';
 
@@ -202,7 +203,9 @@ function DayItems({ day, onEdit }: { day: Day; onEdit: (event: CalendarEvent) =>
             {day.deadlines.map((t) => (
                 <li key={`t${t.id}`}>
                     <Badge tone="warning">Tenggat tugas</Badge>
-                    <p className="mt-1.5 font-semibold">{t.title}</p>
+                    <Link href={taskUrl(t)} className="mt-1.5 block w-fit font-semibold underline-offset-4 hover:underline">
+                        {t.title}
+                    </Link>
                     <p className="text-caption-foreground">
                         {t.assignee},{' '}
                         <Link href={`/proyek/${t.projectId}`} className="text-primary-text underline-offset-4 hover:underline">

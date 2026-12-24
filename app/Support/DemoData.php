@@ -9,10 +9,14 @@ use App\Enums\Role;
 use App\Enums\TaskStatus;
 use App\Models\CalendarEvent;
 use App\Models\Project;
+use App\Models\Task;
+use App\Models\TaskFile;
+use App\Models\TaskLog;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -360,6 +364,22 @@ class DemoData
         'Sumur Bersih 20 Desa' => ['wahyuni' => 'Pendamping desa'],
     ];
 
+    /** judul tugas => deskripsi, untuk proyek yang dipakai di alur demo. */
+    private const DESCRIPTIONS = [
+        'Survei lokasi dan pengukuran' => "Ukur batas lahan dan kontur tanah sebagai dasar gambar kerja.\n\nHasil yang diharapkan: peta kontur dan titik batas lahan.",
+        'Pengurusan izin bangunan' => "Siapkan berkas dan urus izin bangunan sampai terbit.\n\nHasil yang diharapkan: salinan izin yang sudah ditandatangani.",
+        'Pekerjaan pondasi' => "Galian, pembesian, dan pengecoran pondasi seluruh bangunan.\n\nHasil yang diharapkan: laporan uji beton dan foto setiap titik pondasi.",
+        'Pemasangan rangka baja' => "Pasang kolom, balok, dan rangka atap baja sesuai gambar kerja.\n\nHasil yang diharapkan: foto setiap bentang yang terpasang dan berita acara pemeriksaan sambungan.",
+        'Pemasangan atap dan dinding' => "Pasang penutup atap dan panel dinding setelah rangka baja dinyatakan selesai.\n\nHasil yang diharapkan: foto hasil pemasangan dan catatan uji kebocoran.",
+        'Instalasi listrik dan penerangan' => "Tarik kabel, pasang panel, dan pasang lampu di area gudang dan kantor.\n\nHasil yang diharapkan: hasil uji instalasi.",
+        'Pemasangan rak dan dok muat' => "Pasang rak penyimpanan dan dok muat sesuai denah.\n\nHasil yang diharapkan: foto hasil dan catatan uji beban rak.",
+        'Uji fungsi dan serah terima' => "Periksa semua fungsi gudang bersama unit pengguna, lalu serahkan.\n\nHasil yang diharapkan: berita acara serah terima yang ditandatangani.",
+        'Pemasangan GPS di 20 truk' => "Pasang dan uji perangkat GPS di 20 truk pertama.\n\nHasil yang diharapkan: daftar truk beserta foto perangkat yang terpasang.",
+        'Peta posisi armada' => "Tampilkan posisi semua truk di satu peta.\n\nHasil yang diharapkan: tangkapan layar peta dengan data truk yang sudah terpasang GPS.",
+        'Galian dan timbunan segmen 2' => "Galian dan timbunan badan jalan segmen 2.\n\nHasil yang diharapkan: foto progres dan hasil uji kepadatan.",
+        'Lapis pondasi agregat' => "Hampar dan padatkan lapis pondasi agregat.\n\nHasil yang diharapkan: hasil uji kepadatan setiap segmen.",
+    ];
+
     /** Alamat email semua akun contoh, yang bisa dimasuki tanpa kata sandi saat mode demo. */
     public static function emails(): array
     {
@@ -390,11 +410,14 @@ class DemoData
     /** Mengembalikan proyek dan kalender. Akun tidak disentuh supaya presenter tetap masuk. */
     public static function reset(): void
     {
+        $oldFiles = Storage::directories('bukti');
         DB::transaction(function () {
             CalendarEvent::query()->delete();
             Project::query()->delete();
             self::fill();
         });
+        // Setelah transaksi, supaya berkas tidak hilang bila pengisian gagal.
+        array_map(Storage::deleteDirectory(...), $oldFiles);
     }
 
     private static function fill(): void
@@ -426,6 +449,7 @@ class DemoData
         self::conversation($projects, $people);
         self::events($projects, $people, $day);
         self::progressMeetings($projects);
+        self::taskDetails();
     }
 
     private static function approvals(array $projects, $people, callable $day): void
@@ -508,6 +532,65 @@ class DemoData
                 'starts_at' => $start, 'ends_at' => $start->copy()->addMinutes($minutes),
             ])->attendees()->attach(collect($attendees)->push($creator)->map(fn ($key) => $people[$key]));
         }
+    }
+
+    /** Deskripsi, riwayat, bukti, dan dokumen tugas, disusun dari keadaan tugasnya. Tugas yang sudah punya riwayat dilewati. */
+    public static function taskDetails(): void
+    {
+        foreach (Task::with(['project.documents', 'assignee'])->whereDoesntHave('logs')->get() as $task) {
+            if (! $task->description && isset(self::DESCRIPTIONS[$task->title])) {
+                $task->update(['description' => self::DESCRIPTIONS[$task->title]]);
+            }
+            $contract = $task->project->documents->firstWhere('name', 'Kerangka acuan kerja');
+            if ($contract) {
+                $task->documents()->syncWithoutDetaching([$contract->id]);
+            }
+            if ($task->status === TaskStatus::Belum) {
+                continue;
+            }
+
+            $log = fn ($at, array $row) => TaskLog::forceCreate($row + ['task_id' => $task->id, 'user_id' => $task->assignee_id, 'created_at' => $at->min(now()), 'updated_at' => now()]);
+            $start = $task->start_date->copy()->setTime(8, 0);
+            $log($start, ['type' => 'status', 'status' => TaskStatus::Berjalan]);
+
+            if ($task->status === TaskStatus::Terhambat) {
+                $since = $start->copy()->addDays((int) ceil($start->diffInDays(now()) / 2));
+                $log($since, ['type' => 'status', 'status' => TaskStatus::Terhambat, 'body' => $task->blocked_reason]);
+                TaskLog::forceCreate(['task_id' => $task->id, 'user_id' => $task->project->manager_id, 'type' => 'catatan', 'body' => 'Tolong kabari di sini setiap ada perkembangan.', 'created_at' => $since->copy()->addHours(2)->min(now()), 'updated_at' => now()]);
+            }
+            if ($task->status === TaskStatus::Selesai) {
+                $end = $task->due_date->copy()->setTime(15, 0);
+                $name = "Laporan hasil $task->title.pdf";
+                $content = self::pdf(['Laporan hasil pekerjaan (data contoh)', '', "Proyek: {$task->project->name}", "Tugas: $task->title", "Tahap: $task->phase", "Penanggung jawab: {$task->assignee->name}", "Selesai: {$end->translatedFormat('j F Y')}"]);
+                $path = $task->fileFolder().'/laporan-hasil.pdf';
+                Storage::put($path, $content);
+                TaskFile::forceCreate(['task_id' => $task->id, 'user_id' => $task->assignee_id, 'name' => $name, 'path' => $path, 'mime' => 'application/pdf', 'size' => strlen($content), 'created_at' => $end->min(now()), 'updated_at' => now()]);
+                $log($end, ['type' => 'bukti', 'body' => $name]);
+                $log($end->copy()->addMinutes(5), ['type' => 'status', 'status' => TaskStatus::Selesai]);
+            }
+        }
+    }
+
+    /** PDF satu halaman berisi teks, cukup untuk contoh bukti. */
+    private static function pdf(array $lines): string
+    {
+        $text = collect($lines)->map(fn (string $line) => '('.addcslashes(mb_convert_encoding($line, 'Windows-1252', 'UTF-8'), '()\\').') Tj T*')->implode("\n");
+        $stream = "BT /F1 13 Tf 22 TL 64 760 Td\n$text\nET";
+        $objects = [
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+            '<< /Length '.strlen($stream)." >>\nstream\n$stream\nendstream",
+            '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+        ];
+        $pdf = "%PDF-1.4\n";
+        $index = "0000000000 65535 f \n";
+        foreach ($objects as $i => $object) {
+            $index .= sprintf("%010d 00000 n \n", strlen($pdf));
+            $pdf .= ($i + 1)." 0 obj\n$object\nendobj\n";
+        }
+
+        return $pdf."xref\n0 6\n{$index}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n".strlen($pdf)."\n%%EOF";
     }
 
     /** Rapat rutin setiap proyek berjalan: satu yang sudah lewat dan satu yang akan datang, tersebar di dua minggu kerja. */

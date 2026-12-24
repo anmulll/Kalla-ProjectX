@@ -3,13 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Enums\TaskStatus;
+use App\Models\Document;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\TaskFile;
+use App\Models\TaskLog;
 use App\Models\User;
 use App\Support\Present;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -40,6 +45,40 @@ class TaskController extends Controller
         ]);
     }
 
+    public function show(Request $request, Project $project, Task $task): Response
+    {
+        Gate::authorize('view', $project);
+        $user = $request->user();
+        $manage = $user->can('manage', $project);
+        $work = $user->can('updateStatus', $task->setRelation('project', $project));
+        $project->load(['unit', 'manager', 'members']);
+        $tasks = $project->tasks()->with('assignee')->orderBy('start_date')->orderBy('id')->get();
+
+        return Inertia::render('task', [
+            'task' => Present::task($task, $user) + ['description' => $task->description],
+            'project' => [
+                'id' => $project->id, 'name' => $project->name, 'unit' => $project->unit->name, 'manager' => $project->manager->name,
+                'start' => $project->start_date->toDateString(), 'end' => $project->end_date->toDateString(), 'team' => Present::team($project),
+            ],
+            'files' => $task->files()->with('user')->latest('id')->get()->map(fn (TaskFile $f) => [
+                'id' => $f->id, 'name' => $f->name, 'mime' => $f->mime, 'size' => $f->size, 'note' => $f->note,
+                'user' => $f->user->name, 'at' => $f->created_at->format('Y-m-d H:i'),
+                'canDelete' => $user->can('delete', $f->setRelation('task', $task)),
+            ]),
+            'logs' => $task->logs()->with('user')->latest()->latest('id')->get()->map(fn (TaskLog $l) => [
+                'id' => $l->id, 'type' => $l->type, 'status' => $l->status?->value, 'body' => $l->body,
+                'user' => $l->user->name, 'at' => $l->created_at->format('Y-m-d H:i'),
+            ]),
+            'documents' => $task->documents()->with('adder')->latest('id')->get()->map(Present::document(...)),
+            // Dokumen proyek yang masih bisa dikaitkan dengan tugas ini.
+            'available' => $work ? $project->documents()->whereDoesntHave('tasks', fn ($q) => $q->whereKey($task->id))->orderBy('name')->get(['id', 'name']) : [],
+            'kinds' => $work ? Document::KINDS : [],
+            'phaseTasks' => $tasks->where('phase', $task->phase)->values()->map(fn (Task $t) => Present::task($t->setRelation('project', $project), $user)),
+            'phases' => $manage ? $tasks->pluck('phase')->unique()->values() : [],
+            'canManage' => $manage,
+        ]);
+    }
+
     public function store(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('manage', $project);
@@ -51,7 +90,20 @@ class TaskController extends Controller
     public function update(Request $request, Project $project, Task $task): RedirectResponse
     {
         Gate::authorize('manage', $project);
-        $task->update($this->validated($request, $project));
+        $assignee = $task->assignee->name;
+        $task->fill($this->validated($request, $project));
+        $date = fn ($value) => $value->translatedFormat('j M Y');
+        $changes = array_filter([
+            $task->isDirty('assignee_id') ? "Penanggung jawab $assignee menjadi ".User::find($task->assignee_id)->name : null,
+            $task->isDirty('start_date') ? "Mulai {$date($task->getOriginal('start_date'))} menjadi {$date($task->start_date)}" : null,
+            $task->isDirty('due_date') ? "Tenggat {$date($task->getOriginal('due_date'))} menjadi {$date($task->due_date)}" : null,
+        ]);
+        DB::transaction(function () use ($task, $changes, $request) {
+            $task->save();
+            if ($changes) {
+                $task->log($request->user(), 'ubah', implode("\n", $changes));
+            }
+        });
 
         return back()->with('message', 'Tugas diperbarui.');
     }
@@ -60,8 +112,10 @@ class TaskController extends Controller
     {
         Gate::authorize('manage', $project);
         $task->delete();
+        Storage::deleteDirectory($task->fileFolder());
 
-        return back()->with('message', 'Tugas dihapus.');
+        // Bukan back(): bila dihapus dari halaman tugas itu sendiri, alamatnya sudah tidak ada.
+        return redirect("/proyek/{$project->id}/tugas")->with('message', 'Tugas dihapus.');
     }
 
     public function status(Request $request, Project $project, Task $task): RedirectResponse
@@ -71,10 +125,16 @@ class TaskController extends Controller
             'status' => ['required', Rule::enum(TaskStatus::class)],
             'blocked_reason' => 'required_if:status,terhambat|nullable|string|max:500',
         ]);
-        $task->update([
+        $task->fill([
             'status' => $data['status'],
             'blocked_reason' => $data['status'] === TaskStatus::Terhambat->value ? $data['blocked_reason'] : null,
         ]);
+        if ($task->isDirty()) {
+            DB::transaction(function () use ($task, $request) {
+                $task->save();
+                $task->log($request->user(), 'status', $task->blocked_reason, $task->status);
+            });
+        }
 
         return back()->with('message', 'Status tugas diperbarui.');
     }
@@ -84,6 +144,7 @@ class TaskController extends Controller
         return $request->validate([
             'phase' => 'required|string|max:60',
             'title' => 'required|string|max:255',
+            'description' => 'nullable|string|max:3000',
             'assignee_id' => ['required', Rule::exists('project_member', 'user_id')->where('project_id', $project->id)],
             'start_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$project->start_date->toDateString()],
             'due_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date', 'before_or_equal:'.$project->end_date->toDateString()],

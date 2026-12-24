@@ -5,16 +5,11 @@ import { useState } from 'react';
 import { date, daysBetween, rupiah, rupiahShort, shortDate } from '../format';
 import { FeedbackForm } from '../feedback-form';
 import { EventModal } from '../event-modal';
-import { DocumentItem, FeedbackItem, isCurrent, isLate, MeetingItem, NoDocuments, NoMeetings, NoTasks, phasesOf, SectionLink, tomorrow, type Document, type Feedback, type ProjectProps } from '../project-parts';
+import { DocumentItem, FeedbackItem, GRID, isCurrent, isLate, LEFT, MeetingItem, NoDocuments, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, tomorrow, WIDE, type Document, type Feedback, type ProjectProps } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
 import type { Approval, CalendarEvent, Project, SharedProps, Task } from '../types';
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, Figure, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, StepBar, StepLegend, taskStates } from '../ui';
-
-// Letak kartu di grid. Layar lebar: kiri dan kanan berpasangan per baris. Tablet: yang lebar satu baris, yang lain berdua.
-const WIDE = 'col-span-2 md:col-span-6 xl:col-span-2 xl:col-start-1';
-const LEFT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-1';
-const RIGHT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-3';
 
 const PENDING = { proyek_baru: 'proyek baru', jadwal: 'perubahan jadwal', anggaran: 'perubahan anggaran' };
 
@@ -56,7 +51,7 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
             </PageHeader>
 
             {/* Satu grid untuk semua kartu, supaya garis kolom dan tinggi baris sama. dense mengisi tempat Timeline bila proyek belum punya tugas. */}
-            <div className="grid grid-flow-dense grid-cols-2 gap-4 md:grid-cols-6 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+            <div className={GRID}>
                 <StateCard project={project} pending={pending} />
                 <ProgressCard project={project} />
                 <BudgetCard project={project} onUpdate={canManage ? () => setModal('spent') : undefined} />
@@ -229,7 +224,7 @@ function TaskCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
                     {open.slice(0, SHOWN).map((t) => (
                         <li key={t.id} className="grid gap-x-5 gap-y-2 border-t border-border-faint px-5 py-3 sm:grid-cols-[minmax(0,1fr)_7rem_9rem] sm:items-center sm:px-6">
                             <div className="min-w-0">
-                                <p className="font-medium">{t.title}</p>
+                                <TaskLink task={t} />
                                 <p className="text-xs text-caption-foreground">{t.assignee}</p>
                                 {t.reason && <p className="mt-1 text-xs text-warning-soft-foreground">Terhambat: {t.reason}</p>}
                             </div>

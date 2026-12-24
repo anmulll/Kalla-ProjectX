@@ -10,6 +10,9 @@ use App\Http\Controllers\LoginController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\TaskDocumentController;
+use App\Http\Controllers\TaskFileController;
+use App\Http\Controllers\TaskNoteController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -43,9 +46,16 @@ Route::middleware('auth')->group(function () {
         Route::post('/pengajuan', [ApprovalController::class, 'store']);
         Route::post('/feedback', FeedbackController::class);
         Route::post('/tugas', [TaskController::class, 'store']);
+        Route::get('/tugas/{task}', [TaskController::class, 'show']);
         Route::put('/tugas/{task}', [TaskController::class, 'update']);
         Route::delete('/tugas/{task}', [TaskController::class, 'destroy']);
         Route::patch('/tugas/{task}/status', [TaskController::class, 'status']);
+        Route::post('/tugas/{task}/catatan', TaskNoteController::class);
+        Route::post('/tugas/{task}/bukti', [TaskFileController::class, 'store']);
+        Route::get('/tugas/{task}/bukti/{file}', [TaskFileController::class, 'show']);
+        Route::delete('/tugas/{task}/bukti/{file}', [TaskFileController::class, 'destroy']);
+        Route::post('/tugas/{task}/dokumen', [TaskDocumentController::class, 'store']);
+        Route::delete('/tugas/{task}/dokumen/{document}', [TaskDocumentController::class, 'destroy']);
         Route::post('/tim', [MemberController::class, 'store']);
         Route::patch('/tim/{member}', [MemberController::class, 'update']);
         Route::delete('/tim/{member}', [MemberController::class, 'destroy']);

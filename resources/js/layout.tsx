@@ -109,7 +109,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                                 method="post"
                                 url="/demo/reset"
                                 title="Kembalikan data contoh?"
-                                body="Semua perubahan pada proyek dan kalender akan hilang. Akun tidak berubah."
+                                body="Semua perubahan pada proyek dan kalender, termasuk bukti yang diunggah, akan hilang. Akun tidak berubah."
                                 confirm="Kembalikan"
                             >
                                 <RotateCcw /> Kembalikan data contoh

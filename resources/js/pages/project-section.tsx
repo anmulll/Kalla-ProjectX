@@ -1,11 +1,13 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
 import { ArrowLeft, MessageSquare, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { daysBetween, shortDate } from '../format';
 import { FeedbackForm } from '../feedback-form';
+import { DocumentModal } from '../document-modal';
 import { EventModal } from '../event-modal';
-import { DocumentItem, FeedbackItem, isCurrent, MeetingItem, NoDocuments, NoMeetings, NoTasks, phasesOf, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
+import { DocumentItem, FeedbackItem, isCurrent, MeetingItem, NavPill, NoDocuments, NoMeetings, NoTasks, phasesOf, TaskLink, taskUrl, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
+import { TaskModal } from '../task-modal';
 import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
 import type { CalendarEvent, Member, Person, Project, SharedProps, Task } from '../types';
@@ -57,25 +59,10 @@ export default function ProjectSection({ section, project, tasks, documents, fee
             {section === 'feedback' && <FeedbackCard project={project} feedback={feedback} />}
 
             {meeting && <EventModal project={project} people={people} on={meeting} onClose={() => setMeeting(null)} />}
-            {modal === 'document' && <DocumentModal projectId={project.id} kinds={kinds} onClose={close} />}
+            {modal === 'document' && <DocumentModal url={`/proyek/${project.id}/dokumen`} kinds={kinds} onClose={close} />}
             {modal === 'task' && <TaskModal project={project} members={project.team} phases={phasesOf(tasks)} onClose={close} />}
             {modal && typeof modal === 'object' && <TaskModal project={project} members={project.team} phases={phasesOf(tasks)} task={modal} onClose={close} />}
         </>
-    );
-}
-
-function NavPill({ href, active, children }: { href: string; active?: boolean; children: ReactNode }) {
-    return (
-        <Link
-            href={href}
-            aria-current={active ? 'page' : undefined}
-            className={clsx(
-                'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors',
-                active ? 'border-primary-soft-border bg-primary-soft text-primary-text' : 'border-border-control bg-secondary text-caption-foreground hover:bg-muted-hover hover:text-foreground',
-            )}
-        >
-            {children}
-        </Link>
     );
 }
 
@@ -94,6 +81,7 @@ function TimelineCard({ project, tasks, today, action }: { project: Project; tas
             progress: t.status === 'selesai' ? 100 : 0,
             lateSince: late ? t.due : undefined,
             alert: t.reason,
+            href: taskUrl(t),
         };
     };
     return (
@@ -113,7 +101,7 @@ function TasksCard({ project, tasks, today, canManage, action, onEdit }: { proje
                         return (
                             <li key={t.id} className="grid gap-x-5 gap-y-2 border-t border-border-faint px-5 py-3 sm:px-6 md:grid-cols-[minmax(0,1fr)_10rem_9.5rem_auto] md:items-center">
                                 <div className="min-w-0">
-                                    <p className="font-medium">{t.title}</p>
+                                    <TaskLink task={t} />
                                     <p className="text-xs text-caption-foreground">
                                         {t.phase}, {t.assignee}
                                     </p>
@@ -131,7 +119,7 @@ function TasksCard({ project, tasks, today, canManage, action, onEdit }: { proje
                                         <Button variant="ghost" icon aria-label={`Ubah ${t.title}`} onClick={() => onEdit(t)}>
                                             <Pencil />
                                         </Button>
-                                        <ConfirmButton variant="ghost" icon aria-label={`Hapus ${t.title}`} url={`/proyek/${project.id}/tugas/${t.id}`} title="Hapus tugas?" body={`"${t.title}" akan hilang dari proyek dan dari daftar tugas ${t.assignee}.`} confirm="Hapus tugas">
+                                        <ConfirmButton variant="ghost" icon aria-label={`Hapus ${t.title}`} url={`/proyek/${project.id}/tugas/${t.id}`} title="Hapus tugas?" body={`"${t.title}" beserta bukti dan riwayatnya akan hilang dari proyek dan dari daftar tugas ${t.assignee}.`} confirm="Hapus tugas">
                                             <Trash2 />
                                         </ConfirmButton>
                                     </div>
@@ -366,98 +354,5 @@ function FeedbackCard({ project, feedback }: { project: Project; feedback: Feedb
                 </div>
             )}
         </Card>
-    );
-}
-
-function TaskModal({ project, members, phases, task, onClose }: { project: Project; members: Member[]; phases: string[]; task?: Task; onClose: () => void }) {
-    const form = useForm({ phase: task?.phase ?? '', title: task?.title ?? '', assignee_id: String(task?.assigneeId ?? ''), start_date: task?.start ?? '', due_date: task?.due ?? '' });
-    const { data, setData, errors } = form;
-    const url = `/proyek/${project.id}/tugas`;
-    return (
-        <Modal title={task ? 'Ubah tugas' : 'Tambah tugas'} onClose={onClose}>
-            <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    const options = { preserveScroll: true, onSuccess: onClose };
-                    if (task) form.put(`${url}/${task.id}`, options);
-                    else form.post(url, options);
-                }}
-            >
-                <Field label="Judul tugas" error={errors.title}>
-                    {(p) => <input {...p} required maxLength={255} value={data.title} onChange={(e) => setData('title', e.target.value)} />}
-                </Field>
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Tahap" error={errors.phase}>
-                        {(p) => (
-                            <>
-                                <input {...p} list="tahap" required maxLength={60} value={data.phase} onChange={(e) => setData('phase', e.target.value)} />
-                                <datalist id="tahap">
-                                    {phases.map((phase) => (
-                                        <option key={phase} value={phase} />
-                                    ))}
-                                </datalist>
-                            </>
-                        )}
-                    </Field>
-                    <Field label="Penanggung jawab" error={errors.assignee_id}>
-                        {(p) => (
-                            <select {...p} required value={data.assignee_id} onChange={(e) => setData('assignee_id', e.target.value)}>
-                                <option value="">Pilih anggota tim</option>
-                                {members.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                        {m.name}, {m.role}
-                                    </option>
-                                ))}
-                            </select>
-                        )}
-                    </Field>
-                    <Field label="Mulai" error={errors.start_date}>
-                        {(p) => <input {...p} type="date" required min={project.start} max={project.end} value={data.start_date} onChange={(e) => setData('start_date', e.target.value)} />}
-                    </Field>
-                    <Field label="Tenggat" error={errors.due_date}>
-                        {(p) => <input {...p} type="date" required min={data.start_date || project.start} max={project.end} value={data.due_date} onChange={(e) => setData('due_date', e.target.value)} />}
-                    </Field>
-                </div>
-                <FormActions onCancel={onClose} busy={form.processing}>
-                    {task ? 'Simpan perubahan' : 'Tambah tugas'}
-                </FormActions>
-            </form>
-        </Modal>
-    );
-}
-
-function DocumentModal({ projectId, kinds, onClose }: { projectId: number; kinds: string[]; onClose: () => void }) {
-    const form = useForm({ name: '', kind: kinds[0], url: '' });
-    const { data, setData, errors } = form;
-    return (
-        <Modal title="Tambah tautan dokumen" onClose={onClose}>
-            <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    form.post(`/proyek/${projectId}/dokumen`, { preserveScroll: true, onSuccess: onClose });
-                }}
-            >
-                <Field label="Nama dokumen" error={errors.name}>
-                    {(p) => <input {...p} required maxLength={255} value={data.name} onChange={(e) => setData('name', e.target.value)} />}
-                </Field>
-                <Field label="Jenis" error={errors.kind}>
-                    {(p) => (
-                        <select {...p} value={data.kind} onChange={(e) => setData('kind', e.target.value)}>
-                            {kinds.map((k) => (
-                                <option key={k}>{k}</option>
-                            ))}
-                        </select>
-                    )}
-                </Field>
-                <Field label="Tautan" error={errors.url} hint="Alamat berkas di OneDrive, Google Drive, atau tempat lain.">
-                    {(p) => <input {...p} type="url" required placeholder="https://" value={data.url} onChange={(e) => setData('url', e.target.value)} />}
-                </Field>
-                <FormActions onCancel={onClose} busy={form.processing}>
-                    Tambah tautan
-                </FormActions>
-            </form>
-        </Modal>
     );
 }

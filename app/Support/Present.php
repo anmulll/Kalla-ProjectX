@@ -4,9 +4,11 @@ namespace App\Support;
 
 use App\Models\Approval;
 use App\Models\CalendarEvent;
+use App\Models\Document;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use Illuminate\Support\Collection;
 
 /** Bentuk data yang dikirim ke halaman. Hanya kolom di sini yang sampai ke browser. */
 class Present
@@ -14,6 +16,25 @@ class Present
     public static function person(User $user): array
     {
         return ['id' => $user->id, 'name' => $user->name, 'role' => $user->role->label()];
+    }
+
+    /** Manajer selalu paling depan, sisanya urut nama. */
+    public static function team(Project $project): Collection
+    {
+        return $project->members->sortBy(fn (User $m) => $m->id !== $project->manager_id)->values()->map(fn (User $m) => [
+            'id' => $m->id,
+            'name' => $m->name,
+            'role' => $m->id === $project->manager_id ? 'Manajer proyek' : ($m->pivot->duty ?? 'Anggota tim'),
+            'duty' => $m->pivot->duty,
+        ]);
+    }
+
+    public static function document(Document $document): array
+    {
+        return [
+            'id' => $document->id, 'name' => $document->name, 'kind' => $document->kind, 'url' => $document->url,
+            'adder' => $document->adder->name, 'at' => $document->created_at->format('Y-m-d H:i'),
+        ];
     }
 
     /** Butuh Project::withHealth() serta relasi unit, manager, dan members. */
@@ -25,13 +46,7 @@ class Present
             'unit' => $project->unit->name,
             'sector' => $project->unit->sector,
             'manager' => $project->manager->name,
-            // Manajer selalu paling depan, sisanya urut nama.
-            'team' => $project->members->sortBy(fn (User $m) => $m->id !== $project->manager_id)->values()->map(fn (User $m) => [
-                'id' => $m->id,
-                'name' => $m->name,
-                'role' => $m->id === $project->manager_id ? 'Manajer proyek' : ($m->pivot->duty ?? 'Anggota tim'),
-                'duty' => $m->pivot->duty,
-            ]),
+            'team' => self::team($project),
             'status' => $project->status->value,
             'condition' => $project->condition(),
             'daysLate' => $project->daysLate(),

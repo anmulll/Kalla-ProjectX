@@ -60,12 +60,12 @@ class Approval extends Model
             } elseif ($approve && $this->type === ApprovalType::Anggaran) {
                 $project->update(['budget' => (int) $this->new_value]);
             } elseif ($approve) {
-                self::postpone($project, Carbon::parse($this->new_value));
+                self::postpone($project, Carbon::parse($this->new_value), $by);
             }
         });
     }
 
-    private static function postpone(Project $project, Carbon $end): void
+    private static function postpone(Project $project, Carbon $end, User $by): void
     {
         $days = (int) $project->end_date->diffInDays($end);
         $project->update(['end_date' => $end]);
@@ -74,5 +74,9 @@ class Approval extends Model
             ->update(['start_date' => DB::raw("DATE_ADD(start_date, INTERVAL $days DAY)")]);
         $project->tasks()->where('status', '!=', TaskStatus::Selesai)
             ->update(['due_date' => DB::raw("DATE_ADD(due_date, INTERVAL $days DAY)")]);
+
+        foreach ($project->tasks()->where('status', '!=', TaskStatus::Selesai)->get() as $task) {
+            $task->log($by, 'ubah', "Tenggat mundur $days hari menjadi {$task->due_date->translatedFormat('j M Y')}, mengikuti jadwal proyek yang disetujui");
+        }
     }
 }

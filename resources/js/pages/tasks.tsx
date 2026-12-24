@@ -2,6 +2,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
 import { ListChecks } from 'lucide-react';
 import { daysBetween, shortDate } from '../format';
+import { TaskLink } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
 import type { Person, SharedProps, Task } from '../types';
 import { Avatar, Badge, Card, Empty, PageHeader } from '../ui';
@@ -57,8 +58,8 @@ export default function Tasks({ people: all, overload }: { people: Worker[]; ove
                                     return (
                                         <li key={task.id} className="grid gap-x-5 gap-y-2 border-t border-border-faint px-5 py-3 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-6 xl:grid-cols-[minmax(0,1fr)_11rem_9.5rem]">
                                             <div className="min-w-0">
-                                                <p className="font-medium">{task.title}</p>
-                                                <Link href={`/proyek/${task.projectId}`} className="text-xs text-primary-text underline-offset-4 hover:underline">
+                                                <TaskLink task={task} />
+                                                <Link href={`/proyek/${task.projectId}`} className="block w-fit text-xs text-primary-text underline-offset-4 hover:underline">
                                                     {task.project}
                                                 </Link>
                                                 {task.reason && <p className="mt-1 text-xs text-warning-soft-foreground">Terhambat: {task.reason}</p>}

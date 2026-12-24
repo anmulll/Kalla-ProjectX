@@ -157,8 +157,9 @@ class DemoTest extends TestCase
     public function test_every_role_opens_every_screen(): void
     {
         $id = Project::where('name', 'Gudang Distribusi Kariango')->value('id');
+        $task = Project::find($id)->tasks()->value('id');
         foreach (['nurhayati', 'syamsul', 'rahmat', 'irfan', 'ridwan'] as $name) {
-            foreach (['/', '/proyek', "/proyek/$id", "/proyek/$id/tim", '/tugas', '/kalender', '/persetujuan'] as $url) {
+            foreach (['/', '/proyek', "/proyek/$id", "/proyek/$id/tim", "/proyek/$id/tugas/$task", '/tugas', '/kalender', '/persetujuan'] as $url) {
                 $this->as($name)->get($url)->assertOk();
             }
         }

@@ -49,12 +49,13 @@ ProjectX adalah aplikasi web yang memusatkan pengelolaan proyek seluruh grup dal
 - Kalender yang memuat meeting, event, dan tenggat tugas.
 - Persetujuan proyek baru, perubahan jadwal, dan perubahan anggaran.
 - Daftar dokumen proyek berupa tautan.
+- Halaman detail tugas dengan unggah bukti, dokumen terkait, catatan, dan riwayat.
 - Feedback pada proyek.
 - Data contoh dan mode demo untuk presentasi.
 
 ## 4.2 Di Luar Lingkup Awal / Fase Lanjutan
 
-Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan kurva-S, ketergantungan antar tugas, SSO, aplikasi ponsel, dan integrasi kalender luar ditunda. Rinciannya ada di Bab 11.
+Unggah dokumen proyek, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan kurva-S, ketergantungan antar tugas, SSO, aplikasi ponsel, dan integrasi kalender luar ditunda. Rinciannya ada di Bab 11.
 
 # 5. Asumsi & Batasan (Assumptions & Constraints)
 
@@ -64,7 +65,7 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 - **Batasan:** aplikasi dibangun dengan Laravel, React, dan MySQL, sesuai pilihan klien.
 - **Batasan:** tampilan memakai KALLA Design System yang sudah dibuat klien, dalam mode gelap dan terang.
 - **Asumsi pengembang:** saat demo, aplikasi berjalan di laptop presenter dengan MySQL dari Laragon, sehingga bisa dipakai tanpa internet.
-- **Asumsi pengembang:** dokumen disimpan sebagai tautan ke penyimpanan yang sudah ada, bukan diunggah.
+- **Asumsi pengembang:** dokumen disimpan sebagai tautan ke penyimpanan yang sudah ada, bukan diunggah. Yang diunggah ke ProjectX hanya bukti pengerjaan tugas.
 - **Asumsi pengembang:** akun dibuat melalui data contoh dan tidak ada pendaftaran mandiri.
 - **Asumsi pengembang:** realisasi anggaran diisi manual oleh Manajer Proyek.
 - **Asumsi pengembang:** tampilan diutamakan untuk laptop dan proyektor. Tugas dan kalender tetap nyaman di ponsel.
@@ -124,6 +125,11 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 | **TGS-5** | Sistem menampilkan tugas per individu dari semua proyek yang boleh dilihat pengguna. | **Wajib** |
 | **TGS-6** | Sistem menandai individu yang kelebihan beban, yaitu memiliki 5 atau lebih tugas aktif pada minggu berjalan. | **Penting** |
 | **TGS-7** | Sistem menolak tenggat tugas yang melewati tenggat proyek. | **Wajib** |
+| **TGS-8** | Setiap tugas memiliki halaman detail yang bisa dibuka dari semua daftar tugas, berisi deskripsi, status, tenggat, penanggung jawab, dan tugas lain di tahap yang sama. | **Wajib** |
+| **TGS-9** | Penanggung jawab dan Manajer Proyek dapat mengunggah bukti berupa foto, PDF, Word, Excel, atau PowerPoint, paling besar 10 MB per berkas dan 5 berkas sekali unggah. | **Wajib** |
+| **TGS-10** | Bukti hanya bisa dibuka oleh pengguna yang boleh melihat proyeknya, dan hanya bisa dihapus oleh pengunggahnya atau Manajer Proyek. | **Wajib** |
+| **TGS-11** | Semua yang dapat melihat proyek dapat menulis catatan pada tugas. | **Penting** |
+| **TGS-12** | Sistem mencatat riwayat tugas: perubahan status, bukti yang diunggah atau dihapus, serta perubahan penanggung jawab dan jadwal. | **Penting** |
 
 ## 6.5 Manajer Proyek — Manajemen Tim
 
@@ -165,6 +171,7 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 | --- | --- | --- |
 | **DOK-1** | Pengguna dapat melihat daftar dokumen proyek dan membuka tautannya. | **Wajib** |
 | **DOK-2** | Manajer Proyek dapat menambah dan menghapus tautan dokumen. | **Wajib** |
+| **DOK-3** | Penanggung jawab dan Manajer Proyek dapat mengaitkan dokumen proyek dengan tugas, atau menambah tautan baru dari halaman tugas. Melepas dokumen dari tugas tidak menghapusnya dari proyek. | **Penting** |
 
 ## 6.9 Semua Peran — Feedback
 
@@ -207,7 +214,8 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 
 1. Anggota membuka menu Tugas dan melihat tugasnya sendiri.
 2. Anggota mengubah status tugas. Bila "Terhambat", ia mengisi alasannya.
-3. Sistem memperbarui progres dan kondisi proyek.
+3. Anggota membuka halaman tugas dan mengunggah bukti pengerjaan. Bukti tidak wajib untuk menandai tugas selesai.
+4. Sistem memperbarui progres dan kondisi proyek, dan mencatatnya di riwayat tugas.
 
 ## 7.5 Penolakan Pengajuan
 
@@ -223,7 +231,10 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 | **user** | id, name, email, role, unit_id | Akun pengguna dengan satu peran |
 | **project** | id, name, description, unit_id, manager_id, status, start_date, end_date, budget, spent | Status: diajukan, berjalan, selesai, ditolak |
 | **project_member** | project_id, user_id, duty | Keanggotaan tim proyek |
-| **task** | id, project_id, phase, title, assignee_id, start_date, due_date, status, blocked_reason, [depends_on] | Satu penanggung jawab per tugas |
+| **task** | id, project_id, phase, title, description, assignee_id, start_date, due_date, status, blocked_reason, [depends_on] | Satu penanggung jawab per tugas |
+| **task_file** | id, task_id, user_id, name, path, mime, size, note | Bukti pengerjaan, berkasnya disimpan di server ProjectX |
+| **task_log** | id, task_id, user_id, type, status, body, created_at | Riwayat dan catatan tugas |
+| **document_task** | document_id, task_id | Dokumen proyek yang terkait dengan tugas |
 | **event** | id, project_id, type, title, starts_at, ends_at, location, created_by | Meeting atau event, project_id kosong untuk acara umum |
 | **event_attendee** | event_id, user_id | Peserta acara |
 | **approval** | id, type, project_id, requested_by, reason, old_value, new_value, status, decided_by, note, decided_at | Jenis: proyek baru, jadwal, anggaran |
@@ -250,7 +261,7 @@ Tidak ada integrasi pada MVP. Sistem berdiri sendiri, dan tautan dokumen hanya m
 
 Fitur berikut diusulkan pengembang dan belum dibahas rinci dengan klien.
 
-- **Unggah berkas.** Dokumen dapat disimpan langsung di ProjectX, melengkapi daftar tautan pada MVP.
+- **Unggah dokumen proyek.** Dokumen dapat disimpan langsung di ProjectX, melengkapi daftar tautan pada MVP.
 - **Impor Excel.** Data proyek yang sudah ada dapat dipindahkan tanpa input ulang.
 - **Notifikasi.** Pengguna diberi tahu saat ada tugas baru, tenggat yang mendekat, atau pengajuan yang menunggu.
 - **Pengelolaan akun.** Administrator dapat menambah pengguna serta mengatur peran dan unitnya.

@@ -39,6 +39,37 @@ export function SectionLink({ project, section, children }: { project: Project; 
     );
 }
 
+/** Letak kartu di grid halaman proyek dan tugas. Layar lebar: kiri dan kanan berpasangan per baris. Tablet: yang lebar satu baris, yang lain berdua. */
+export const GRID = 'grid grid-flow-dense grid-cols-2 gap-4 md:grid-cols-6 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]';
+export const WIDE = 'col-span-2 md:col-span-6 xl:col-span-2 xl:col-start-1';
+export const LEFT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-1';
+export const RIGHT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-3';
+
+export const taskUrl = (t: Pick<Task, 'id' | 'projectId'>) => `/proyek/${t.projectId}/tugas/${t.id}`;
+
+export function TaskLink({ task }: { task: Task }) {
+    return (
+        <Link href={taskUrl(task)} className="font-medium underline-offset-4 hover:text-primary-text hover:underline">
+            {task.title}
+        </Link>
+    );
+}
+
+export function NavPill({ href, active, children }: { href: string; active?: boolean; children: ReactNode }) {
+    return (
+        <Link
+            href={href}
+            aria-current={active ? 'page' : undefined}
+            className={clsx(
+                'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors',
+                active ? 'border-primary-soft-border bg-primary-soft text-primary-text' : 'border-border-control bg-secondary text-caption-foreground hover:bg-muted-hover hover:text-foreground',
+            )}
+        >
+            {children}
+        </Link>
+    );
+}
+
 export function NoTasks({ status }: { status: Project['status'] }) {
     return (
         <Empty icon={ListChecks} title="Belum ada tugas">

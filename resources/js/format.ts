@@ -31,6 +31,9 @@ export const rupiah = (n: number) => `Rp ${thousands(n)}`;
 export const rupiahShort = (n: number) =>
     n >= 1e12 ? `Rp ${number.format(n / 1e12)} T` : n >= 1e9 ? `Rp ${number.format(n / 1e9)} M` : n >= 1e6 ? `Rp ${number.format(n / 1e6)} jt` : rupiah(n);
 
+/** 850 KB atau 2,4 MB. */
+export const fileSize = (bytes: number) => (bytes >= 1e6 ? `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`);
+
 export const initials = (name: string) =>
     name
         .split(' ')

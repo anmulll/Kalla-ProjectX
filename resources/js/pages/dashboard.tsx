@@ -5,6 +5,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { FeedbackForm } from '../feedback-form';
 import { date, dayNumber, daysBetween, fromDayNumber, longDate, rupiahShort, shortDate, shortMonth, time } from '../format';
 import { Timeline, type Bar } from '../timeline';
+import { taskUrl } from '../project-parts';
 import type { Approval, CalendarEvent, Condition, Project, SharedProps, Task } from '../types';
 import { Avatar, Badge, Button, Card, Empty, Figure, LinkButton, PageHeader, Pill, Progress, projectState, StepBar, StepLegend, stepStates, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
@@ -435,7 +436,7 @@ function WeekChart({ weeks, tasks, projects, today }: { weeks: string[]; tasks: 
                     const { icon: Icon, label, tone } = DUE[kind(t)];
                     return (
                         <li key={t.id} className="border-t border-border-faint">
-                            <Link href={`/proyek/${t.projectId}`} className="flex items-center gap-3 rounded-md py-1.5 hover:bg-secondary">
+                            <Link href={taskUrl(t)} className="flex items-center gap-3 rounded-md py-1.5 hover:bg-secondary">
                                 <Icon aria-label={label} role="img" className={clsx('size-4 shrink-0', tone)} />
                                 <span className="min-w-0 flex-1">
                                     <span className="block text-xs font-semibold">{t.title}</span>

@@ -7,6 +7,8 @@ use App\Enums\TaskStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Task extends Model
 {
@@ -28,6 +30,33 @@ class Task extends Model
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assignee_id');
+    }
+
+    /** Bukti pengerjaan. */
+    public function files(): HasMany
+    {
+        return $this->hasMany(TaskFile::class);
+    }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(TaskLog::class);
+    }
+
+    public function documents(): BelongsToMany
+    {
+        return $this->belongsToMany(Document::class);
+    }
+
+    public function log(User $by, string $type, ?string $body = null, ?TaskStatus $status = null): void
+    {
+        $this->logs()->create(['user_id' => $by->id, 'type' => $type, 'body' => $body, 'status' => $status]);
+    }
+
+    /** Satu folder per tugas, supaya semua buktinya bisa dihapus sekaligus. */
+    public function fileFolder(): string
+    {
+        return "bukti/$this->id";
     }
 
     /** Keadaan satu potongan batang progres. Lewat tenggat lebih penting daripada statusnya. */
