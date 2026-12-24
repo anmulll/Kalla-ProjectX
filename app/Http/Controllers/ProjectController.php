@@ -7,6 +7,7 @@ use App\Enums\ApprovalType;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
+use App\Models\CalendarEvent;
 use App\Models\Document;
 use App\Models\Project;
 use App\Models\Task;
@@ -27,9 +28,22 @@ class ProjectController extends Controller
     {
         $user = $request->user();
 
+        $projects = Project::visibleTo($user)->withHealth()->with(['unit', 'manager', 'members'])
+            ->withCount(['approvals as waiting_count' => fn ($q) => $q->where('status', ApprovalStatus::Menunggu)])
+            ->orderBy('name')->get()->loadMissing('tasks.assignee');
+        $meetings = CalendarEvent::visibleTo($user)->whereIn('project_id', $projects->modelKeys())
+            ->where('type', 'meeting')->where('ends_at', '>=', now())->orderBy('starts_at')->get()
+            ->unique('project_id')->keyBy('project_id');
+
         return Inertia::render('projects', [
-            'projects' => Project::visibleTo($user)->withHealth()->with(['unit', 'manager', 'members'])->orderBy('name')->get()
-                ->map(Present::project(...)),
+            'projects' => $projects->map(fn (Project $p) => Present::project($p) + [
+                'description' => $p->description,
+                // Tiga tugas terbuka dengan tenggat terdekat, yang sudah lewat lebih dulu.
+                'next' => $p->tasks->where('status', '!=', TaskStatus::Selesai)->sortBy('due_date')->take(3)->values()
+                    ->map(fn (Task $t) => Present::task($t->setRelation('project', $p), $user)),
+                'meeting' => $meetings->get($p->id)?->starts_at->format('Y-m-d H:i'),
+                'waiting' => $p->waiting_count,
+            ]),
             'managers' => $user->role === Role::KepalaUnit
                 ? User::where('role', Role::Manajer)->where('unit_id', $user->unit_id)->orderBy('name')->get()->map(Present::person(...))
                 : [],
@@ -43,8 +57,7 @@ class ProjectController extends Controller
         $manage = $user->can('manage', $project);
         $project = Project::withHealth()->with(['unit', 'manager', 'members', 'documents.adder', 'feedback.author'])->findOrFail($project->id);
 
-        $tasks = $project->tasks()->with('assignee')->orderBy('start_date')->orderBy('id')->get()
-            ->each(fn (Task $t) => $t->setRelation('project', $project));
+        $tasks = $project->tasks->load('assignee')->each(fn (Task $t) => $t->setRelation('project', $project));
 
         return Inertia::render($section ? 'project-section' : 'project', [
             'section' => $section,

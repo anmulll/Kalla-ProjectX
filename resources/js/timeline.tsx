@@ -2,7 +2,8 @@ import { Link } from '@inertiajs/react';
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import { date, dayNumber, daysBetween, fromDayNumber, shortDate, shortMonth } from './format';
-import { Tip, type Tone } from './ui';
+import type { Step } from './types';
+import { Steps, Tip, type Tone } from './ui';
 
 export type Bar = {
     id: number;
@@ -17,6 +18,8 @@ export type Bar = {
     /** Tenggat yang sudah lewat. Arsiran digambar dari sini sampai hari ini. */
     lateSince?: string;
     progress?: number;
+    /** Bila ada, isi batang dipotong per tugas dan progress hanya menjadi angka. */
+    steps?: Step[];
     href?: string;
     alert?: string | null;
 };
@@ -116,7 +119,7 @@ function BarRow({ bar, row, at, today, lines, percent }: { bar: Bar; row: string
             <div className="relative flex min-h-11 items-center">
                 <span aria-hidden>{lines}</span>
                 <span aria-hidden className={clsx('absolute h-7 min-w-2 overflow-hidden border', shell, bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%` }}>
-                    {!!bar.progress && <span className={clsx('block h-full', fill)} style={{ width: `${bar.progress}%` }} />}
+                    {bar.steps ? <Steps steps={bar.steps} /> : !!bar.progress && <span className={clsx('block h-full', fill)} style={{ width: `${bar.progress}%` }} />}
                 </span>
                 {bar.lateSince && (
                     <span

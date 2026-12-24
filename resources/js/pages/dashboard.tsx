@@ -6,7 +6,7 @@ import { FeedbackForm } from '../feedback-form';
 import { date, dayNumber, daysBetween, fromDayNumber, longDate, rupiahShort, shortDate, shortMonth, time } from '../format';
 import { Timeline, type Bar } from '../timeline';
 import type { Approval, CalendarEvent, Condition, Project, SharedProps, Task } from '../types';
-import { Avatar, Badge, Button, Card, Empty, Figure, LinkButton, PageHeader, Progress, projectState, Tip } from '../ui';
+import { Avatar, Badge, Button, Card, Empty, Figure, LinkButton, PageHeader, Pill, Progress, projectState, StepBar, StepLegend, stepStates, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 type DueTask = Pick<Task, 'id' | 'projectId' | 'title' | 'assigneeId' | 'assignee' | 'due' | 'status' | 'reason'>;
@@ -108,31 +108,15 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
     );
 }
 
-function Pill({ on, dot, count, children, ...props }: { on: boolean; dot?: string; count: number; children: ReactNode; onClick: () => void; disabled?: boolean }) {
-    return (
-        <button
-            type="button"
-            aria-pressed={on}
-            className={clsx(
-                'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50',
-                on ? 'border-primary-soft-border bg-primary-soft text-primary-text' : 'border-border-control bg-secondary text-secondary-foreground hover:bg-muted-hover hover:text-foreground',
-            )}
-            {...props}
-        >
-            {dot && <span aria-hidden className={clsx('size-1.5 rounded-full', dot)} />}
-            {children}
-            <span className="font-semibold tabular-nums">{count}</span>
-        </button>
-    );
-}
-
 function ConditionCard({ projects, value, onChange }: { projects: Project[]; value: Condition | ''; onChange: (value: Condition | '') => void }) {
     const counts = (Object.keys(CONDITIONS) as Condition[]).map((id) => [id, having(projects, id).length] as const);
     return (
         <Figure label="Proyek berjalan" value={projects.length} className="col-span-2 md:col-span-3 xl:col-span-1">
             <div>
-                <div aria-hidden className="mb-4 flex h-2.5 gap-[3px]">
-                    {counts.map(([id, n]) => n > 0 && <span key={id} className={clsx('rounded-sm transition-opacity', CONDITIONS[id].fill, value && value !== id && 'opacity-30')} style={{ flexGrow: n }} />)}
+                <div aria-hidden className="mb-4 flex h-2.5 gap-0.5">
+                    {counts.flatMap(([id, n]) =>
+                        Array.from({ length: n }, (_, i) => <span key={`${id}${i}`} className={clsx('flex-1 rounded-xs transition-opacity', CONDITIONS[id].fill, value && value !== id && 'opacity-30')} />),
+                    )}
                 </div>
                 <div role="group" aria-label="Saring menurut kondisi" className="flex flex-wrap gap-2">
                     {counts.map(([id, n]) => (
@@ -154,11 +138,12 @@ function TaskCard({ projects }: { projects: Project[] }) {
     return (
         <Figure label="Tugas selesai" value={`${value}%`}>
             <div className="text-xs text-caption-foreground tabular-nums">
-                <Progress value={value} plan={plan} label="Tugas selesai" className="mb-3" />
+                <StepBar steps={projects.flatMap((p) => p.steps)} plan={plan} label="Tugas selesai" className="mb-3" />
                 <p className="text-balance text-secondary-foreground">
                     {done} dari {total} tugas
                 </p>
                 <p className="mt-1">Rencana hari ini {plan}%</p>
+                <StepLegend steps={projects.flatMap((p) => p.steps)} className="mt-2" />
             </div>
         </Figure>
     );
@@ -290,8 +275,12 @@ function Breakdown({ projects, filter }: { projects: Project[]; filter: ReturnTy
                                     <Block key={p.id} project={p} />
                                 ))}
                             </div>
-                            <Share value={done} plan={plan} label={`Tugas selesai ${r.name}`} />
-                            <Share value={used} tone={spent > budget ? 'danger' : 'info'} label={`Anggaran terpakai ${r.name}`} />
+                            <Share value={done}>
+                                <StepBar steps={r.projects.flatMap((p) => p.steps)} plan={plan} max={8} label={`Tugas selesai ${r.name}`} className="flex-1" />
+                            </Share>
+                            <Share value={used} over={spent > budget}>
+                                <Progress value={used} tone={spent > budget ? 'danger' : 'info'} label={`Anggaran terpakai ${r.name}`} className="flex-1" />
+                            </Share>
                             <ChevronRight aria-hidden className="size-3.5 text-caption-foreground" />
                         </li>
                     );
@@ -302,6 +291,11 @@ function Breakdown({ projects, filter }: { projects: Project[]; filter: ReturnTy
                     <Legend key={c.full} fill={c.fill}>
                         {c.full}
                     </Legend>
+                ))}
+                {(['berjalan', 'belum'] as const).map((id) => (
+                    <span key={id} className="hidden md:block">
+                        <Legend fill={stepStates[id].fill}>Tugas {stepStates[id].label}</Legend>
+                    </span>
                 ))}
                 <span className="hidden items-center gap-1.5 md:flex">
                     <span aria-hidden className="h-3 w-0.5 rounded-full bg-foreground" /> Rencana hari ini
@@ -320,11 +314,11 @@ function Legend({ fill, children }: { fill: string; children: ReactNode }) {
     );
 }
 
-function Share({ value, plan, tone, label }: { value: number; plan?: number; tone?: 'info' | 'danger'; label: string }) {
+function Share({ value, over, children }: { value: number; over?: boolean; children: ReactNode }) {
     return (
         <div className="hidden items-center gap-2.5 md:flex">
-            <Progress value={value} plan={plan} tone={tone} label={label} className="flex-1" />
-            <span aria-hidden className={clsx('w-9 text-xs font-semibold tabular-nums', tone === 'danger' ? 'text-destructive-text' : 'text-secondary-foreground')}>
+            {children}
+            <span aria-hidden className={clsx('w-9 text-xs font-semibold tabular-nums', over ? 'text-destructive-text' : 'text-secondary-foreground')}>
                 {value}%
             </span>
         </div>
@@ -584,7 +578,7 @@ function AttentionRow({ project: p, tasks, today, open, onToggle }: { project: P
                 <p className="mb-3 max-w-[70ch]">{reason ?? (cause ? 'Penanggung jawab belum mencatat alasannya.' : p.overBudget ? 'Realisasi sudah melewati anggaran yang disetujui.' : 'Semua tugas selesai, tetapi proyek belum ditutup.')}</p>
                 <dl className="grid gap-4 text-xs text-caption-foreground sm:grid-cols-3">
                     <Fact label="Tugas selesai" value={`${p.done} dari ${p.tasks}`} note={p.planned === p.done ? 'sesuai rencana hari ini' : `rencana hari ini ${p.planned}`}>
-                        <Progress value={p.progress} plan={percent(p.planned, p.tasks)} label={`Tugas selesai ${p.name}`} />
+                        <StepBar steps={p.steps} plan={percent(p.planned, p.tasks)} label="Tugas selesai" />
                     </Fact>
                     <Fact label="Anggaran" value={`${spent}%`} note={`${rupiahShort(p.spent)} dari ${rupiahShort(p.budget)}`}>
                         <Progress value={spent} tone={p.overBudget ? 'danger' : 'info'} label={`Anggaran terpakai ${p.name}`} />
@@ -724,6 +718,7 @@ function ProjectTimeline({ projects, today }: { projects: Project[]; today: stri
             state: state.label,
             tip: `${p.done} dari ${p.tasks} tugas selesai${p.blocked ? `, ${p.blocked} terhambat` : ''}`,
             progress: p.progress,
+            steps: p.steps,
             lateSince: p.daysLate ? fromDayNumber(dayNumber(today) - p.daysLate) : undefined,
             href: `/proyek/${p.id}`,
         };

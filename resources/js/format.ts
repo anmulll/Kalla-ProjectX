@@ -18,6 +18,12 @@ export const shortMonth = format({ month: 'short' });
 export const time = (dateTime: string) => dateTime.slice(11, 16).replace(':', '.');
 export const dateTime = (value: string) => `${date(value)}, ${time(value)}`;
 
+/** Lewat 8 hari, Hari ini, Besok, atau 10 hari lagi. */
+export const dueIn = (today: string, due: string) => {
+    const days = daysBetween(today, due);
+    return days < 0 ? `Lewat ${-days} hari` : days === 0 ? 'Hari ini' : days === 1 ? 'Besok' : `${days} hari lagi`;
+};
+
 const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 export const thousands = (n: number | string) => (n === '' ? '' : number.format(Number(n)));
 export const rupiah = (n: number) => `Rp ${thousands(n)}`;

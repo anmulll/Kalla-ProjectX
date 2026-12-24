@@ -30,6 +30,12 @@ class Task extends Model
         return $this->belongsTo(User::class, 'assignee_id');
     }
 
+    /** Keadaan satu potongan batang progres. Lewat tenggat lebih penting daripada statusnya. */
+    public function step(): string
+    {
+        return $this->status !== TaskStatus::Selesai && $this->due_date->lt(today()) ? 'terlambat' : $this->status->value;
+    }
+
     /** Tugas belum selesai di proyek yang sedang berjalan. */
     public function scopeOpen(Builder $query): void
     {

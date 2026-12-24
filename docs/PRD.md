@@ -110,6 +110,8 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 | **PRJ-9** | Manajer Proyek dapat menandai proyek selesai bila semua tugasnya selesai. | **Penting** |
 | **PRJ-10** | Sistem menampilkan kondisi, angka utama, timeline per tahap, tugas, tim, feedback, dan dokumen proyek dalam satu halaman ringkasan. | **Wajib** |
 | **PRJ-11** | Pengguna dapat membuka halaman detail untuk timeline, tugas, tim, dokumen, dan feedback dari ringkasan proyek. | **Wajib** |
+| **PRJ-12** | Sistem menampilkan daftar proyek sebagai kartu berisi kondisi, progres, tiga tugas terdekat, tim, meeting berikutnya, anggaran, dan tindak lanjut. Pengguna dapat beralih ke tampilan tabel. | **Penting** |
+| **PRJ-13** | Sistem menampilkan batang progres terpotong per tugas dengan warna sesuai keadaan setiap tugas. | **Penting** |
 
 ## 6.4 Manajer Proyek & Anggota — Manajemen Tugas
 

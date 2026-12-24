@@ -73,10 +73,11 @@ class Project extends Model
         };
     }
 
-    /** Memuat angka yang dibutuhkan progress(), daysLate(), dan condition() dalam satu query. */
+    /** Memuat angka untuk progress(), daysLate(), dan condition(), serta tugas menurut urutan mulainya untuk batang progres. */
     public function scopeWithHealth(Builder $query): void
     {
         $query
+            ->with(['tasks' => fn ($q) => $q->orderBy('start_date')->orderBy('id')])
             ->withCount([
                 'tasks',
                 'tasks as done_count' => fn (Builder $q) => $q->where('status', TaskStatus::Selesai),

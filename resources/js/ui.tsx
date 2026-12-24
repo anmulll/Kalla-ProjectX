@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { X, type LucideIcon } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { initials, thousands } from './format';
-import type { Member, Project, TaskStatus } from './types';
+import type { Member, Project, Step, TaskStatus } from './types';
 
 const buttonBase =
     'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-sm transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0';
@@ -106,22 +106,97 @@ export function PageHeader({ title, scope, children, actions }: { title: string;
 
 const progressTones = { success: 'bg-primary-icon', info: 'bg-chart-3', danger: 'bg-destructive-hover' };
 
-/** plan: garis tegak di posisi yang seharusnya sudah tercapai hari ini. */
-export function Progress({ value, plan, label, tone = 'success', className }: { value: number; plan?: number; label: string; tone?: keyof typeof progressTones; className?: string }) {
+/** Potongan kosong. Token track terlalu samar di mode gelap bila potongannya harus bisa dihitung. */
+const emptyStep = 'bg-track dark:bg-muted-foreground/30';
+
+/** Batang untuk uang dan waktu: sepuluh potongan, masing-masing 10%. Untuk tugas, pakai StepBar. */
+export function Progress({ value, label, tone = 'success', className }: { value: number; label: string; tone?: keyof typeof progressTones; className?: string }) {
     const shown = Math.min(100, Math.max(0, value));
+    return (
+        <div role="progressbar" aria-label={label} aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${value}%`} className={clsx('flex h-1.5 gap-0.5', className)}>
+            {Array.from({ length: 10 }, (_, i) => (
+                <span key={i} className={clsx('flex-1 overflow-hidden rounded-xs', emptyStep)}>
+                    <span className={clsx('block h-full', progressTones[tone])} style={{ width: `${Math.min(100, Math.max(0, (shown - i * 10) * 10))}%` }} />
+                </span>
+            ))}
+        </div>
+    );
+}
+
+export const stepStates: Record<Step, { label: string; fill: string; text?: string }> = {
+    selesai: { label: 'selesai', fill: 'bg-primary' },
+    terlambat: { label: 'terlambat', fill: 'bg-destructive', text: 'font-semibold text-destructive-text' },
+    terhambat: { label: 'terhambat', fill: 'bg-accent', text: 'font-semibold text-accent-text' },
+    berjalan: { label: 'berjalan', fill: 'bg-chart-3' },
+    belum: { label: 'belum mulai', fill: emptyStep },
+};
+
+const countSteps = (steps: Step[]) => (Object.keys(stepStates) as Step[]).map((id) => ({ id, n: steps.filter((s) => s === id).length })).filter(({ n }) => n);
+
+/** Potongan batang: satu tugas satu potongan. Bila tugasnya lebih dari max, tugas yang keadaannya sama digabung supaya tidak menjadi garis tipis. */
+export function Steps({ steps, max = 12, className }: { steps: Step[]; max?: number; className?: string }) {
+    const parts = steps.length > max ? countSteps(steps) : steps.map((id) => ({ id, n: 1 }));
+    return (
+        <span aria-hidden className={clsx('flex h-full gap-0.5', className)}>
+            {parts.length ? parts.map(({ id, n }, i) => <span key={i} className={clsx('min-w-0 basis-0 rounded-xs', stepStates[id].fill)} style={{ flexGrow: n }} />) : <span className={clsx('flex-1 rounded-xs', emptyStep)} />}
+        </span>
+    );
+}
+
+/** Progres tugas. plan: garis tegak di posisi yang menurut jadwal seharusnya sudah tercapai hari ini. */
+export function StepBar({ steps, plan, label, max, className }: { steps: Step[]; plan?: number; label: string; max?: number; className?: string }) {
+    const counts = countSteps(steps).map(({ id, n }) => `${n} ${stepStates[id].label}`);
+    const value = steps.length ? Math.floor((steps.filter((s) => s === 'selesai').length / steps.length) * 100) : 0;
     return (
         <div
             role="progressbar"
             aria-label={label}
-            aria-valuenow={shown}
+            aria-valuenow={value}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuetext={plan === undefined ? `${value}%` : `${value}%, rencana ${plan}%`}
-            className={clsx('relative h-1.5 rounded-full bg-track', className)}
+            aria-valuetext={[`${value}%`, ...counts, plan !== undefined && `rencana ${plan}%`].filter(Boolean).join(', ')}
+            className={clsx('group/tip relative h-1.5', className)}
         >
-            <div className={clsx('h-full rounded-full transition-[width] duration-300', progressTones[tone])} style={{ width: `${shown}%` }} />
+            <Steps steps={steps} max={max} />
             {plan !== undefined && <span className="absolute -inset-y-[3px] w-0.5 -translate-x-1/2 rounded-full bg-foreground" style={{ left: `${plan}%` }} />}
+            {counts.length > 0 && (
+                <Tip title={label} className="left-1/2">
+                    <span>{counts.join(', ')}</span>
+                    {plan !== undefined && <span>Rencana hari ini {plan}%</span>}
+                </Tip>
+            )}
         </div>
+    );
+}
+
+export function StepLegend({ steps, className }: { steps: Step[]; className?: string }) {
+    return (
+        <p className={clsx('flex flex-wrap gap-x-3 gap-y-1 text-xs text-caption-foreground tabular-nums', className)}>
+            {countSteps(steps).map(({ id, n }) => (
+                <span key={id} className={clsx('inline-flex items-center gap-1.5 whitespace-nowrap', stepStates[id].text)}>
+                    <span aria-hidden className={clsx('size-1.5 rounded-full', stepStates[id].fill)} />
+                    {n} {stepStates[id].label}
+                </span>
+            ))}
+        </p>
+    );
+}
+
+export function Pill({ on, dot, count, children, ...props }: { on: boolean; dot?: string; count: number; children: ReactNode; onClick: () => void; disabled?: boolean }) {
+    return (
+        <button
+            type="button"
+            aria-pressed={on}
+            className={clsx(
+                'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50',
+                on ? 'border-primary-soft-border bg-primary-soft text-primary-text' : 'border-border-control bg-secondary text-secondary-foreground hover:bg-muted-hover hover:text-foreground',
+            )}
+            {...props}
+        >
+            {dot && <span aria-hidden className={clsx('size-1.5 rounded-full', dot)} />}
+            {children}
+            <span className="font-semibold tabular-nums">{count}</span>
+        </button>
     );
 }
 

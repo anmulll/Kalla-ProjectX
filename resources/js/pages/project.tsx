@@ -8,7 +8,7 @@ import { DocumentItem, FeedbackItem, isCurrent, isLate, NoDocuments, NoTasks, ph
 import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
 import type { Approval, Project, SharedProps, Task } from '../types';
-import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, Figure, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, taskStates } from '../ui';
+import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, Figure, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, StepBar, StepLegend, taskStates } from '../ui';
 
 const PENDING = { proyek_baru: 'proyek baru', jadwal: 'perubahan jadwal', anggaran: 'perubahan anggaran' };
 
@@ -102,11 +102,12 @@ function ProgressCard({ project }: { project: Project }) {
     return (
         <Figure label="Tugas selesai" value={`${project.progress}%`}>
             <div className="text-xs text-caption-foreground tabular-nums">
-                <Progress value={project.progress} plan={plan} label="Tugas selesai" className="mb-3" />
+                <StepBar steps={project.steps} plan={plan} label="Tugas selesai" className="mb-3" />
                 <p className="text-secondary-foreground">
                     {project.done} dari {project.tasks} tugas
                 </p>
                 <p className="mt-1">Rencana hari ini {plan}%</p>
+                <StepLegend steps={project.steps} className="mt-2" />
             </div>
         </Figure>
     );
@@ -181,6 +182,7 @@ function PhaseCard({ project, tasks, today }: { project: Project; tasks: Task[];
             state,
             tip: `${done} dari ${list.length} tugas selesai${blocked ? `, ${blocked} terhambat` : ''}`,
             progress: Math.floor((done / list.length) * 100),
+            steps: list.map((t) => t.step),
             lateSince: late,
             href: `/proyek/${project.id}/timeline`,
         };
