@@ -17,13 +17,13 @@
 
 # 1. Ringkasan Produk (Overview)
 
-Kalla Group menjalankan berbagai jenis proyek di banyak unit bisnis. Saat ini timeline proyek dan tugas setiap individu di dalamnya sulit diketahui. Akibatnya pimpinan sulit memantau perkembangan, tugas tidak terlacak, persetujuan berjalan lambat, dan dokumen proyek tercecer.
+Kalla Group menjalankan berbagai jenis proyek di banyak unit bisnis dan departemen. Saat ini timeline proyek dan tugas setiap individu di dalamnya sulit diketahui. Akibatnya pimpinan sulit memantau perkembangan, tugas tidak terlacak, persetujuan berjalan lambat, dan dokumen proyek tercecer.
 
 ProjectX adalah aplikasi web yang memusatkan pengelolaan proyek seluruh grup dalam satu tempat. Aplikasi ini mencakup ringkasan untuk pimpinan, timeline proyek, tugas per individu, tim, kalender meeting dan event, persetujuan, dokumen, serta feedback. Siklus yang ditangani dimulai dari pengajuan proyek baru sampai proyek selesai. Tahap pertama berupa demo yang berfungsi penuh untuk direksi, sebagai dasar keputusan apakah ProjectX dilanjutkan.
 
 # 2. Tujuan & Sasaran (Goals)
 
-- Memusatkan informasi proyek dari seluruh unit bisnis Kalla Group dalam satu sistem.
+- Memusatkan informasi proyek dari seluruh unit bisnis dan departemen Kalla Group dalam satu sistem.
 - Memberikan transparansi kepada pimpinan mengenai proyek yang terlambat, berisiko, atau melebihi anggaran.
 - Memperjelas siapa mengerjakan apa dan kapan tenggatnya, di setiap proyek.
 - Mempercepat persetujuan proyek baru, perubahan jadwal, dan perubahan anggaran.
@@ -32,7 +32,7 @@ ProjectX adalah aplikasi web yang memusatkan pengelolaan proyek seluruh grup dal
 
 # 3. Pengguna & Peran (Users & Roles)
 
-- **Direksi :** melihat semua proyek di seluruh unit bisnis, memberi feedback, menyetujui atau menolak proyek baru, dan membuat acara umum.
+- **Direksi :** melihat semua proyek di seluruh unit, memberi feedback, menyetujui atau menolak proyek baru, dan membuat acara umum.
 - **Kepala Unit :** melihat proyek di unitnya, mengajukan proyek baru, menyetujui atau menolak perubahan jadwal dan anggaran, membuat acara, dan memberi feedback.
 - **Manajer Proyek :** mengelola tugas, tim, dokumen, dan acara pada proyeknya, serta mengajukan proyek baru dan perubahan jadwal atau anggaran.
 - **Anggota :** melihat proyek yang diikuti, memperbarui status tugasnya sendiri, dan memberi feedback.
@@ -43,7 +43,7 @@ ProjectX adalah aplikasi web yang memusatkan pengelolaan proyek seluruh grup dal
 ## 4.1 Termasuk (MVP)
 
 - Login dan hak akses berdasarkan lima peran.
-- Ringkasan kondisi semua proyek per unit bisnis.
+- Ringkasan kondisi semua proyek per unit.
 - Pengelolaan proyek, timeline, dan tugas per individu.
 - Pengelolaan tim proyek.
 - Kalender yang memuat meeting, event, dan tenggat tugas.
@@ -59,7 +59,7 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 # 5. Asumsi & Batasan (Assumptions & Constraints)
 
 - **Batasan:** tahap ini adalah demo untuk direksi dan diminta siap secepatnya.
-- **Batasan:** nama unit bisnis memakai unit asli, sedangkan proyek, orang, dan angka seluruhnya fiktif dan diberi label "Data contoh".
+- **Batasan:** nama unit memakai unit asli, sedangkan proyek, orang, dan angka seluruhnya fiktif dan diberi label "Data contoh".
 - **Batasan:** aplikasi memakai database dan login sungguhan, sesuai pilihan klien.
 - **Batasan:** aplikasi dibangun dengan Laravel, React, dan MySQL, sesuai pilihan klien.
 - **Batasan:** tampilan memakai KALLA Design System yang sudah dibuat klien, dalam mode gelap dan terang.
@@ -87,7 +87,7 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 | --- | --- | --- |
 | **RKS-1** | Sistem menampilkan jumlah proyek terlambat, proyek melebihi anggaran, dan pengajuan yang menunggu persetujuan. | **Wajib** |
 | **RKS-2** | Sistem menampilkan daftar proyek yang perlu perhatian beserta lama keterlambatan, progres, dan manajernya. | **Wajib** |
-| **RKS-3** | Sistem menampilkan garis waktu semua proyek yang dikelompokkan per unit bisnis. | **Wajib** |
+| **RKS-3** | Sistem menampilkan garis waktu semua proyek yang dikelompokkan per unit dan dapat disaring menurut unit atau sektor. | **Wajib** |
 | **RKS-4** | Pengguna dapat membuka detail proyek langsung dari Ringkasan. | **Wajib** |
 
 ## 6.3 Manajer Proyek — Manajemen Proyek
@@ -95,7 +95,7 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 | **ID** | **Kebutuhan Fungsional** | **Prioritas** |
 | --- | --- | --- |
 | **PRJ-1** | Pengguna dapat melihat daftar proyek sesuai hak aksesnya. | **Wajib** |
-| **PRJ-2** | Pengguna dapat menyaring proyek berdasarkan unit bisnis dan kondisi. | **Penting** |
+| **PRJ-2** | Pengguna dapat menyaring proyek berdasarkan unit, sektor, dan kondisi. | **Penting** |
 | **PRJ-3** | Sistem menampilkan kondisi, progres, jadwal, anggaran, realisasi, dan manajer pada detail proyek. | **Wajib** |
 | **PRJ-4** | Sistem menampilkan timeline tugas per tahap dengan penanggung jawab, garis hari ini, dan tenggat proyek. | **Wajib** |
 | **PRJ-5** | Sistem menghitung progres dari jumlah tugas selesai dibagi seluruh tugas. | **Wajib** |
@@ -248,7 +248,9 @@ Fitur berikut diusulkan pengembang dan belum dibahas rinci dengan klien.
 # 12. Pertanyaan Terbuka / TBD
 
 - Siapa nama pengembang yang dicantumkan sebagai penyusun dokumen ini?
-- Apakah nama unit bisnis di data contoh sudah benar: Bumi Karsa, Kalla Aspal, Kalla Toyota, Kalla Inti Karsa, Malea Energi, dan Bumi Logistik Utama?
+- Apakah Mamuju Energy dan Kerinci Merangin Hidro dipakai sebagai unit terpisah, dan apakah Bumi Logistik Utama sama dengan Kalla Logistics di bagan grup? Enam nama unit awal sudah dikonfirmasi pada 24 Desember 2026.
+- Departemen mana lagi selain ICT yang memiliki proyek sendiri?
+- Apakah Kepala Unit perlu melihat proyek ICT yang dikerjakan untuk unitnya? Saat ini hanya anggota timnya yang bisa.
 - Apakah ProjectX nama final, dan apakah tanda K di KALLA Design System sudah boleh dipakai sebagai logo?
 - Kapan tanggal presentasi kepada direksi? Sejauh ini hanya disebutkan "secepatnya".
 - Apakah pembagian kewenangan persetujuan sudah sesuai aturan Kalla? Apakah diperlukan persetujuan bertingkat berdasarkan nilai anggaran?
@@ -261,7 +263,8 @@ Fitur berikut diusulkan pengembang dan belum dibahas rinci dengan klien.
 
 # 13. Glosarium
 
-- **Unit Bisnis :** perusahaan di dalam Kalla Group. Setiap proyek dimiliki satu unit bisnis.
+- **Unit :** unit bisnis di dalam Kalla Group atau departemen korporat seperti ICT. Setiap proyek dimiliki satu unit.
+- **Sektor :** kelompok unit sesuai bagan grup, misalnya Otomotif, Konstruksi, atau Energi.
 - **Proyek :** pekerjaan dengan jadwal, anggaran, satu manajer, dan tim.
 - **Tugas :** pekerjaan dalam satu proyek dengan satu penanggung jawab dan tenggat.
 - **Tahap :** pengelompokan tugas di dalam timeline.

@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { CalendarDays, CheckCircle2, ClipboardCheck, FolderKanban, LayoutGrid, ListChecks, LogOut, Menu, Moon, RotateCcw, Sun, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LogoKalla } from './logo';
-import type { SharedProps } from './types';
+import type { Account, SharedProps } from './types';
 import { Avatar, Badge, Button, ConfirmButton } from './ui';
 
 const NAV: [string, string, LucideIcon][] = [
@@ -26,6 +26,21 @@ export function ThemeToggle() {
             {dark ? <Sun /> : <Moon />}
         </Button>
     );
+}
+
+/** Akun contoh per unit. Unit yang dipakai di alur demo muncul paling atas. */
+export function AccountOptions({ accounts }: { accounts: Account[] }) {
+    return [...new Set(accounts.map((a) => a.unit))].map((unit) => (
+        <optgroup key={unit} label={unit ?? 'Seluruh unit'}>
+            {accounts
+                .filter((a) => a.unit === unit)
+                .map((a) => (
+                    <option key={a.email} value={a.email}>
+                        {a.role}, {a.name}
+                    </option>
+                ))}
+        </optgroup>
+    ));
 }
 
 export function Brand() {
@@ -84,11 +99,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                                 value={props.accounts.find((a) => a.name === user.name)?.email ?? ''}
                                 onChange={(e) => router.post('/demo/masuk', { email: e.target.value })}
                             >
-                                {props.accounts.map((a) => (
-                                    <option key={a.email} value={a.email}>
-                                        {a.role}
-                                    </option>
-                                ))}
+                                <AccountOptions accounts={props.accounts} />
                             </select>
                         </label>
                         {user.role === 'direksi' && (

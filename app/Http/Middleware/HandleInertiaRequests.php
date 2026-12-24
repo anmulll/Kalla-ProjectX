@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Support\DemoData;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -24,12 +25,16 @@ class HandleInertiaRequests extends Middleware
             'demo' => config('projectx.demo'),
             'today' => today()->toDateString(),
             'message' => fn () => $request->session()->get('message'),
-            // Akun untuk tombol masuk cepat, satu per peran. Kosong di luar mode demo.
-            'accounts' => fn () => config('projectx.demo')
-                ? User::with('unit')->whereIn('email', DemoData::QUICK_LOGIN)->get()
-                    ->sortBy(fn (User $u) => array_search($u->email, DemoData::QUICK_LOGIN, true))->values()
-                    ->map(fn (User $u) => ['email' => $u->email, 'name' => $u->name, 'role' => $u->role->label(), 'unit' => $u->unit?->name])
-                : [],
+            // Akun contoh untuk masuk cepat, akun alur demo lebih dulu. Kosong di luar mode demo.
+            // Dikirim sekali saja, tidak ikut setiap penyegaran otomatis.
+            'accounts' => Inertia::once(fn () => config('projectx.demo')
+                ? User::with('unit')->whereIn('email', DemoData::emails())->orderBy('unit_id')->orderBy('id')->get()
+                    ->sortBy(fn (User $u) => ($i = array_search($u->email, DemoData::QUICK_LOGIN, true)) === false ? 99 : $i)->values()
+                    ->map(fn (User $u) => [
+                        'email' => $u->email, 'name' => $u->name, 'role' => $u->role->label(), 'unit' => $u->unit?->name,
+                        'story' => in_array($u->email, DemoData::QUICK_LOGIN, true),
+                    ])
+                : []),
             'user' => $user ? [
                 'id' => $user->id,
                 'name' => $user->name,

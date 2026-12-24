@@ -1,4 +1,4 @@
-export type Account = { email: string; name: string; role: string; unit: string | null };
+export type Account = { email: string; name: string; role: string; unit: string | null; story: boolean };
 
 export type SharedProps = {
     demo: boolean;
@@ -24,6 +24,7 @@ export type Project = {
     id: number;
     name: string;
     unit: string;
+    sector: string;
     manager: string;
     status: 'diajukan' | 'berjalan' | 'selesai' | 'ditolak';
     condition: Condition | null;
@@ -76,6 +77,7 @@ export type Approval = {
     projectId: number;
     project: string;
     unit: string;
+    sector: string;
     start: string;
     end: string;
     budget: number;

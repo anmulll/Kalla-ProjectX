@@ -42,7 +42,7 @@ class LoginController extends Controller
     public function quick(Request $request): RedirectResponse
     {
         abort_unless(config('projectx.demo'), 404);
-        $email = $request->validate(['email' => ['required', 'in:'.implode(',', DemoData::QUICK_LOGIN)]])['email'];
+        $email = $request->validate(['email' => ['required', 'in:'.implode(',', DemoData::emails())]])['email'];
 
         Auth::login(User::where('email', $email)->firstOrFail());
         $request->session()->regenerate();

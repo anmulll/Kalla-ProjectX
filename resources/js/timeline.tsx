@@ -28,7 +28,7 @@ const barTones: Record<Tone, [string, string]> = {
 };
 
 /** Linimasa KALLA: kapsul di atas sumbu bulan yang sama, dengan garis emas untuk hari ini. */
-export function Timeline({ groups, today, deadline }: { groups: { name: string; bars: Bar[] }[]; today: string; deadline?: string }) {
+export function Timeline({ groups, today, deadline }: { groups: { name: string; note?: string; bars: Bar[] }[]; today: string; deadline?: string }) {
     const bars = groups.flatMap((g) => g.bars);
     const first = Math.min(dayNumber(today), ...bars.map((b) => dayNumber(b.start)));
     const last = Math.max(dayNumber(today), ...bars.map((b) => dayNumber(b.end)), deadline ? dayNumber(deadline) : 0);
@@ -76,7 +76,10 @@ export function Timeline({ groups, today, deadline }: { groups: { name: string; 
             {groups.map((group) => (
                 <section key={group.name} aria-label={group.name}>
                     <div className={row}>
-                        <h3 className="pt-4 pb-1 text-xs font-semibold text-caption-foreground">{group.name}</h3>
+                        <h3 className="pt-4 pb-1 text-xs font-semibold text-caption-foreground">
+                            {group.name}
+                            {group.note && <span className="font-normal">, {group.note}</span>}
+                        </h3>
                         <div aria-hidden className="relative hidden md:block">{lines}</div>
                     </div>
                     <ul>

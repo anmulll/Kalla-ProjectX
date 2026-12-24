@@ -4,18 +4,21 @@ import { useState } from 'react';
 import { date, dateTime, daysBetween, rupiah, rupiahShort } from '../format';
 import type { Approval } from '../types';
 import { Badge, Button, Card, Empty, Field, FormActions, Modal, PageHeader, type Tone } from '../ui';
+import { useUnitFilter } from '../unit-filter';
 
 const TYPES = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran' };
 const STATES: Record<Approval['status'], [Tone, string]> = { menunggu: ['info', 'Menunggu'], disetujui: ['success', 'Disetujui'], ditolak: ['danger', 'Ditolak'] };
 
-export default function Approvals({ approvals }: { approvals: Approval[] }) {
+export default function Approvals({ approvals: all }: { approvals: Approval[] }) {
+    const filter = useUnitFilter(all);
+    const approvals = all.filter(filter.matches);
     const mine = approvals.filter((a) => a.canDecide);
     const others = approvals.filter((a) => a.status === 'menunggu' && !a.canDecide);
     const history = approvals.filter((a) => a.status !== 'menunggu');
     return (
         <>
             <Head title="Persetujuan" />
-            <PageHeader title="Persetujuan">{mine.length ? `${mine.length} pengajuan menunggu keputusan Anda` : 'Tidak ada yang menunggu keputusan Anda'}</PageHeader>
+            <PageHeader title="Persetujuan" actions={filter.control}>{mine.length ? `${mine.length} pengajuan menunggu keputusan Anda` : 'Tidak ada yang menunggu keputusan Anda'}</PageHeader>
 
             {approvals.length === 0 && (
                 <Card>
@@ -68,7 +71,7 @@ function Rows({ items }: { items: Approval[] }) {
                             {a.project}
                         </Link>
                         <p className="text-xs text-caption-foreground">
-                            {TYPES[a.type]} dari {a.requester}, {dateTime(a.requestedAt)}
+                            {TYPES[a.type]}, {a.unit}, dari {a.requester}, {dateTime(a.requestedAt)}
                         </p>
                         <p className="mt-1 max-w-[70ch]">{a.reason}</p>
                     </div>

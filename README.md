@@ -1,6 +1,6 @@
 # ProjectX
 
-Manajemen proyek Kalla Group: timeline semua proyek, tugas per orang, kalender, persetujuan, tim, dokumen, dan feedback. Versi ini untuk demo ke Direksi. Nama unit bisnisnya asli, sedangkan proyek, orang, dan angkanya fiktif.
+Manajemen proyek Kalla Group: timeline semua proyek, tugas per orang, kalender, persetujuan, tim, dokumen, dan feedback. Versi ini untuk demo ke Direksi. Isinya 21 unit: 20 unit bisnis sesuai bagan grup di kalla.co.id dan Departemen ICT. Nama unitnya asli, sedangkan proyek, orang, dan angkanya fiktif.
 
 Laravel 13, React 19 (Inertia), MySQL 8, dan KALLA Design System dari FigCraft.
 
@@ -16,10 +16,10 @@ php artisan key:generate
 mysql -u root -e "CREATE DATABASE projectx; CREATE DATABASE projectx_test"
 php artisan migrate --seed
 npm run build
-php artisan serve --port=8010
+.\jalankan.cmd
 ```
 
-Buka http://localhost:8010 dan pilih salah satu peran.
+Buka http://localhost:8010 dan pilih salah satu peran, atau pilih "Dari unit lain" untuk melihat dari sisi unit mana pun.
 
 Untuk masuk dengan email dan kata sandi, isi `DEMO_PASSWORD` di `.env` lalu jalankan `php artisan db:seed`. Bila kosong, kata sandi akun contoh dibuat acak dan hanya tombol masuk cepat yang bisa dipakai.
 
@@ -29,6 +29,8 @@ Untuk masuk dengan email dan kata sandi, isi `DEMO_PASSWORD` di `.env` lalu jala
 2. **Manajer Proyek**: buka proyek yang sama, pilih Ajukan perubahan, dan isi tenggat baru.
 3. **Kepala Unit**: buka Persetujuan, lalu setujui.
 4. **Direksi**: timeline sudah bergeser dan proyek tidak lagi terlambat.
+
+Untuk menunjukkan satu unit atau sektor saja, pakai saringan unit di kanan atas Ringkasan, Proyek, Tugas, atau Persetujuan.
 
 Ganti peran lewat "Lihat sebagai" di sidebar. Direksi bisa menekan "Kembalikan data contoh" untuk mengulang dari awal. Tanggal contoh dihitung dari hari data diisi, jadi tekan tombol itu pada hari demo.
 

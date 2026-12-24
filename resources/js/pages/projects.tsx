@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { date, rupiahShort } from '../format';
 import type { Person, Project, SharedProps } from '../types';
 import { Badge, Button, Card, Empty, Field, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState } from '../ui';
+import { useUnitFilter } from '../unit-filter';
 
 const CONDITIONS: Record<string, [string, (p: Project) => boolean]> = {
     '': ['Semua kondisi', () => true],
@@ -22,11 +23,10 @@ export default function Projects({ projects, managers }: { projects: Project[]; 
     const { url, props } = usePage<SharedProps>();
     const asked = new URLSearchParams(url.split('?')[1]).get('kondisi') ?? '';
     const [condition, setCondition] = useState(asked in CONDITIONS ? asked : '');
-    const [unit, setUnit] = useState('');
+    const filter = useUnitFilter(projects);
     const [proposing, setProposing] = useState(false);
 
-    const units = [...new Set(projects.map((p) => p.unit))].sort();
-    const shown = projects.filter((p) => CONDITIONS[condition][1](p) && (!unit || p.unit === unit));
+    const shown = projects.filter((p) => CONDITIONS[condition][1](p) && filter.matches(p));
 
     return (
         <>
@@ -52,14 +52,7 @@ export default function Projects({ projects, managers }: { projects: Project[]; 
                         </option>
                     ))}
                 </select>
-                {units.length > 1 && (
-                    <select aria-label="Saring menurut unit bisnis" className="control w-auto!" value={unit} onChange={(e) => setUnit(e.target.value)}>
-                        <option value="">Semua unit bisnis</option>
-                        {units.map((u) => (
-                            <option key={u}>{u}</option>
-                        ))}
-                    </select>
-                )}
+                {filter.control}
             </div>
 
             <Card flush>
@@ -104,14 +97,14 @@ export default function Projects({ projects, managers }: { projects: Project[]; 
                             <Button
                                 onClick={() => {
                                     setCondition('');
-                                    setUnit('');
+                                    filter.clear();
                                 }}
                             >
                                 Hapus saringan
                             </Button>
                         }
                     >
-                        Coba kondisi atau unit bisnis lain.
+                        Coba kondisi atau unit lain.
                     </Empty>
                 ) : (
                     <Empty icon={FolderKanban} title="Belum ada proyek">

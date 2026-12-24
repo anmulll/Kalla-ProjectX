@@ -1,18 +1,27 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
 import { CheckCircle2, FolderKanban } from 'lucide-react';
+import { useState } from 'react';
 import { fromDayNumber, dayNumber, longDate, rupiahShort } from '../format';
 import { Timeline, type Bar } from '../timeline';
 import type { Project, SharedProps } from '../types';
-import { Badge, Card, Empty, PageHeader, Progress, projectState } from '../ui';
+import { Badge, Button, Card, Empty, PageHeader, Progress, projectState } from '../ui';
+import { useUnitFilter } from '../unit-filter';
 
-export default function Dashboard({ projects, waiting }: { projects: Project[]; waiting: number }) {
+const SHOWN = 6;
+
+export default function Dashboard({ projects: all, waiting }: { projects: Project[]; waiting: Pick<Project, 'unit' | 'sector'>[] }) {
     const { user, today } = usePage<SharedProps>().props;
+    const [expanded, setExpanded] = useState(false);
+    const filter = useUnitFilter(all);
+    const projects = all.filter(filter.matches);
+    const waitingCount = waiting.filter(filter.matches).length;
+    const query = filter.value && `&unit=${encodeURIComponent(filter.value)}`;
     const late = projects.filter((p) => p.condition === 'terlambat');
     const over = projects.filter((p) => p.overBudget);
     const attention = projects.filter((p) => p.condition !== 'sesuai' || p.overBudget).sort((a, b) => b.daysLate - a.daysLate || b.blocked - a.blocked);
 
-    const units = [...new Set(projects.map((p) => p.unit))].sort();
+    const units = [...new Map(projects.map((p) => [p.unit, p.sector]))].sort(([a, x], [b, y]) => x.localeCompare(y) || a.localeCompare(b));
     const bar = (p: Project): Bar => {
         const state = projectState(p);
         return {
@@ -30,17 +39,17 @@ export default function Dashboard({ projects, waiting }: { projects: Project[]; 
     };
 
     const counts: [number, string, string, string?][] = [
-        [projects.length, 'proyek berjalan', '/proyek?kondisi=berjalan'],
-        [late.length, 'terlambat', '/proyek?kondisi=terlambat', late.length ? 'text-destructive-text' : undefined],
-        [over.length, 'melebihi anggaran', '/proyek?kondisi=anggaran', over.length ? 'text-destructive-text' : undefined],
-        [waiting, 'menunggu persetujuan', '/persetujuan', waiting ? 'text-accent-text' : undefined],
+        [projects.length, 'proyek berjalan', `/proyek?kondisi=berjalan${query}`],
+        [late.length, 'terlambat', `/proyek?kondisi=terlambat${query}`, late.length ? 'text-destructive-text' : undefined],
+        [over.length, 'melebihi anggaran', `/proyek?kondisi=anggaran${query}`, over.length ? 'text-destructive-text' : undefined],
+        [waitingCount, 'menunggu persetujuan', `/persetujuan?${query.slice(1)}`, waitingCount ? 'text-accent-text' : undefined],
     ];
 
     return (
         <>
             <Head title="Ringkasan" />
-            <PageHeader title="Ringkasan">
-                {user!.unit ?? 'Seluruh unit bisnis'}, {longDate(today)}
+            <PageHeader title="Ringkasan" actions={filter.control}>
+                {filter.label || (user!.unit ?? 'Seluruh unit')}, {longDate(today)}
             </PageHeader>
 
             <nav aria-label="Jumlah proyek" className="mb-5 grid grid-cols-2 overflow-hidden rounded-xl border bg-card sm:grid-cols-4">
@@ -55,7 +64,7 @@ export default function Dashboard({ projects, waiting }: { projects: Project[]; 
             <Card title="Perlu perhatian" note={attention.length ? 'yang paling terlambat lebih dulu' : undefined} className="mb-5" flush>
                 {attention.length ? (
                     <ul>
-                        {attention.map((p) => {
+                        {attention.slice(0, expanded ? undefined : SHOWN).map((p) => {
                             const state = projectState(p);
                             return (
                                 <li key={p.id} className="border-t border-border-faint">
@@ -82,6 +91,13 @@ export default function Dashboard({ projects, waiting }: { projects: Project[]; 
                                 </li>
                             );
                         })}
+                        {attention.length > SHOWN && (
+                            <li className="border-t border-border-faint px-3 py-2 text-center">
+                                <Button variant="ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                                    {expanded ? 'Tampilkan lebih sedikit' : `Tampilkan ${attention.length - SHOWN} proyek lainnya`}
+                                </Button>
+                            </li>
+                        )}
                     </ul>
                 ) : (
                     <Empty icon={CheckCircle2} title="Tidak ada yang mendesak">
@@ -92,7 +108,7 @@ export default function Dashboard({ projects, waiting }: { projects: Project[]; 
 
             <Card title="Linimasa proyek" note="bagian berwarna pekat adalah progres, arsiran adalah keterlambatan">
                 {projects.length ? (
-                    <Timeline today={today} groups={units.map((name) => ({ name, bars: projects.filter((p) => p.unit === name).map(bar) }))} />
+                    <Timeline today={today} groups={units.map(([name, sector]) => ({ name, note: sector, bars: projects.filter((p) => p.unit === name).map(bar) }))} />
                 ) : (
                     <Empty icon={FolderKanban} title="Belum ada proyek berjalan">
                         Proyek muncul di sini setelah disetujui Direksi.

@@ -32,6 +32,7 @@ class TaskController extends Controller
             'overload' => Task::OVERLOAD,
             'people' => $people->map(fn (User $p) => Present::person($p) + [
                 'unit' => $p->unit?->name,
+                'sector' => $p->unit?->sector,
                 'active' => $p->active_count,
                 'hidden' => $p->open_count - $tasks[$p->id]->count(),
                 'tasks' => $tasks[$p->id]->map(fn (Task $t) => Present::task($t, $user)),

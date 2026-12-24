@@ -1,6 +1,6 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { ChevronRight } from 'lucide-react';
-import { Brand, ThemeToggle } from '../layout';
+import { AccountOptions, Brand, ThemeToggle } from '../layout';
 import type { SharedProps } from '../types';
 import { Avatar, Badge, Button, Field } from '../ui';
 
@@ -16,7 +16,7 @@ export default function Login() {
             <div className="w-full max-w-md rounded-xl border bg-card p-6 sm:p-8">
                 <Brand />
                 <h1 className="mt-8 text-xl font-semibold tracking-tight">Masuk ke ProjectX</h1>
-                <p className="mt-1 text-caption-foreground">Pantau proyek, tugas, dan persetujuan semua unit bisnis.</p>
+                <p className="mt-1 text-caption-foreground">Pantau proyek, tugas, dan persetujuan semua unit bisnis dan departemen.</p>
 
                 <form
                     className="mt-6 space-y-4"
@@ -45,7 +45,7 @@ export default function Login() {
                             <Badge tone="warning">Data contoh</Badge>
                         </div>
                         <ul className="-mx-2">
-                            {accounts.map((a) => (
+                            {accounts.filter((a) => a.story).map((a) => (
                                 <li key={a.email}>
                                     <button type="button" onClick={() => router.post('/demo/masuk', { email: a.email })} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-muted-hover">
                                         <Avatar name={a.name} />
@@ -58,6 +58,15 @@ export default function Login() {
                                 </li>
                             ))}
                         </ul>
+                        <label className="mt-4 block text-xs font-medium text-caption-foreground">
+                            Dari unit lain
+                            <select className="control mt-1.5" value="" onChange={(e) => router.post('/demo/masuk', { email: e.target.value })}>
+                                <option value="" disabled>
+                                    Pilih unit dan peran
+                                </option>
+                                <AccountOptions accounts={accounts.filter((a) => !a.story)} />
+                            </select>
+                        </label>
                     </section>
                 )}
             </div>

@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Enums\ProjectStatus;
+use App\Enums\Role;
 use App\Enums\TaskStatus;
 use App\Models\Approval;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\Unit;
 use App\Models\User;
 use App\Support\DemoData;
 use Inertia\Testing\AssertableInertia as Page;
@@ -53,6 +55,28 @@ class DemoTest extends TestCase
         $this->assertSame(0, Approval::whereColumn('created_at', '>=', 'decided_at')->count());
     }
 
+    public function test_every_unit_can_run_its_own_projects(): void
+    {
+        $this->assertSame('Korporat', Unit::where('name', 'Departemen ICT')->sole()->sector);
+        $this->assertSame(21, Unit::count());
+        foreach (Unit::all() as $unit) {
+            $roles = User::where('unit_id', $unit->id)->get()->map->role;
+            $this->assertContains(Role::KepalaUnit, $roles, $unit->name);
+            $this->assertContains(Role::Manajer, $roles, $unit->name);
+            $this->assertTrue(Project::where('unit_id', $unit->id)->exists(), $unit->name);
+        }
+        foreach (Project::with('manager')->get() as $project) {
+            $this->assertSame($project->unit_id, $project->manager->unit_id, $project->name);
+        }
+    }
+
+    public function test_seeding_again_keeps_the_projects(): void
+    {
+        $before = Project::pluck('id');
+        DemoData::seed();
+        $this->assertEquals($before, Project::pluck('id'));
+    }
+
     public function test_someone_is_overloaded(): void
     {
         $this->as('syamsul')->get('/tugas')->assertInertia(fn (Page $page) => $page
@@ -78,7 +102,12 @@ class DemoTest extends TestCase
             $this->post('/demo/masuk', ['email' => $email])->assertRedirect('/');
             $this->assertAuthenticatedAs(User::where('email', $email)->sole());
         }
-        $this->post('/demo/masuk', ['email' => 'hasnah@projectx.test'])->assertSessionHasErrors('email');
+        // Setiap unit punya akun contoh sendiri, tetapi akun asli tidak bisa dimasuki tanpa kata sandi.
+        $this->post('/demo/masuk', ['email' => 'anwar@projectx.test'])->assertRedirect('/');
+        $this->get('/')->assertInertia(fn (Page $page) => $page->where('user.unit', 'Departemen ICT')
+            ->where('projects', fn ($projects) => $projects->isNotEmpty() && $projects->every(fn ($p) => $p['unit'] === 'Departemen ICT')));
+        $real = $this->user(Role::Direksi);
+        $this->post('/demo/masuk', ['email' => $real->email])->assertSessionHasErrors('email');
 
         config(['projectx.demo' => false]);
         $this->post('/demo/masuk', ['email' => DemoData::QUICK_LOGIN[0]])->assertNotFound();
@@ -109,12 +138,13 @@ class DemoTest extends TestCase
 
     public function test_only_direksi_resets_and_stays_logged_in(): void
     {
+        $count = Project::count();
         Project::query()->update(['status' => ProjectStatus::Selesai]);
         $this->as('syamsul')->post('/demo/reset')->assertForbidden();
         $this->as('nurhayati')->post('/demo/reset')->assertRedirect('/');
         $this->get('/')->assertOk();
-        $this->assertSame(10, Project::count());
-        $this->assertSame(8, Project::where('status', ProjectStatus::Berjalan)->count());
+        $this->assertSame($count, Project::count());
+        $this->assertGreaterThan(0, Project::where('status', ProjectStatus::Berjalan)->count());
     }
 
     public function test_every_role_opens_every_screen(): void

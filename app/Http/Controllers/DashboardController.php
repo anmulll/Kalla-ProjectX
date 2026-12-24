@@ -22,7 +22,8 @@ class DashboardController extends Controller
                 ->withHealth()->with(['unit', 'manager'])->orderBy('start_date')->get()
                 ->map(Present::project(...)),
             'waiting' => Approval::where('status', ApprovalStatus::Menunggu)
-                ->whereIn('project_id', (clone $visible)->select('id'))->count(),
+                ->whereIn('project_id', (clone $visible)->select('id'))->with('project.unit')->get()
+                ->map(fn (Approval $a) => ['unit' => $a->project->unit->name, 'sector' => $a->project->unit->sector]),
         ]);
     }
 }

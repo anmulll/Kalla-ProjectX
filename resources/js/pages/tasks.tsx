@@ -5,16 +5,19 @@ import { daysBetween, shortDate } from '../format';
 import { TaskStatusControl } from '../task-status';
 import type { Person, SharedProps, Task } from '../types';
 import { Avatar, Badge, Card, Empty, PageHeader } from '../ui';
+import { useUnitFilter } from '../unit-filter';
 
-type Worker = Person & { unit: string | null; active: number; hidden: number; tasks: Task[] };
+type Worker = Person & { unit: string | null; sector: string | null; active: number; hidden: number; tasks: Task[] };
 
-export default function Tasks({ people, overload }: { people: Worker[]; overload: number }) {
+export default function Tasks({ people: all, overload }: { people: Worker[]; overload: number }) {
     const { user, today } = usePage<SharedProps>().props;
+    const filter = useUnitFilter(all);
+    const people = all.filter(filter.matches);
     const busy = people.filter((p) => p.active >= overload).length;
     return (
         <>
             <Head title="Tugas" />
-            <PageHeader title="Tugas per orang">
+            <PageHeader title="Tugas per orang" actions={filter.control}>
                 {people.length} orang memegang tugas yang belum selesai{busy > 0 && `, ${busy} kelebihan beban`}
             </PageHeader>
 
