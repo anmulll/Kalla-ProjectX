@@ -4,18 +4,19 @@ import { Check, CheckCircle2, MessageSquare } from 'lucide-react';
 import { useState } from 'react';
 import { date, daysBetween, rupiah, rupiahShort, shortDate } from '../format';
 import { FeedbackForm } from '../feedback-form';
-import { DocumentItem, FeedbackItem, isCurrent, isLate, NoDocuments, NoTasks, phasesOf, SectionLink, type Document, type Feedback, type ProjectProps } from '../project-parts';
+import { EventModal } from '../event-modal';
+import { DocumentItem, FeedbackItem, isCurrent, isLate, MeetingItem, NoDocuments, NoMeetings, NoTasks, phasesOf, SectionLink, tomorrow, type Document, type Feedback, type ProjectProps } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
-import type { Approval, Project, SharedProps, Task } from '../types';
+import type { Approval, CalendarEvent, Project, SharedProps, Task } from '../types';
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, Figure, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, StepBar, StepLegend, taskStates } from '../ui';
 
 const PENDING = { proyek_baru: 'proyek baru', jadwal: 'perubahan jadwal', anggaran: 'perubahan anggaran' };
 
 /** Ringkasan satu proyek. Setiap kartu menampilkan yang terpenting dan menuju halaman detailnya. */
-export default function ProjectPage({ project, tasks, documents, feedback, pending, canManage }: ProjectProps) {
+export default function ProjectPage({ project, tasks, documents, feedback, meetings, people, canSchedule, pending, canManage }: ProjectProps) {
     const { today } = usePage<SharedProps>().props;
-    const [modal, setModal] = useState<'change' | 'spent' | null>(null);
+    const [modal, setModal] = useState<'change' | 'spent' | 'meeting' | null>(null);
     const close = () => setModal(null);
     const allDone = tasks.length > 0 && tasks.every((t) => t.status === 'selesai');
 
@@ -62,6 +63,7 @@ export default function ProjectPage({ project, tasks, documents, feedback, pendi
                         <TaskCard project={project} tasks={tasks} today={today} />
                     </div>
                     <div className="grid gap-4">
+                        <MeetingCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setModal('meeting') : undefined} />
                         <TeamCard project={project} tasks={tasks} today={today} />
                         <FeedbackCard project={project} feedback={feedback} />
                         <DocumentCard project={project} documents={documents} />
@@ -71,6 +73,7 @@ export default function ProjectPage({ project, tasks, documents, feedback, pendi
 
             {modal === 'change' && <ChangeModal project={project} pending={pending} onClose={close} />}
             {modal === 'spent' && <SpentModal project={project} onClose={close} />}
+            {modal === 'meeting' && <EventModal project={project} people={people} day={tomorrow(today)} onClose={close} />}
         </>
     );
 }
@@ -245,6 +248,37 @@ function TaskCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
                 <Empty icon={CheckCircle2} title="Semua tugas sudah selesai" />
             ) : (
                 <NoTasks status={project.status} />
+            )}
+        </Card>
+    );
+}
+
+function MeetingCard({ project, meetings, today, onAdd }: { project: Project; meetings: CalendarEvent[]; today: string; onAdd?: () => void }) {
+    const next = meetings.filter((m) => !m.past);
+    return (
+        <Card
+            title="Meeting"
+            note={next.length > 0 && `${next.length} akan datang`}
+            flush
+            action={
+                <SectionLink project={project} section="meeting">
+                    Lihat jadwal
+                </SectionLink>
+            }
+        >
+            {next.length ? (
+                <ul>
+                    {next.slice(0, 3).map((m) => (
+                        <MeetingItem key={m.id} meeting={m} today={today} />
+                    ))}
+                </ul>
+            ) : (
+                <NoMeetings status={project.status} />
+            )}
+            {onAdd && (
+                <div className={clsx('px-5 pb-5 sm:px-6', next.length > 0 && 'border-t border-border-faint pt-4')}>
+                    <Button onClick={onAdd}>Jadwalkan meeting</Button>
+                </div>
             )}
         </Card>
     );

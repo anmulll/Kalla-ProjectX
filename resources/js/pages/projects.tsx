@@ -238,7 +238,9 @@ function ProjectCard({ project: p, today }: { project: Listed; today: string }) 
                     </Link>
                 </Info>
                 <Info icon={CalendarClock} label="Meeting" muted={!p.meeting}>
-                    {p.meeting ? `${dueIn(today, p.meeting)}, ${time(p.meeting)}` : 'Belum dijadwalkan'}
+                    <Link href={`/proyek/${p.id}/meeting`} className="underline-offset-4 hover:underline">
+                        {p.meeting ? `${dueIn(today, p.meeting)}, ${time(p.meeting)}` : 'Belum dijadwalkan'}
+                    </Link>
                 </Info>
                 <Info icon={Banknote} label="Anggaran" danger={p.overBudget}>
                     {rupiahShort(p.spent)} dari {rupiahShort(p.budget)}

@@ -82,6 +82,7 @@ class Present
             'title' => $event->title,
             'start' => $event->starts_at->format('Y-m-d H:i'),
             'end' => $event->ends_at->format('Y-m-d H:i'),
+            'past' => $event->ends_at->isPast(),
             'location' => $event->location,
             // Undangan tidak membuka nama proyek yang tidak boleh dilihat.
             'project' => $event->project && $viewer->can('view', $event->project) ? $event->project->only('id', 'name') : null,

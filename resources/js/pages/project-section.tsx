@@ -4,16 +4,17 @@ import { ArrowLeft, MessageSquare, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { daysBetween, shortDate } from '../format';
 import { FeedbackForm } from '../feedback-form';
-import { DocumentItem, FeedbackItem, isCurrent, NoDocuments, NoTasks, phasesOf, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
+import { EventModal } from '../event-modal';
+import { DocumentItem, FeedbackItem, isCurrent, MeetingItem, NoDocuments, NoMeetings, NoTasks, phasesOf, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
-import type { Member, Person, Project, SharedProps, Task } from '../types';
+import type { CalendarEvent, Member, Person, Project, SharedProps, Task } from '../types';
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, PageHeader, taskStates } from '../ui';
 
 /** Halaman detail satu bagian proyek: /proyek/22/tugas dan seterusnya. */
-export default function ProjectSection({ section, project, tasks, documents, feedback, candidates, kinds, canManage }: ProjectProps & { section: Section }) {
+export default function ProjectSection({ section, project, tasks, documents, feedback, meetings, people, canSchedule, candidates, kinds, canManage }: ProjectProps & { section: Section }) {
     const { today } = usePage<SharedProps>().props;
-    const [modal, setModal] = useState<'task' | 'document' | Task | null>(null);
+    const [modal, setModal] = useState<'task' | 'document' | 'meeting' | Task | null>(null);
     const close = () => setModal(null);
     const addTask = canManage && (
         <Button variant="outline" onClick={() => setModal('task')}>
@@ -23,6 +24,7 @@ export default function ProjectSection({ section, project, tasks, documents, fee
     const sections: Record<Section, [string, number?]> = {
         timeline: ['Timeline'],
         tugas: ['Tugas', tasks.length],
+        meeting: ['Meeting', meetings.length],
         tim: ['Tim', project.team.length],
         dokumen: ['Dokumen', documents.length],
         feedback: ['Feedback', feedback.length],
@@ -48,10 +50,12 @@ export default function ProjectSection({ section, project, tasks, documents, fee
 
             {section === 'timeline' && <TimelineCard project={project} tasks={tasks} today={today} action={addTask} />}
             {section === 'tugas' && <TasksCard project={project} tasks={tasks} today={today} canManage={canManage} action={addTask} onEdit={setModal} />}
+            {section === 'meeting' && <MeetingsCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setModal('meeting') : undefined} />}
             {section === 'tim' && <TeamCard project={project} tasks={tasks} today={today} candidates={candidates} canManage={canManage} />}
             {section === 'dokumen' && <DocumentsCard project={project} documents={documents} canManage={canManage} onAdd={() => setModal('document')} />}
             {section === 'feedback' && <FeedbackCard project={project} feedback={feedback} />}
 
+            {modal === 'meeting' && <EventModal project={project} people={people} day={tomorrow(today)} onClose={close} />}
             {modal === 'document' && <DocumentModal projectId={project.id} kinds={kinds} onClose={close} />}
             {modal === 'task' && <TaskModal project={project} members={project.team} phases={phasesOf(tasks)} onClose={close} />}
             {modal && typeof modal === 'object' && <TaskModal project={project} members={project.team} phases={phasesOf(tasks)} task={modal} onClose={close} />}
@@ -258,6 +262,47 @@ function DutyModal({ projectId, member, onClose }: { projectId: number; member: 
                 </FormActions>
             </form>
         </Modal>
+    );
+}
+
+function MeetingsCard({ project, meetings, today, onAdd }: { project: Project; meetings: CalendarEvent[]; today: string; onAdd?: () => void }) {
+    const next = meetings.filter((m) => !m.past);
+    const past = meetings.filter((m) => m.past).reverse();
+    const list = (items: CalendarEvent[]) => (
+        <ul>
+            {items.map((m) => (
+                <MeetingItem key={m.id} meeting={m} today={today} names>
+                    {m.canDelete && (
+                        <ConfirmButton variant="ghost" icon className="-my-1.5" aria-label={`Hapus ${m.title}`} url={`/kalender/${m.id}`} title="Hapus meeting?" body={`"${m.title}" akan hilang dari proyek ini dan dari kalender semua peserta.`} confirm="Hapus meeting">
+                            <Trash2 />
+                        </ConfirmButton>
+                    )}
+                </MeetingItem>
+            ))}
+        </ul>
+    );
+    return (
+        <div className="space-y-4">
+            <Card
+                title="Akan datang"
+                note={next.length > 0 && `${next.length} meeting`}
+                flush
+                action={
+                    onAdd && (
+                        <Button variant="outline" onClick={onAdd}>
+                            <Plus /> Jadwalkan meeting
+                        </Button>
+                    )
+                }
+            >
+                {next.length ? list(next) : <NoMeetings status={project.status} />}
+            </Card>
+            {past.length > 0 && (
+                <Card title="Sudah lewat" note={`${past.length} meeting`} flush>
+                    {list(past)}
+                </Card>
+            )}
+        </div>
     );
 }
 

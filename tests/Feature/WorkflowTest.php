@@ -10,6 +10,7 @@ use App\Enums\TaskStatus;
 use App\Models\Approval;
 use App\Models\CalendarEvent;
 use App\Models\Project;
+use Inertia\Testing\AssertableInertia as Page;
 use Tests\TestCase;
 
 class WorkflowTest extends TestCase
@@ -174,5 +175,31 @@ class WorkflowTest extends TestCase
         $this->get('/kalender?bulan=2026-12')->assertSee('Rapat');
         $this->get('/kalender?bulan=2026-10')->assertOk()->assertDontSee('Rapat');
         $this->get('/kalender?bulan=ngawur')->assertOk();
+    }
+
+    public function test_a_project_has_its_own_meeting_schedule(): void
+    {
+        $project = $this->project();
+        $manager = $project->manager;
+        $form = ['type' => 'meeting', 'project_id' => $project->id, 'attendees' => [$manager->id]];
+        $this->actingAs($manager);
+        foreach ([
+            ['title' => 'Berikutnya', 'starts_at' => '2026-12-28T09:00', 'ends_at' => '2026-12-28T10:00'],
+            ['title' => 'Kemarin', 'starts_at' => '2026-12-22T09:00', 'ends_at' => '2026-12-22T10:00'],
+            ['title' => 'Kunjungan', 'type' => 'event', 'starts_at' => '2026-12-29T09:00', 'ends_at' => '2026-12-29T10:00'],
+        ] as $meeting) {
+            $this->post('/kalender', $meeting + $form)->assertSessionHasNoErrors();
+        }
+        $other = $this->project(['name' => 'Proyek lain', 'manager_id' => $manager->id]);
+        $this->post('/kalender', ['title' => 'Rapat lain', 'project_id' => $other->id, 'starts_at' => '2026-12-28T09:00', 'ends_at' => '2026-12-28T10:00'] + $form)->assertSessionHasNoErrors();
+
+        foreach (['', '/meeting'] as $section) {
+            $this->get("/proyek/{$project->id}$section")->assertInertia(fn (Page $page) => $page
+                ->where('meetings', fn ($list) => $list->pluck('past', 'title')->all() === ['Kemarin' => true, 'Berikutnya' => false])
+                ->where('meetings.0.attendees', [$manager->name])->where('meetings.0.canDelete', true)
+                ->where('canSchedule', true)->has('people.0'));
+        }
+        $this->actingAs($this->user(Role::Pemantau))->get("/proyek/{$project->id}/meeting")
+            ->assertInertia(fn (Page $page) => $page->has('meetings', 2)->where('meetings.0.canDelete', false)->where('canSchedule', false)->has('people', 0));
     }
 }

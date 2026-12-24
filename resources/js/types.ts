@@ -74,6 +74,7 @@ export type CalendarEvent = {
     title: string;
     start: string;
     end: string;
+    past: boolean;
     location: string | null;
     project: { id: number; name: string } | null;
     creator: string;

@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\ApprovalStatus;
 use App\Enums\ApprovalType;
+use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
 use App\Models\CalendarEvent;
@@ -424,6 +425,7 @@ class DemoData
         self::approvals($projects, $people, $day);
         self::conversation($projects, $people);
         self::events($projects, $people, $day);
+        self::progressMeetings($projects);
     }
 
     private static function approvals(array $projects, $people, callable $day): void
@@ -505,6 +507,21 @@ class DemoData
                 'type' => $type, 'title' => $title, 'location' => $location,
                 'starts_at' => $start, 'ends_at' => $start->copy()->addMinutes($minutes),
             ])->attendees()->attach(collect($attendees)->push($creator)->map(fn ($key) => $people[$key]));
+        }
+    }
+
+    /** Rapat rutin setiap proyek berjalan: satu yang sudah lewat dan satu yang akan datang, tersebar di dua minggu kerja. */
+    private static function progressMeetings(array $projects): void
+    {
+        $running = collect($projects)->where('status', ProjectStatus::Berjalan)->values();
+        foreach ($running as $i => $project) {
+            foreach ([-1 - $i % 10, 3 + $i % 10] as $offset) {
+                $start = today()->addWeekdays($offset)->setTime(9 + $i % 3, 0);
+                CalendarEvent::create([
+                    'project_id' => $project->id, 'created_by' => $project->manager_id, 'type' => 'meeting',
+                    'title' => "Rapat progres $project->name", 'location' => 'Daring', 'starts_at' => $start, 'ends_at' => $start->copy()->addHour(),
+                ])->attendees()->attach($project->members()->pluck('users.id'));
+            }
         }
     }
 }

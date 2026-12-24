@@ -55,6 +55,7 @@ class ProjectController extends Controller
         Gate::authorize('view', $project);
         $user = $request->user();
         $manage = $user->can('manage', $project);
+        $schedule = $user->can('addEvent', $project);
         $project = Project::withHealth()->with(['unit', 'manager', 'members', 'documents.adder', 'feedback.author'])->findOrFail($project->id);
 
         $tasks = $project->tasks->load('assignee')->each(fn (Task $t) => $t->setRelation('project', $project));
@@ -71,6 +72,12 @@ class ProjectController extends Controller
                 'id' => $f->id, 'body' => $f->body, 'author' => $f->author->name,
                 'role' => $f->author->role->label(), 'at' => $f->created_at->format('Y-m-d H:i'),
             ]),
+            // Nama proyek sudah tampil di halamannya. Tanpa relasi ini, Present tidak memeriksa akses proyek satu per satu.
+            'meetings' => CalendarEvent::where('project_id', $project->id)->where('type', 'meeting')
+                ->with(['creator', 'attendees'])->orderBy('starts_at')->get()
+                ->map(fn (CalendarEvent $e) => Present::event($e->setRelation('project', null), $user)),
+            'people' => $schedule && in_array($section, [null, 'meeting'], true) ? User::orderBy('name')->get()->map(Present::person(...)) : [],
+            'canSchedule' => $schedule,
             'pending' => $project->approvals()->where('status', ApprovalStatus::Menunggu)->pluck('type'),
             'candidates' => $manage && $section === 'tim'
                 ? User::whereIn('role', [Role::Manajer, Role::Anggota])->whereNotIn('id', $project->members->modelKeys())->orderBy('name')->get()->map(Present::person(...))

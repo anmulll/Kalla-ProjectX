@@ -1,19 +1,22 @@
 import { Link } from '@inertiajs/react';
-import { ExternalLink, FileText, ListChecks } from 'lucide-react';
+import { CalendarClock, ExternalLink, FileText, ListChecks } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { date, dateTime } from './format';
-import type { Approval, Person, Project, Task } from './types';
-import { Avatar, Empty } from './ui';
+import { date, dateTime, dayNumber, dueIn, fromDayNumber, longDate, time } from './format';
+import type { Approval, CalendarEvent, Person, Project, Task } from './types';
+import { Avatar, Badge, Empty } from './ui';
 
 export type Document = { id: number; name: string; kind: string; url: string; adder: string; at: string };
 export type Feedback = { id: number; body: string; author: string; role: string; at: string };
-export type Section = 'timeline' | 'tugas' | 'tim' | 'dokumen' | 'feedback';
+export type Section = 'timeline' | 'tugas' | 'meeting' | 'tim' | 'dokumen' | 'feedback';
 export type ProjectProps = {
     section: Section | null;
     project: Project & { description: string | null; managerId: number };
     tasks: Task[];
     documents: Document[];
     feedback: Feedback[];
+    meetings: CalendarEvent[];
+    people: Person[];
+    canSchedule: boolean;
     pending: Approval['type'][];
     candidates: Person[];
     kinds: string[];
@@ -48,6 +51,49 @@ export function NoDocuments() {
         <Empty icon={FileText} title="Belum ada dokumen">
             Tautan kontrak, gambar, dan laporan proyek akan terkumpul di sini.
         </Empty>
+    );
+}
+
+/** Meeting baru diusulkan untuk besok, supaya jamnya tidak sudah lewat. */
+export const tomorrow = (today: string) => fromDayNumber(dayNumber(today) + 1);
+
+export function NoMeetings({ status }: { status: Project['status'] }) {
+    return (
+        <Empty icon={CalendarClock} title="Belum ada meeting terjadwal">
+            {status === 'berjalan' ? 'Meeting proyek yang dijadwalkan akan muncul di sini dan di Kalender.' : 'Meeting hanya bisa dijadwalkan selama proyek berjalan.'}
+        </Empty>
+    );
+}
+
+/** names: tulis nama semua peserta, bukan hanya jumlahnya. */
+export function MeetingItem({ meeting: m, today, names, children }: { meeting: CalendarEvent; today: string; names?: boolean; children?: ReactNode }) {
+    const sameDay = m.start.slice(0, 10) === m.end.slice(0, 10);
+    const link = m.location && /^https?:\/\//i.test(m.location);
+    return (
+        <li className="flex items-start gap-4 border-t border-border-faint px-5 py-3 sm:px-6">
+            <CalendarClock aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+            <div className="min-w-0 flex-1 text-xs text-caption-foreground">
+                <p className="text-sm font-medium text-foreground">{m.title}</p>
+                <p className="tabular-nums">
+                    {longDate(m.start)}, {time(m.start)}–{!sameDay && `${longDate(m.end)}, `}
+                    {time(m.end)}
+                </p>
+                {m.location && (
+                    <p className="break-words">
+                        {link ? (
+                            <a href={m.location} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-primary-text underline-offset-4 hover:underline">
+                                Buka tautan rapat <ExternalLink aria-label="buka di tab baru" className="size-3.5 shrink-0" />
+                            </a>
+                        ) : (
+                            m.location
+                        )}
+                    </p>
+                )}
+                {m.attendees.length > 0 && <p>{names ? `Peserta: ${m.attendees.join(', ')}` : `${m.attendees.length} peserta`}</p>}
+            </div>
+            {!m.past && <Badge tone={m.start.slice(0, 10) <= today ? 'warning' : 'info'}>{m.start.slice(0, 10) <= today ? 'Hari ini' : dueIn(today, m.start)}</Badge>}
+            {children}
+        </li>
     );
 }
 

@@ -108,8 +108,8 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 | **PRJ-7** | Sistem menandai proyek berisiko bila tidak terlambat tetapi memiliki tugas terhambat. | **Wajib** |
 | **PRJ-8** | Manajer Proyek dapat memperbarui realisasi anggaran. | **Penting** |
 | **PRJ-9** | Manajer Proyek dapat menandai proyek selesai bila semua tugasnya selesai. | **Penting** |
-| **PRJ-10** | Sistem menampilkan kondisi, angka utama, timeline per tahap, tugas, tim, feedback, dan dokumen proyek dalam satu halaman ringkasan. | **Wajib** |
-| **PRJ-11** | Pengguna dapat membuka halaman detail untuk timeline, tugas, tim, dokumen, dan feedback dari ringkasan proyek. | **Wajib** |
+| **PRJ-10** | Sistem menampilkan kondisi, angka utama, timeline per tahap, tugas, meeting, tim, feedback, dan dokumen proyek dalam satu halaman ringkasan. | **Wajib** |
+| **PRJ-11** | Pengguna dapat membuka halaman detail untuk timeline, tugas, meeting, tim, dokumen, dan feedback dari ringkasan proyek. | **Wajib** |
 | **PRJ-12** | Sistem menampilkan daftar proyek sebagai kartu berisi kondisi, progres, tiga tugas terdekat, tim, meeting berikutnya, anggaran, dan tindak lanjut. Pengguna dapat beralih ke tampilan tabel. | **Penting** |
 | **PRJ-13** | Sistem menampilkan batang progres tugas yang terpotong per tugas. Warna potongan mengikuti keadaan tugas, dan saat disorot potongan menampilkan nama, tahap, keadaan, dan tenggat tugas itu. | **Penting** |
 
@@ -143,6 +143,8 @@ Unggah berkas, impor Excel, notifikasi, layar pengelolaan akun, RAB rinci dan ku
 | **KAL-1** | Sistem menampilkan meeting, event, dan tenggat tugas dalam kalender bulanan. | **Wajib** |
 | **KAL-2** | Direksi, Kepala Unit, dan Manajer Proyek dapat membuat meeting atau event sesuai kewenangannya. | **Wajib** |
 | **KAL-3** | Setiap acara memuat judul, jenis, waktu, lokasi, dan peserta. | **Wajib** |
+| **KAL-4** | Setiap proyek memiliki jadwal meeting sendiri berisi yang akan datang dan yang sudah lewat. | **Wajib** |
+| **KAL-5** | Manajer Proyek dan Kepala Unit dapat menjadwalkan meeting langsung dari halaman proyek, dan meeting itu juga tampil di kalender. | **Wajib** |
 
 ## 6.7 Direksi & Kepala Unit — Persetujuan
 
