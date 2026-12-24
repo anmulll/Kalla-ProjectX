@@ -402,7 +402,7 @@ function ChangeModal({ project, pending, onClose }: { project: Project; pending:
                         {(p) => <MoneyInput {...p} required value={data.new_value} onValue={(v) => setData('new_value', v)} />}
                     </Field>
                 )}
-                <Field label="Alasan" error={errors.reason} hint="Dibaca Kepala Unit saat memutuskan.">
+                <Field label="Alasan" error={errors.reason} hint={data.type === 'jadwal' ? 'Dibaca Kepala Unit saat memutuskan.' : 'Dibaca Kepala Unit, lalu Direksi, saat memutuskan.'}>
                     {(p) => <textarea {...p} rows={3} required maxLength={1000} value={data.reason} onChange={(e) => setData('reason', e.target.value)} />}
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing}>

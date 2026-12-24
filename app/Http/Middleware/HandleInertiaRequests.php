@@ -2,8 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Enums\ApprovalStatus;
-use App\Enums\Role;
 use App\Models\Approval;
 use App\Models\Project;
 use App\Models\User;
@@ -43,12 +41,7 @@ class HandleInertiaRequests extends Middleware
                 'unit' => $user->unit?->name,
                 'canPropose' => $user->can('create', Project::class),
                 // Pengajuan yang menunggu keputusan pengguna ini.
-                'toDecide' => match ($user->role) {
-                    Role::Direksi => Approval::where('status', ApprovalStatus::Menunggu)->where('type', 'proyek_baru')->count(),
-                    Role::KepalaUnit => Approval::where('status', ApprovalStatus::Menunggu)->where('type', '!=', 'proyek_baru')
-                        ->whereHas('project', fn ($q) => $q->where('unit_id', $user->unit_id))->count(),
-                    default => 0,
-                },
+                'toDecide' => Approval::awaiting($user)->count(),
             ] : null,
         ];
     }

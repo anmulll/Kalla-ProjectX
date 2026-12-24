@@ -485,6 +485,13 @@ class DemoData
             'decided_by' => $people['yusran'], 'decided_at' => now()->subDays(6), 'created_at' => now()->subDays(8),
             'note' => 'Sertakan dulu perbandingan harga dari tiga pemasok.',
         ]);
+        // Diajukan ulang dan sudah disetujui Kepala Unit, sekarang menunggu Direksi.
+        $lobby->approvals()->forceCreate([
+            'requested_by' => $people['nadia'], 'type' => ApprovalType::Anggaran, 'status' => ApprovalStatus::Menunggu,
+            'old_value' => $lobby->budget, 'new_value' => 1_450_000_000,
+            'reason' => 'Harga granit naik dan ada tambahan lift kursi roda. Angka ini memakai penawaran terendah dari tiga pemasok.',
+            'endorsed_by' => $people['yusran'], 'endorsed_at' => now()->subDay(), 'created_at' => now()->subDays(3),
+        ]);
     }
 
     private static function conversation(array $projects, $people): void

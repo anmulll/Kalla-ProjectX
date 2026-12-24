@@ -91,8 +91,38 @@ class RulesTest extends TestCase
     public function test_approved_budget_replaces_the_old_one(): void
     {
         $project = $this->project();
-        $this->approval($project, ApprovalType::Anggaran, '1500000')->decide($this->user(Role::KepalaUnit), true, null);
+        $before = $project->budget;
+        $approval = $this->approval($project, ApprovalType::Anggaran, '1500000');
+        $stale = Approval::find($approval->id); // layar Kepala Unit kedua yang belum dimuat ulang
+
+        $approval->decide($this->user(Role::KepalaUnit), true, null);
+        $this->assertSame(ApprovalStatus::Menunggu, $approval->fresh()->status);
+        $this->assertSame($before, $project->fresh()->budget);
+
+        try {
+            $stale->decide($this->user(Role::KepalaUnit), true, null);
+            $this->fail('Kepala Unit kedua tidak boleh melewati Direksi.');
+        } catch (ValidationException) {
+        }
+        $this->assertSame($before, $project->fresh()->budget);
+
+        $approval->fresh()->decide($this->user(Role::Direksi), true, null);
+        $this->assertSame(ApprovalStatus::Disetujui, $approval->fresh()->status);
         $this->assertSame(1_500_000, $project->fresh()->budget);
+    }
+
+    public function test_either_side_can_reject_a_budget(): void
+    {
+        foreach ([false, true] as $endorsed) {
+            $project = $this->project();
+            $approval = $this->approval($project, ApprovalType::Anggaran, '1500000');
+            if ($endorsed) {
+                $approval->decide($this->user(Role::KepalaUnit), true, null);
+            }
+            $approval->decide($this->user($endorsed ? Role::Direksi : Role::KepalaUnit), false, 'Terlalu mahal');
+            $this->assertSame(ApprovalStatus::Ditolak, $approval->fresh()->status);
+            $this->assertSame(1_000_000, $project->fresh()->budget);
+        }
     }
 
     public function test_rejection_changes_nothing_on_the_project(): void

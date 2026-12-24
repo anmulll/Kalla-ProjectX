@@ -131,7 +131,9 @@ class DemoTest extends TestCase
         $this->as('suriani')->post("/proyek/{$project->id}/selesai")->assertSessionHasErrors('project');
         $this->assertSame(ProjectStatus::Berjalan, $project->fresh()->status);
 
-        $this->as('amir')->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHasNoErrors();
+        foreach (['amir' => 'Pengajuan disetujui dan diteruskan ke Direksi.', 'nurhayati' => 'Pengajuan disetujui.'] as $decider => $message) {
+            $this->as($decider)->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHas('message', $message);
+        }
         $this->as('suriani')->post("/proyek/{$project->id}/selesai")->assertSessionHasNoErrors();
         $this->assertSame(ProjectStatus::Selesai, $project->fresh()->status);
     }

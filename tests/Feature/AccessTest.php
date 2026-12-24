@@ -118,6 +118,10 @@ class AccessTest extends TestCase
         // Tanpa isian: yang berhak mendapat galat validasi, yang lain 403.
         $this->assertOnly(['kepala'], $people, fn ($as) => $as->post("/persetujuan/{$change->id}"));
 
+        // Setelah Kepala Unit setuju, giliran Direksi saja.
+        $change->decide($people['kepala'], true, null);
+        $this->assertOnly(['direksi'], $people, fn ($as) => $as->post("/persetujuan/{$change->id}"));
+
         $new = $this->approval($this->project(['status' => ProjectStatus::Diajukan]), ApprovalType::ProyekBaru);
         $this->assertOnly(['direksi'], $people, fn ($as) => $as->post("/persetujuan/{$new->id}"));
     }

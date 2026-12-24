@@ -70,6 +70,7 @@ class DashboardController extends Controller
                     'unit' => $a->project->unit->name,
                     'sector' => $a->project->unit->sector,
                     'budget' => $a->project->budget,
+                    'waitingFor' => $a->decidingRole()->label(),
                     'canDecide' => $user->can('decide', $a),
                 ]),
         ]);

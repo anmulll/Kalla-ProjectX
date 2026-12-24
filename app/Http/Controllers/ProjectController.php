@@ -136,7 +136,7 @@ class ProjectController extends Controller
             throw ValidationException::withMessages(['project' => 'Selesaikan semua tugas sebelum menutup proyek.']);
         }
         if ($project->approvals()->where('status', ApprovalStatus::Menunggu)->exists()) {
-            throw ValidationException::withMessages(['project' => 'Masih ada pengajuan yang menunggu keputusan Kepala Unit.']);
+            throw ValidationException::withMessages(['project' => 'Masih ada pengajuan yang menunggu keputusan.']);
         }
         $project->update(['status' => ProjectStatus::Selesai]);
 

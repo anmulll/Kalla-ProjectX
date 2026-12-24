@@ -83,13 +83,18 @@ class DashboardTest extends TestCase
     {
         $change = $this->project();
         $this->approval($change, ApprovalType::Anggaran, '5');
+        $this->approval($change, ApprovalType::Anggaran, '6')->decide($this->user(Role::KepalaUnit, $change->unit), true, null);
         $this->approval($this->project(['status' => ProjectStatus::Diajukan, 'budget' => 7]), ApprovalType::ProyekBaru);
 
         $decides = fn (User $user) => function (Page $page) use ($user) {
-            $page->has('waiting', 2)->where('waiting', fn ($waiting) => $waiting->where('canDecide', true)->pluck('type')->all() === match ($user->role) {
-                Role::Direksi => ['proyek_baru'],
+            $page->has('waiting', 3)->where('waiting', fn ($waiting) => $waiting->where('canDecide', true)->pluck('type')->all() === match ($user->role) {
+                Role::Direksi => ['anggaran', 'proyek_baru'],
                 Role::KepalaUnit => ['anggaran'],
                 default => [],
+            })->where('user.toDecide', match ($user->role) {
+                Role::Direksi => 2,
+                Role::KepalaUnit => 1,
+                default => 0,
             });
         };
         foreach ([$this->user(Role::Direksi), $this->user(Role::KepalaUnit, $change->unit), $this->user(Role::Pemantau)] as $user) {

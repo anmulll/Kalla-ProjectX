@@ -24,7 +24,7 @@ class ApprovalController extends Controller
 
         return Inertia::render('approvals', [
             'approvals' => Approval::whereIn('project_id', Project::visibleTo($user)->select('id'))
-                ->with(['project.unit', 'requester', 'decider'])->latest('id')->get()
+                ->with(['project.unit', 'requester', 'endorser', 'decider'])->latest('id')->get()
                 ->map(fn (Approval $a) => Present::approval($a, $user)),
         ]);
     }
@@ -69,6 +69,10 @@ class ApprovalController extends Controller
         ]);
         $approval->decide($request->user(), $request->boolean('approve'), $data['note'] ?? null);
 
-        return back()->with('message', $request->boolean('approve') ? 'Pengajuan disetujui.' : 'Pengajuan ditolak.');
+        return back()->with('message', match ($approval->status) {
+            ApprovalStatus::Menunggu => 'Pengajuan disetujui dan diteruskan ke Direksi.',
+            ApprovalStatus::Disetujui => 'Pengajuan disetujui.',
+            ApprovalStatus::Ditolak => 'Pengajuan ditolak.',
+        });
     }
 }

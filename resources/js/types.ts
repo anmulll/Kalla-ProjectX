@@ -100,6 +100,9 @@ export type Approval = {
     reason: string;
     requester: string;
     requestedAt: string;
+    waitingFor: string | null;
+    endorser: string | null;
+    endorsedAt: string | null;
     decider: string | null;
     decidedAt: string | null;
     note: string | null;

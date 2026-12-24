@@ -61,11 +61,22 @@ function Change({ a }: { a: Approval }) {
     );
 }
 
+/** Persetujuan Kepala Unit pada perubahan anggaran. */
+function Endorsed({ a }: { a: Approval }) {
+    return (
+        a.endorser && (
+            <p className="mt-1 text-xs text-caption-foreground">
+                Disetujui Kepala Unit {a.endorser}, {dateTime(a.endorsedAt!)}
+            </p>
+        )
+    );
+}
+
 function Rows({ items }: { items: Approval[] }) {
     return (
         <ul>
             {items.map((a) => (
-                <li key={a.id} className="grid gap-x-6 gap-y-1.5 border-t border-border-faint px-5 py-4 sm:px-6 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_8rem] md:items-start">
+                <li key={a.id} className="grid gap-x-6 gap-y-1.5 border-t border-border-faint px-5 py-4 sm:px-6 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_11rem] md:items-start">
                     <div className="min-w-0">
                         <Link href={`/proyek/${a.projectId}`} className="font-semibold underline-offset-4 hover:underline">
                             {a.project}
@@ -77,6 +88,7 @@ function Rows({ items }: { items: Approval[] }) {
                     </div>
                     <div className="text-caption-foreground tabular-nums">
                         <Change a={a} />
+                        <Endorsed a={a} />
                         {a.decider && (
                             <p className="mt-1 text-xs">
                                 Diputuskan {a.decider}, {dateTime(a.decidedAt!)}
@@ -85,7 +97,7 @@ function Rows({ items }: { items: Approval[] }) {
                         {a.note && <p className="mt-1 text-foreground">Catatan: {a.note}</p>}
                     </div>
                     <div className="md:justify-self-end">
-                        <Badge tone={STATES[a.status][0]}>{STATES[a.status][1]}</Badge>
+                        <Badge tone={STATES[a.status][0]}>{a.waitingFor ? `Menunggu ${a.waitingFor}` : STATES[a.status][1]}</Badge>
                     </div>
                 </li>
             ))}
@@ -149,7 +161,9 @@ function Decision({ approval: a }: { approval: Approval }) {
             <p className="mt-1 text-xs text-caption-foreground">
                 Diajukan {a.requester}, {dateTime(a.requestedAt)}
             </p>
+            <Endorsed a={a} />
             {a.type === 'jadwal' && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, tenggat semua tugas yang belum selesai ikut mundur.</p>}
+            {a.type === 'anggaran' && !a.endorser && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, pengajuan diteruskan ke Direksi untuk keputusan akhir.</p>}
             {error && !rejecting && (
                 <p role="alert" className="mt-3 text-destructive-text">
                     {error}

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\ApprovalStatus;
 use App\Models\Approval;
 use App\Models\CalendarEvent;
 use App\Models\Document;
@@ -127,10 +128,14 @@ class Present
             'reason' => $approval->reason,
             'requester' => $approval->requester->name,
             'requestedAt' => $approval->created_at->format('Y-m-d H:i'),
+            // null bila sudah diputuskan.
+            'waitingFor' => $approval->status === ApprovalStatus::Menunggu ? $approval->decidingRole()->label() : null,
+            'endorser' => $approval->endorser?->name,
+            'endorsedAt' => $approval->endorsed_at?->format('Y-m-d H:i'),
             'decider' => $approval->decider?->name,
             'decidedAt' => $approval->decided_at?->format('Y-m-d H:i'),
             'note' => $approval->note,
-            'canDecide' => $approval->status->value === 'menunggu' && $viewer->can('decide', $approval),
+            'canDecide' => $approval->status === ApprovalStatus::Menunggu && $viewer->can('decide', $approval),
         ];
     }
 }
