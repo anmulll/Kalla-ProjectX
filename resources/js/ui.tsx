@@ -93,7 +93,7 @@ export function Figure({ label, value, children, className }: { label: string; v
     return (
         <section aria-label={label} className={clsx('flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 sm:p-5', className)}>
             <div>
-                <h2 className="text-xs font-medium text-caption-foreground">{label}</h2>
+                <h2 className="text-sm font-medium text-caption-foreground">{label}</h2>
                 <p className="mt-1 text-metric font-bold tracking-tight tabular-nums">{value}</p>
             </div>
             {children}

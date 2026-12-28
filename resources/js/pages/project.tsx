@@ -1,26 +1,59 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { Check, CheckCircle2, FileSpreadsheet, Play, Printer, ShieldCheck, TriangleAlert, Users } from 'lucide-react';
-import { useState } from 'react';
+import { Check, CheckCircle2, CircleDashed, Clock, FileSpreadsheet, Info, Play, Printer, ShieldCheck, TriangleAlert, Users } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { CostList, ExpenseModal } from '../costs';
 import { Curve, curveNote } from '../curve';
-import { date, dayNumber, daysBetween, dueIn, fromDayNumber, rupiah, rupiahShort, shortDate } from '../format';
+import { date, dayNumber, daysBetween, dueIn, fromDayNumber, rupiah, rupiahShort, shortDate, time } from '../format';
 import { FeedbackForm } from '../feedback-form';
+import { heldBy } from '../flow';
 import { GithubCard } from '../github';
 import { EventModal } from '../event-modal';
-import { DocumentItem, FeedbackItem, FULL, GRID, isBehind, isCurrent, isLate, LEFT, LogItem, MeetingItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, TaskNote, taskUrl, tomorrow, WIDE, type Document, type Feedback, type ProjectProps } from '../project-parts';
+import { DocumentItem, FeedbackItem, FULL, GRID, isBehind, isLate, LEFT, LogItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, tomorrow, WIDE, type Document, type Feedback, type ProjectProps, taskUrl } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
 import { ApplyTemplateModal } from '../templates';
 import { Timeline, type Bar } from '../timeline';
 import { ProposeModal } from '../propose-modal';
 import { byUrgency, NoRisks, openRisks, RiskItem } from '../risks';
-import type { CalendarEvent, Closing, Delay, Person, Project, ProjectBudget, Risk, SharedProps, Task } from '../types';
-import { Avatar, Badge, Button, buttonClass, Card, Empty, Field, Figure, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, StepBar, StepLegend, taskStates } from '../ui';
+import type { CalendarEvent, Closing, Person, Project, ProjectBudget, Risk, SharedProps, Task } from '../types';
+import { Avatar, Badge, Button, buttonClass, Card, Empty, Field, Figure, FormActions, LinkButton, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, StepBar } from '../ui';
 
 const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status', serah_terima: 'Serah terima', rencana: 'Rencana proyek' };
 
 /** Ringkasan satu proyek. Setiap kartu menampilkan yang terpenting dan menuju halaman detailnya. */
-export default function ProjectPage({ project, tasks, documents, feedback, meetings, logs, logCount, budget, curve, forecast, risks, people, canSchedule, pending, closing, canManage, canRun, pausedAt, canAnswer, nextStatuses, canResubmit, canAssignManager, managers, units, proposal, template, templates, repo, canLinkRepo, github }: ProjectProps) {
+export default function ProjectPage({
+    project,
+    tasks,
+    documents,
+    feedback,
+    meetings,
+    logs,
+    logCount,
+    budget,
+    curve,
+    forecast,
+    problem,
+    risks,
+    people,
+    canSchedule,
+    pending,
+    closing,
+    canManage,
+    canRun,
+    pausedAt,
+    canAnswer,
+    nextStatuses,
+    canResubmit,
+    canAssignManager,
+    managers,
+    units,
+    proposal,
+    template,
+    templates,
+    repo,
+    canLinkRepo,
+    github,
+}: ProjectProps) {
     const { today } = usePage<SharedProps>().props;
     const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'resubmit' | 'manager' | 'template' | 'close' | 'start' | null>(null);
     const close = () => setModal(null);
@@ -67,15 +100,30 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
                     </>
                 }
             >
-                Pengguna: {project.unit}. Manajer: {project.manager}
+                {project.description && <p className="max-w-[70ch] text-secondary-foreground">{project.description}</p>}
+                <p>
+                    Pengguna: {project.unit}. Manajer: {project.manager}
+                </p>
             </PageHeader>
 
             {/* Satu grid untuk semua kartu, supaya garis kolom dan tinggi baris sama. dense mengisi tempat Timeline bila proyek belum punya tugas. */}
             <div className={GRID}>
-                <StateCard project={project} tasks={tasks} today={today} pending={pending} highRisks={openRisks(risks).filter((r) => r.level === 'tinggi').length} openFeedback={feedback.filter((f) => f.open).length} rejection={project.status === 'ditolak' ? proposal : null} />
-                <ProgressCard project={project} />
-                <BudgetCard project={project} today={today} />
-                <ScheduleCard project={project} initialEnd={project.initialEnd} today={today} expected={forecast.end} />
+                <StateCard
+                    project={project}
+                    tasks={tasks}
+                    today={today}
+                    problem={tasks.find((t) => t.id === problem)}
+                    expected={forecast.end}
+                    pending={pending}
+                    highRisks={openRisks(risks).filter((r) => r.level === 'tinggi').length}
+                    openFeedback={feedback.filter((f) => f.open).length}
+                    rejection={project.status === 'ditolak' ? proposal : null}
+                />
+                <div className={clsx(FULL, 'grid gap-4 md:grid-cols-3')}>
+                    <ProgressCard project={project} />
+                    <BudgetCard project={project} />
+                    <ScheduleCard project={project} initialEnd={project.initialEnd} today={today} />
+                </div>
                 {tasks.length > 0 && <PhaseCard project={project} tasks={tasks} today={today} />}
                 <MeetingCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setModal('meeting') : undefined} />
                 {curve.length > 0 && (
@@ -94,7 +142,7 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
                     </Card>
                 )}
                 <CostCard project={project} budget={budget} left={tasks.length === 0} onAdd={canRun ? () => setModal('expense') : undefined} />
-                <TaskCard project={project} tasks={tasks} delays={forecast.tasks} today={today} template={template?.name} onTemplate={canManage ? () => setModal('template') : undefined} />
+                <TaskCard project={project} tasks={tasks} today={today} template={template?.name} onTemplate={canManage ? () => setModal('template') : undefined} />
                 <TeamCard project={project} tasks={tasks} today={today} />
                 <RiskCard project={project} risks={risks} />
                 <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />
@@ -135,115 +183,170 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
     );
 }
 
-/** rejection: catatan penolakan, untuk proyek yang ditolak. */
-function StateCard({ project, tasks, today, pending, highRisks, openFeedback, rejection }: { project: ProjectProps['project']; tasks: Task[]; today: string; pending: ProjectProps['pending']; highRisks: number; openFeedback: number; rejection: ProjectProps['proposal'] }) {
-    const preparing = project.status === 'persiapan' && !pending.includes('rencana');
+const HEADLINES = {
+    danger: [Clock, 'text-destructive-text'],
+    warning: [TriangleAlert, 'text-warning-soft-foreground'],
+    success: [CheckCircle2, 'text-primary-text'],
+    info: [Info, 'text-info-soft-foreground'],
+    neutral: [CircleDashed, 'text-foreground'],
+} as const;
+
+/** Kesimpulan proyek: kondisinya, lalu penyebab, akibat, dan siapa yang menangani. problem: tugas penyebabnya. rejection: catatan penolakan. */
+function StateCard({
+    project,
+    tasks,
+    today,
+    problem,
+    expected,
+    pending,
+    highRisks,
+    openFeedback,
+    rejection,
+}: {
+    project: ProjectProps['project'];
+    tasks: Task[];
+    today: string;
+    problem?: Task;
+    expected: string | null;
+    pending: ProjectProps['pending'];
+    highRisks: number;
+    openFeedback: number;
+    rejection: ProjectProps['proposal'];
+}) {
+    const state = projectState(project);
+    const [Icon, color] = HEADLINES[state.tone];
+    const running = project.status === 'berjalan';
+    const others = running ? tasks.filter((t) => t !== problem && (isBehind(t, today) || t.status === 'terhambat')).length : 0;
+    const late = expected && `Proyek diperkirakan selesai ${daysBetween(project.end, expected)} hari lewat tenggat`;
     const notes = [
-        project.status === 'berjalan' && !project.tasks && (['warning', 'Belum ada tugas'] as const),
-        project.blocked > 0 && (['warning', `${project.blocked} tugas terhambat`] as const),
+        // Tanpa tugas penyebab, perkiraan ini satu-satunya tanda bahwa tenggatnya terancam.
+        !problem && late && (['warning', late] as const),
+        others > 0 && (['warning', `${others} tugas lain bermasalah`] as const),
         project.overBudget && (['danger', 'Melebihi anggaran'] as const),
         highRisks > 0 && (['danger', `${highRisks} risiko tinggi`] as const),
         ...pending.map((type) => ['info', `${PENDING[type]} menunggu`] as const),
         openFeedback > 0 && (['warning', `${openFeedback} feedback belum ditindaklanjuti`] as const),
     ].filter((n) => !!n);
-    const next = project.status === 'berjalan' && tasks.filter((t) => t.status !== 'selesai' && t.due >= today).sort((a, b) => a.due.localeCompare(b.due))[0];
+    const next = running && !problem && tasks.filter((t) => t.status !== 'selesai').sort((a, b) => a.due.localeCompare(b.due))[0];
+    const held = problem ? heldBy(tasks, problem.id).length : 0;
+    const message =
+        project.status === 'persiapan' && !pending.includes('rencana')
+            ? 'Tugas, tim, dan rincian anggaran sedang disusun. Proyek berjalan setelah rencananya disetujui.'
+            : rejection?.note
+              ? `Catatan ${rejection.decider}: ${rejection.note}`
+              : running && !tasks.length
+                ? 'Belum ada tugas, jadi kemajuannya belum bisa diukur.'
+                : running && !problem && !next
+                  ? 'Semua tugas sudah selesai. Proyek tinggal diserahterimakan.'
+                  : null;
     return (
-        <Figure label="Kondisi" value={projectState(project).label} className="col-span-2 md:col-span-6 xl:col-span-1">
-            {(project.description || rejection?.note || preparing) && (
-                <div className="max-w-[70ch] grow space-y-2 text-secondary-foreground">
-                    <p>{project.description}</p>
-                    {preparing && <p>Tugas, tim, dan rincian anggaran sedang disusun. Proyek berjalan setelah rencananya disetujui.</p>}
-                    {rejection?.note && (
-                        <p>
-                            <span className="font-semibold text-foreground">Catatan {rejection.decider}:</span> {rejection.note}
-                        </p>
+        <Card className={FULL}>
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <h2 className={clsx('flex items-center gap-3 text-metric font-bold tracking-tight', color)}>
+                    <Icon aria-hidden className="size-7 shrink-0" /> {state.label}
+                </h2>
+                {(notes.length > 0 || problem) && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {notes.map(([tone, text]) => (
+                            <Badge key={text} tone={tone}>
+                                {text}
+                            </Badge>
+                        ))}
+                        {problem && (
+                            <LinkButton href={taskUrl(problem)} className="sm:ml-2">
+                                Buka tugas penyebab
+                            </LinkButton>
+                        )}
+                    </div>
+                )}
+            </div>
+            {message && <p className="mt-3 max-w-[70ch] text-base text-secondary-foreground">{message}</p>}
+            {(problem || next) && (
+                <dl className="mt-5 grid gap-x-8 gap-y-5 border-t border-border-faint pt-5 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_minmax(0,1fr)]">
+                    {problem ? (
+                        <>
+                            <Point label="Penyebab" value={<TaskLink task={problem} />}>
+                                {problem.reason ?? (problem.waitingFor.length ? `Menunggu ${problem.waitingFor.join(', ')}` : 'Belum selesai, alasannya belum dicatat')}
+                            </Point>
+                            <Point
+                                label="Akibat"
+                                value={
+                                    held ? (
+                                        <Link href={`/proyek/${project.id}/tugas`} className="underline-offset-4 hover:text-primary-text hover:underline">
+                                            {held} tugas lain tertahan
+                                        </Link>
+                                    ) : (
+                                        'Tidak menahan tugas lain'
+                                    )
+                                }
+                            >
+                                {late || 'Tenggat proyek masih bisa dicapai'}
+                            </Point>
+                            <Point label="Ditangani" value={problem.assignee}>
+                                {isLate(problem, today) ? `Lewat tenggat ${daysBetween(problem.due, today)} hari` : `Tenggat ${shortDate(problem.due)}`}
+                            </Point>
+                        </>
+                    ) : (
+                        next && (
+                            <>
+                                <Point label="Tugas berikutnya" value={<TaskLink task={next} />} />
+                                <Point label="Tenggatnya" value={dueIn(today, next.due)} />
+                                <Point label="Ditangani" value={next.assignee} />
+                            </>
+                        )
                     )}
-                </div>
+                </dl>
             )}
-            {next && (
-                <p className="text-xs text-caption-foreground">
-                    Tenggat berikutnya
-                    <Link href={taskUrl(next)} className="mt-0.5 block w-fit text-sm font-semibold text-foreground underline-offset-4 hover:text-primary-text hover:underline">
-                        {next.title}
-                    </Link>
-                    {next.assignee}, {dueIn(today, next.due).toLowerCase()}
-                </p>
-            )}
-            {notes.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                    {notes.map(([tone, text]) => (
-                        <Badge key={text} tone={tone}>
-                            {text}
-                        </Badge>
-                    ))}
-                </div>
-            )}
-        </Figure>
+        </Card>
+    );
+}
+
+function Point({ label, value, children }: { label: string; value: ReactNode; children?: ReactNode }) {
+    return (
+        <div>
+            <dt className="text-sm text-caption-foreground">{label}</dt>
+            <dd className="mt-1 text-base font-semibold">{value}</dd>
+            {children && <dd className="mt-0.5 text-sm text-secondary-foreground">{children}</dd>}
+        </div>
     );
 }
 
 function ProgressCard({ project }: { project: Project }) {
     const plan = project.tasks ? Math.floor((project.planned / project.tasks) * 100) : 0;
+    const running = project.status === 'berjalan';
     return (
-        <Figure label="Tugas selesai" value={`${project.progress}%`} className="md:col-span-2 xl:col-span-1">
-            <div className="grow text-xs text-caption-foreground tabular-nums">
-                <StepBar steps={project.steps} plan={plan} label="Tugas selesai" className="mb-3" />
-                <p className="text-secondary-foreground">
-                    {project.done} dari {project.tasks} tugas
-                </p>
-                <p className="mt-1">Rencana hari ini {plan}%</p>
-                {project.tasks > 0 && project.status !== 'persiapan' && (
-                    <p className="mt-1">
-                        Menurut lama tugas {project.work.done}%, rencana {project.work.plan}%
-                    </p>
-                )}
-                <StepLegend steps={project.steps} className="mt-2" />
-            </div>
+        <Figure label="Tugas selesai" value={`${project.done} dari ${project.tasks}`}>
+            <StepBar steps={project.steps} plan={running ? plan : undefined} label="Tugas selesai" className="h-2.5!" />
+            <p className="text-sm text-secondary-foreground tabular-nums">{!running ? `${project.progress}% dari semua tugas` : project.planned > project.done ? `Seharusnya sudah ${project.planned}` : 'Sesuai rencana hari ini'}</p>
         </Figure>
     );
 }
 
-function BudgetCard({ project, today }: { project: Project; today: string }) {
+function BudgetCard({ project }: { project: Project }) {
     const value = Math.round((project.spent / project.budget) * 100);
     const left = project.budget - project.spent;
-    const months = Math.max(1, daysBetween(project.start, today) / 30);
     return (
-        <Figure label="Anggaran terpakai" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
-            <div className="grow text-xs text-caption-foreground tabular-nums">
-                <Progress value={value} tone={project.overBudget ? 'danger' : 'info'} label="Anggaran terpakai" className="mb-3" />
-                <p className="text-balance text-secondary-foreground">
-                    {rupiahShort(project.spent)} dari {rupiahShort(project.budget)}
-                </p>
-                <p className={clsx('mt-1', left < 0 && 'text-destructive-text')}>{left < 0 ? `Lebih ${rupiahShort(-left)}` : `Sisa ${rupiahShort(left)}`}</p>
-                {project.status === 'berjalan' && project.spent > 0 && <p className="mt-1">Rata-rata {rupiahShort(Math.round(project.spent / months / 1e6) * 1e6)} per bulan</p>}
-            </div>
+        <Figure label="Anggaran terpakai" value={`${value}%`}>
+            <Progress value={value} tone={project.overBudget ? 'danger' : 'info'} label="Anggaran terpakai" className="h-2.5!" />
+            <p className={clsx('text-sm tabular-nums', left < 0 ? 'font-semibold text-destructive-text' : 'text-secondary-foreground')}>
+                {left < 0 ? `Lebih ${rupiahShort(-left)}` : `Sisa ${rupiahShort(left)}`} dari {rupiahShort(project.budget)}
+            </p>
         </Figure>
     );
 }
 
-/** expected: perkiraan selesai yang lewat tenggat, dihitung dari tugas yang saling menunggu. */
-function ScheduleCard({ project, initialEnd, today, expected }: { project: Project; initialEnd: string; today: string; expected: string | null }) {
+function ScheduleCard({ project, initialEnd, today }: { project: Project; initialEnd: string; today: string }) {
     const running = project.status === 'berjalan';
     const left = daysBetween(today, project.end);
     const length = daysBetween(project.start, project.end);
     const passed = Math.min(100, Math.max(0, Math.floor((daysBetween(project.start, today) / length) * 100)));
     return (
-        <Figure label={!running ? 'Lama proyek' : left < 0 ? 'Lewat tenggat' : 'Sisa waktu'} value={`${running ? Math.abs(left) : length} hari`} className="col-span-2 xl:col-span-1">
-            <div className="grow text-xs text-caption-foreground tabular-nums">
-                {running && <Progress value={passed} tone={left < 0 ? 'danger' : 'info'} label="Waktu terpakai" className="mb-3" />}
-                <p className="text-secondary-foreground">Mulai {date(project.start)}</p>
-                <p className="mt-1 text-secondary-foreground">Tenggat {date(project.end)}</p>
-                {project.end > initialEnd && (
-                    <p className="mt-1">
-                        Mundur {daysBetween(initialEnd, project.end)} hari dari rencana awal {shortDate(initialEnd)}
-                    </p>
-                )}
-                {expected && (
-                    <p className="mt-1 font-semibold text-destructive-text">
-                        Perkiraan selesai {shortDate(expected)}, lewat {daysBetween(project.end, expected)} hari
-                    </p>
-                )}
-            </div>
+        <Figure label={!running ? 'Lama proyek' : left < 0 ? 'Lewat tenggat' : 'Sisa waktu'} value={`${running ? Math.abs(left) : length} hari`}>
+            {running && <Progress value={passed} tone={left < 0 ? 'danger' : 'info'} label="Waktu terpakai" className="h-2.5!" />}
+            <p className="text-sm text-secondary-foreground tabular-nums">
+                {running ? `Tenggat ${date(project.end)}` : `${date(project.start)} – ${date(project.end)}`}
+                {project.end > initialEnd && `, mundur ${daysBetween(initialEnd, project.end)} hari dari rencana awal`}
+            </p>
         </Figure>
     );
 }
@@ -259,22 +362,16 @@ function PhaseCard({ project, tasks, today }: { project: Project; tasks: Task[];
             .map((t) => t.due)
             .sort()[0];
         const started = list.some((t) => t.status !== 'belum');
-        const [tone, state]: [Bar['tone'], string] =
-            done === list.length
-                ? ['success', 'Selesai']
-                : late
-                  ? ['danger', `Lewat ${daysBetween(late, today)} hari`]
-                  : blocked
-                    ? ['warning', 'Terhambat']
-                    : started
-                      ? ['info', 'Berjalan']
-                      : ['neutral', 'Belum mulai'];
+        const [tone, state]: [Bar['tone'], string] = done === list.length ? ['success', 'Selesai'] : late ? ['danger', `Lewat ${daysBetween(late, today)} hari`] : blocked ? ['warning', 'Terhambat'] : started ? ['info', 'Berjalan'] : ['neutral', 'Belum mulai'];
         return {
             id,
             label: name,
             note: `${done} dari ${list.length} tugas, ${state.toLowerCase()}`,
             start: list.map((t) => t.start).sort()[0],
-            end: list.map((t) => t.due).sort().at(-1)!,
+            end: list
+                .map((t) => t.due)
+                .sort()
+                .at(-1)!,
             tone,
             state,
             tip: `${done} dari ${list.length} tugas selesai${blocked ? `, ${blocked} terhambat` : ''}`,
@@ -302,9 +399,7 @@ function PhaseCard({ project, tasks, today }: { project: Project; tasks: Task[];
 
 const SHOWN = 5;
 
-function TaskCard({ project, tasks, delays, today, template, onTemplate }: { project: Project; tasks: Task[]; delays: Record<number, Delay>; today: string; template?: string; onTemplate?: () => void }) {
-    const count = (status: Task['status']) => tasks.filter((t) => t.status === status).length;
-    const note = (['terhambat', 'berjalan', 'belum', 'selesai'] as const).flatMap((s) => (count(s) ? `${count(s)} ${taskStates[s].label.toLowerCase()}` : [])).join(', ');
+function TaskCard({ project, tasks, today, template, onTemplate }: { project: Project; tasks: Task[]; today: string; template?: string; onTemplate?: () => void }) {
     // Yang lewat tenggat, lalu terhambat, lalu berjalan, lalu belum mulai.
     const rank = (t: Task) => (isLate(t, today) || isBehind(t, today) ? 0 : ['terhambat', 'berjalan', 'belum'].indexOf(t.status) + 1);
     const open = tasks.filter((t) => t.status !== 'selesai').sort((a, b) => rank(a) - rank(b) || a.due.localeCompare(b.due));
@@ -312,7 +407,7 @@ function TaskCard({ project, tasks, delays, today, template, onTemplate }: { pro
         <Card
             title="Tugas"
             className={WIDE}
-            note={note}
+            note={open.length > 0 && `${open.length} belum selesai`}
             flush
             action={
                 <SectionLink project={project} section="tugas">
@@ -326,13 +421,9 @@ function TaskCard({ project, tasks, delays, today, template, onTemplate }: { pro
                         <li key={t.id} className="grid gap-x-5 gap-y-2 border-t border-border-faint px-5 py-3 sm:grid-cols-[minmax(0,1fr)_7rem_9rem] sm:items-center sm:px-6">
                             <div className="min-w-0">
                                 <TaskLink task={t} />
-                                <p className="text-xs text-caption-foreground">{t.assignee}</p>
-                                <TaskNote task={t} delay={delays[t.id]} />
+                                <p className="text-sm text-caption-foreground">{t.assignee}</p>
                             </div>
-                            <p className={clsx('text-xs tabular-nums', isLate(t, today) ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>
-                                Tenggat {shortDate(t.due)}
-                                {isLate(t, today) && <span className="block">Lewat {daysBetween(t.due, today)} hari</span>}
-                            </p>
+                            <p className={clsx('text-sm tabular-nums', isLate(t, today) ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>{isLate(t, today) ? `Lewat ${daysBetween(t.due, today)} hari` : shortDate(t.due)}</p>
                             <div>
                                 <TaskStatusControl task={t} />
                             </div>
@@ -351,8 +442,6 @@ function TaskCard({ project, tasks, delays, today, template, onTemplate }: { pro
 
 function MeetingCard({ project, meetings, today, onAdd }: { project: Project; meetings: CalendarEvent[]; today: string; onAdd?: () => void }) {
     const next = meetings.filter((m) => !m.past);
-    // Sisa tempatnya diisi meeting terakhir, supaya notulennya mudah dibuka.
-    const shown = next.length ? [...next.slice(0, 3), ...meetings.filter((m) => m.past).reverse()].slice(0, 3) : [];
     return (
         <Card
             title="Meeting"
@@ -368,8 +457,15 @@ function MeetingCard({ project, meetings, today, onAdd }: { project: Project; me
         >
             {next.length ? (
                 <ul>
-                    {shown.map((m) => (
-                        <MeetingItem key={m.id} meeting={m} href={meetingUrl(project.id, m.id)} today={today} />
+                    {next.slice(0, 3).map((m) => (
+                        <li key={m.id} className="border-t border-border-faint px-5 py-3 sm:px-6">
+                            <Link href={meetingUrl(project.id, m.id)} className="font-medium underline-offset-4 hover:text-primary-text hover:underline">
+                                {m.title}
+                            </Link>
+                            <p className="text-sm text-caption-foreground tabular-nums">
+                                {m.start.slice(0, 10) <= today ? 'Hari ini' : dueIn(today, m.start)}, {time(m.start)}
+                            </p>
+                        </li>
                     ))}
                 </ul>
             ) : (
@@ -396,27 +492,20 @@ function TeamCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
             <ul>
                 {shown.map((m) => {
                     const held = tasks.filter((t) => t.assigneeId === m.id);
-                    const now = held.filter((t) => isCurrent(t, today));
+                    const late = held.filter((t) => isLate(t, today)).length;
                     return (
-                        <li key={m.id} className="flex gap-3 border-t border-border-faint px-5 py-3 sm:px-6">
+                        <li key={m.id} className="flex items-center gap-3 border-t border-border-faint px-5 py-3 sm:px-6">
                             <Avatar name={m.name} />
-                            <div className="min-w-0 flex-1 text-xs text-caption-foreground">
-                                <p className="flex items-baseline justify-between gap-3">
-                                    <span className="text-sm font-medium text-foreground">{m.name}</span>
-                                    {held.length > 0 && (
-                                        <span className="shrink-0 tabular-nums">
-                                            {held.filter((t) => t.status === 'selesai').length} dari {held.length} tugas
-                                        </span>
-                                    )}
-                                </p>
-                                <p>{m.role}</p>
-                                {held.length > 0 && <StepBar steps={held} label={`Tugas selesai ${m.name}`} className="mt-2 mb-1" />}
-                                {now.map((t) => (
-                                    <p key={t.id} className={clsx('mt-1', isLate(t, today) ? 'text-destructive-text' : t.status === 'terhambat' ? 'text-warning-soft-foreground' : 'text-secondary-foreground')}>
-                                        {t.title}, {[isLate(t, today) && `lewat ${daysBetween(t.due, today)} hari`, t.status !== 'belum' && taskStates[t.status].label.toLowerCase()].filter(Boolean).join(', ')}
-                                    </p>
-                                ))}
+                            <div className="min-w-0 flex-1">
+                                <p className="font-medium">{m.name}</p>
+                                <p className="text-sm text-caption-foreground">{m.role}</p>
                             </div>
+                            {held.length > 0 && (
+                                <div className="w-32 shrink-0 text-right text-sm tabular-nums">
+                                    <StepBar steps={held} label={`Tugas selesai ${m.name}`} className="mb-2 h-2!" />
+                                    {late ? <span className="font-semibold text-destructive-text">{late} lewat tenggat</span> : <span className="text-caption-foreground">{`${held.filter((t) => t.status === 'selesai').length} dari ${held.length} selesai`}</span>}
+                                </div>
+                            )}
                         </li>
                     );
                 })}
@@ -469,21 +558,6 @@ function CostCard({ project, budget, left, onAdd }: { project: Project; budget: 
             }
         >
             <CostList project={project} budget={budget} />
-            {budget.expenses.length > 0 && (
-                <section aria-label="Pengeluaran terakhir" className="border-t border-border-faint px-5 pt-3 pb-4 text-xs text-caption-foreground sm:px-6">
-                    <h3>Pengeluaran terakhir</h3>
-                    <ul>
-                        {budget.expenses.map((e) => (
-                            <li key={e.id} className="mt-1.5 flex justify-between gap-3 tabular-nums">
-                                <span className="min-w-0 truncate">
-                                    <span className="font-medium text-foreground">{e.note}</span>, {shortDate(e.date)}
-                                </span>
-                                <span className="shrink-0 font-semibold text-secondary-foreground">{rupiahShort(e.amount)}</span>
-                            </li>
-                        ))}
-                    </ul>
-                </section>
-            )}
         </Card>
     );
 }

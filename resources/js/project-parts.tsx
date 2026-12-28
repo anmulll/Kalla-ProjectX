@@ -32,6 +32,8 @@ export type ProjectProps = {
     curve: CurvePoint[];
     /** tasks: tugas yang mundur karena tugas lain. end: perkiraan selesai, hanya bila lewat tenggat proyek. */
     forecast: { tasks: Record<number, Delay>; end: string | null };
+    /** Id tugas yang membuat proyek terlambat atau berisiko. */
+    problem: number | null;
     risks: Risk[];
     people: Person[];
     canSchedule: boolean;
@@ -67,7 +69,7 @@ export const isCurrent = (t: Task, today: string) => t.status !== 'selesai' && (
 
 export function SectionLink({ project, section, children }: { project: Project; section: Section; children: ReactNode }) {
     return (
-        <Link href={`/proyek/${project.id}/${section}`} className="-my-2 rounded-md py-2 text-xs font-medium text-primary-text underline-offset-4 hover:underline">
+        <Link href={`/proyek/${project.id}/${section}`} className="-my-2 rounded-md py-2 text-sm font-medium text-primary-text underline-offset-4 hover:underline">
             {children}
         </Link>
     );

@@ -8,6 +8,7 @@ import { Columns, Facets, type Column } from '../facets';
 import { date, daysBetween, monthName, rupiah, rupiahShort, shortDate, shortMonth } from '../format';
 import { FeedbackForm } from '../feedback-form';
 import { DocumentModal } from '../document-modal';
+import { TaskFlow } from '../flow';
 import { EventModal } from '../event-modal';
 import { ImportModal } from '../files';
 import { DocumentItem, FeedbackItem, isCurrent, isLate, LogItem, MeetingItem, meetingUrl, NavPill, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, TaskLink, TaskNote, taskUrl, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
@@ -33,6 +34,7 @@ export default function ProjectSection({
     expenseCount,
     curve,
     forecast,
+    problem,
     risks,
     people,
     canSchedule,
@@ -96,26 +98,29 @@ export default function ProjectSection({
                 </div>
             )}
             {section === 'tugas' && (
-                <TasksCard
-                    project={project}
-                    tasks={tasks}
-                    delays={forecast.tasks}
-                    today={today}
-                    canManage={canManage}
-                    empty={noTasks}
-                    onEdit={setModal}
-                    action={
-                        <div className="flex flex-wrap gap-2">
-                            {canSaveTemplate && <Button onClick={() => setModal('save')}>Simpan sebagai template</Button>}
-                            {canManage && (
-                                <Button onClick={() => setModal('import')}>
-                                    <FileSpreadsheet /> Impor Excel
-                                </Button>
-                            )}
-                            {addTask}
-                        </div>
-                    }
-                />
+                <div className="grid grid-cols-1 gap-4">
+                    <TaskFlow tasks={tasks} first={problem} today={today} />
+                    <TasksCard
+                        project={project}
+                        tasks={tasks}
+                        delays={forecast.tasks}
+                        today={today}
+                        canManage={canManage}
+                        empty={noTasks}
+                        onEdit={setModal}
+                        action={
+                            <div className="flex flex-wrap gap-2">
+                                {canSaveTemplate && <Button onClick={() => setModal('save')}>Simpan sebagai template</Button>}
+                                {canManage && (
+                                    <Button onClick={() => setModal('import')}>
+                                        <FileSpreadsheet /> Impor Excel
+                                    </Button>
+                                )}
+                                {addTask}
+                            </div>
+                        }
+                    />
+                </div>
             )}
             {section === 'meeting' && <MeetingsCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setMeeting(tomorrow(today)) : undefined} onEdit={setMeeting} />}
             {section === 'tim' && <TeamCard project={project} tasks={tasks} today={today} candidates={candidates} canManage={canManage} />}

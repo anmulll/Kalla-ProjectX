@@ -6,7 +6,6 @@ use App\Enums\ApprovalStatus;
 use App\Enums\ApprovalType;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
-use App\Enums\TaskStatus;
 use App\Models\Approval;
 use App\Models\CalendarEvent;
 use App\Models\Document;
@@ -40,18 +39,11 @@ class ProjectController extends Controller
 
         $projects = Project::visibleTo($user)->withHealth()->with(['unit', 'manager', 'members'])
             ->withCount(['openFeedback', 'approvals as waiting_count' => fn ($q) => $q->where('status', ApprovalStatus::Menunggu)])
-            ->orderBy('name')->get()->loadMissing(['tasks.assignee', 'tasks.dependencies']);
-        $meetings = CalendarEvent::visibleTo($user)->whereIn('project_id', $projects->modelKeys())
-            ->where('type', 'meeting')->where('ends_at', '>=', now())->orderBy('starts_at')->get()
-            ->unique('project_id')->keyBy('project_id');
+            ->orderBy('name')->get();
 
         return Inertia::render('projects', [
             'projects' => $projects->map(fn (Project $p) => Present::project($p) + [
-                'description' => $p->description,
-                // Tiga tugas terbuka dengan tenggat terdekat, yang sudah lewat lebih dulu.
-                'next' => $p->tasks->where('status', '!=', TaskStatus::Selesai)->sortBy('due_date')->take(3)->values()
-                    ->map(fn (Task $t) => Present::task($t->setRelation('project', $p), $user)),
-                'meeting' => $meetings->get($p->id)?->starts_at->format('Y-m-d H:i'),
+                'problem' => $p->mainProblem()?->only('id', 'title', 'status'),
                 'waiting' => $p->waiting_count,
                 'openFeedback' => $p->open_feedback_count,
             ]),
@@ -103,13 +95,13 @@ class ProjectController extends Controller
                 'categories' => Expense::CATEGORIES,
                 'plan' => (object) $project->budgetItems()->pluck('amount', 'category')->all(),
                 'used' => (object) $project->expenses()->groupBy('category')->selectRaw('category, SUM(amount) as total')->pluck('total', 'category')->map(fn ($total) => (int) $total)->all(),
-                // Daftar lengkapnya hanya dikirim ke halamannya sendiri. Ringkasan proyek hanya menampilkan tiga terakhir.
-                'expenses' => in_array($section, [null, 'anggaran'], true) ? $project->expenses()->with('user')->latest('spent_on')->latest('id')
-                    ->when(! $section, fn ($q) => $q->limit(3))->get()->map(Present::expense(...)) : [],
+                // Daftarnya hanya dikirim ke halamannya sendiri.
+                'expenses' => $section === 'anggaran' ? $project->expenses()->with('user')->latest('spent_on')->latest('id')->get()->map(Present::expense(...)) : [],
             ],
             'expenseCount' => $project->expenses()->count(),
             'curve' => in_array($section, [null, 'timeline'], true) ? Curve::of($project) : [],
             'forecast' => Forecast::of($project),
+            'problem' => $project->mainProblem()?->id,
             'risks' => $project->risks()->with('owner')->get()->map(Present::risk(...)),
             'pending' => $project->approvals()->where('status', ApprovalStatus::Menunggu)->get()->map(fn (Approval $a) => $a->isHandover() ? 'serah_terima' : ($a->isPlan() ? 'rencana' : $a->type->value)),
             'candidates' => $manage && $section === 'tim'

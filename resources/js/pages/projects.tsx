@@ -1,17 +1,15 @@
 import { Head, Link, usePage, useRemember } from '@inertiajs/react';
 import clsx from 'clsx';
-import { Banknote, CalendarClock, FileSpreadsheet, FolderKanban, LayoutGrid, LayoutTemplate, ListChecks, Plus, Rows3, Search, SearchX, Users, type LucideIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { date, dueIn, rupiahShort, time } from '../format';
-import { TaskLink } from '../project-parts';
+import { Banknote, CheckCircle2, Clock, FileSpreadsheet, FolderKanban, Hourglass, LayoutGrid, LayoutTemplate, ListChecks, MessageSquare, Plus, Rows3, Search, SearchX, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { useState } from 'react';
+import { date, dueIn, rupiahShort } from '../format';
 import { ProposeModal } from '../propose-modal';
-import { TaskStatusControl } from '../task-status';
 import type { Person, Project, ProjectTemplate, SharedProps, Task, Unit } from '../types';
-import { AvatarStack, Badge, Button, buttonClass, Card, Empty, LinkButton, PageHeader, Pill, projectState, StepBar, StepLegend, teamLabel } from '../ui';
+import { AvatarStack, Badge, Button, buttonClass, Card, Empty, LinkButton, PageHeader, Pill, projectState, StepBar, teamLabel } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
-/** next: tiga tugas terbuka dengan tenggat terdekat. waiting: pengajuan yang menunggu keputusan. openFeedback: feedback yang belum dijawab manajer. */
-type Listed = Project & { description: string | null; next: Task[]; meeting: string | null; waiting: number; openFeedback: number };
+/** problem: tugas yang membuat proyek terlambat atau berisiko. waiting: pengajuan yang menunggu keputusan. openFeedback: feedback yang belum dijawab manajer. */
+type Listed = Project & { problem: Pick<Task, 'id' | 'title' | 'status'> | null; waiting: number; openFeedback: number };
 
 const CONDITIONS: Record<string, [string, (p: Project) => boolean]> = {
     '': ['Semua', () => true],
@@ -127,7 +125,7 @@ export default function Projects({ projects, managers, units, templates }: { pro
                 </Card>
             ) : view === 'kartu' ? (
                 <div className="space-y-6">
-                    {GROUPS.map(([title, match], i) => {
+                    {GROUPS.map(([title, match]) => {
                         const list = shown.filter(match);
                         return (
                             list.length > 0 && (
@@ -140,7 +138,7 @@ export default function Projects({ projects, managers, units, templates }: { pro
                                     )}
                                     <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(21rem,100%),1fr))] gap-4">
                                         {list.map((p) => (
-                                            <ProjectCard key={p.id} project={p} today={props.today} brief={i > 0} />
+                                            <ProjectCard key={p.id} project={p} today={props.today} />
                                         ))}
                                     </ul>
                                 </section>
@@ -196,7 +194,6 @@ export default function Projects({ projects, managers, units, templates }: { pro
     );
 }
 
-/** Proyek yang tidak sedang dikerjakan tidak punya tugas berikutnya, jadi kartunya lebih pendek dan dikelompokkan sendiri. */
 const active = (p: Project) => p.status === 'berjalan' || p.status === 'persiapan';
 const GROUPS: [string, (p: Project) => boolean][] = [
     ['Sedang dikerjakan', active],
@@ -205,103 +202,69 @@ const GROUPS: [string, (p: Project) => boolean][] = [
 
 const NOT_RUNNING = { diajukan: 'Belum dimulai', persiapan: 'Menyusun rencana', ditunda: 'Sedang dihentikan', selesai: 'Sudah selesai', ditolak: 'Tidak dilanjutkan', ditarik: 'Belum diajukan lagi', dibatalkan: 'Tidak dilanjutkan' };
 
-/** Baris kartu memakai subgrid, jadi batang progres dan daftar tugas sejajar dengan kartu di sebelahnya. brief: tanpa daftar tugas. */
-function ProjectCard({ project: p, today, brief }: { project: Listed; today: string; brief: boolean }) {
-    const running = p.status === 'berjalan';
+/** Satu hal yang paling perlu diketahui tentang proyek ini. */
+function mainIssue(p: Listed): null | { icon: LucideIcon; tone: string; text: string; href?: string } {
+    const danger = 'font-medium text-destructive-text';
+    const warning = 'font-medium text-warning-soft-foreground';
+    if (p.problem)
+        return p.problem.status === 'terhambat'
+            ? { icon: TriangleAlert, tone: warning, text: `Terhambat: ${p.problem.title}`, href: `/proyek/${p.id}/tugas/${p.problem.id}` }
+            : { icon: Clock, tone: danger, text: `Belum selesai: ${p.problem.title}`, href: `/proyek/${p.id}/tugas/${p.problem.id}` };
+    if (p.condition === 'terlambat') return { icon: Clock, tone: danger, text: 'Tenggat proyek sudah lewat' };
+    if (p.overBudget) return { icon: Banknote, tone: danger, text: `Melebihi anggaran ${rupiahShort(p.spent - p.budget)}`, href: `/proyek/${p.id}/anggaran` };
+    if (p.waiting) return { icon: Hourglass, tone: 'text-secondary-foreground', text: `${p.waiting} pengajuan menunggu keputusan`, href: '/persetujuan' };
+    if (p.openFeedback) return { icon: MessageSquare, tone: warning, text: `${p.openFeedback} feedback belum ditindaklanjuti`, href: `/proyek/${p.id}/feedback` };
+    if (p.condition === 'berisiko') return { icon: ListChecks, tone: warning, text: 'Belum ada tugas' };
+    // Yang ditunda, selesai, atau ditolak sudah dijelaskan statusnya.
+    if (p.status !== 'berjalan' && p.status !== 'persiapan') return null;
+    return { icon: CheckCircle2, tone: 'text-caption-foreground', text: 'Tidak ada masalah' };
+}
+
+/** Kondisi, kemajuan, tenggat, dan satu masalah utama. Baris kartu memakai subgrid, jadi isinya sejajar dengan kartu di sebelahnya. */
+function ProjectCard({ project: p, today }: { project: Listed; today: string }) {
     const state = projectState(p);
-    const late = running && p.end < today;
-    const pending = [p.blocked && `${p.blocked} hambatan`, p.waiting && `${p.waiting} pengajuan`, p.openFeedback && `${p.openFeedback} feedback`].filter(Boolean).join(', ');
+    const issue = mainIssue(p);
+    const line = issue && (
+        <>
+            <issue.icon aria-hidden className="mt-0.5 size-4 shrink-0" /> {issue.text}
+        </>
+    );
     return (
-        <li className={clsx('grid grid-rows-subgrid gap-y-0 rounded-xl border bg-card p-5 text-card-foreground transition-colors hover:border-border-strong', brief ? 'row-span-4' : 'row-span-5')}>
-            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <li className="relative row-span-3 grid grid-rows-subgrid gap-y-0 rounded-xl border bg-card p-5 text-card-foreground transition-colors hover:border-border-strong hover:bg-secondary">
+            <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                    <h2 className="font-semibold">
-                        <Link href={`/proyek/${p.id}`} className="underline-offset-4 hover:underline">
+                    <h3 className="text-base font-semibold">
+                        <Link href={`/proyek/${p.id}`} className="after:absolute after:inset-0 after:rounded-xl">
                             {p.name}
                         </Link>
-                    </h2>
-                    <p className="text-xs text-caption-foreground">
-                        {p.unit}, {p.manager}
-                    </p>
+                    </h3>
+                    <p className="text-sm text-caption-foreground">{p.unit}</p>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                    {running && <Badge tone="info">Berjalan</Badge>}
-                    {(!running || p.condition !== 'sesuai') && <Badge tone={state.tone}>{p.condition === 'terlambat' ? 'Terlambat' : state.label}</Badge>}
-                </div>
+                <Badge tone={state.tone}>{state.label}</Badge>
             </div>
-
-            <p className="mt-3 text-secondary-foreground">{p.description}</p>
 
             <div className="mt-5">
                 <div className="mb-2.5 flex items-end justify-between gap-3 tabular-nums">
                     <p className="text-metric font-bold tracking-tight">{p.progress}%</p>
-                    <p className="text-right text-xs text-caption-foreground">
-                        <span className={clsx('block font-semibold', late ? 'text-destructive-text' : 'text-foreground')}>{p.status === 'berjalan' ? dueIn(today, p.end) : NOT_RUNNING[p.status]}</span>
-                        {date(p.start)} – {date(p.end)}
-                    </p>
+                    <p className={clsx('text-sm', p.status === 'berjalan' && p.end < today ? 'font-semibold text-destructive-text' : 'text-secondary-foreground')}>{p.status === 'berjalan' ? dueIn(today, p.end) : NOT_RUNNING[p.status]}</p>
                 </div>
-                <StepBar steps={p.steps} plan={planOf(p)} label="Tugas selesai" className="h-2!" />
-                <StepLegend steps={p.steps} className="mt-2.5" />
+                <StepBar steps={p.steps} plan={planOf(p)} label="Tugas selesai" className="z-10 h-2.5!" />
             </div>
 
-            {!brief && (
-                <div className="mt-4 border-t border-border-faint">
-                    {p.next.length ? (
-                        <ul>
-                            {p.next.map((t) => (
-                                <li key={t.id} className="flex items-center justify-between gap-3 border-b border-border-faint py-2.5">
-                                    <div className="min-w-0">
-                                        <TaskLink task={t} />
-                                        <p className="text-xs text-caption-foreground">
-                                            {t.assignee}, <span className={clsx(t.due < today && 'font-semibold text-destructive-text')}>{dueIn(today, t.due).toLowerCase()}</span>
-                                        </p>
-                                    </div>
-                                    <div className="shrink-0">
-                                        <TaskStatusControl task={t} />
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <p className="py-3 text-xs text-caption-foreground">{p.tasks ? 'Semua tugas sudah selesai.' : 'Belum ada tugas.'}</p>
-                    )}
-                    {p.tasks > 0 && (
-                        <Link href={`/proyek/${p.id}/tugas`} className="inline-block rounded-md py-2.5 text-xs font-medium text-primary-text underline-offset-4 hover:underline">
-                            Lihat semua {p.tasks} tugas
+            <div className="mt-5 flex items-center justify-between gap-3 border-t border-border-faint pt-4">
+                <p className={clsx('min-w-0 text-sm', issue?.tone)}>
+                    {issue?.href ? (
+                        <Link href={issue.href} className="relative z-10 flex gap-2 underline-offset-4 hover:underline">
+                            {line}
                         </Link>
+                    ) : (
+                        <span className="flex gap-2">{line}</span>
                     )}
-                </div>
-            )}
-
-            <dl className={clsx('space-y-2.5 self-end border-t border-border-faint pt-4', brief && 'mt-4')}>
-                <Info icon={Users} label="Tim">
-                    <Link href={`/proyek/${p.id}/tim`} aria-label={teamLabel(p)} className="block rounded-full">
-                        <AvatarStack people={p.team} />
-                    </Link>
-                </Info>
-                <Info icon={CalendarClock} label="Meeting" muted={!p.meeting}>
-                    <Link href={`/proyek/${p.id}/meeting`} className="underline-offset-4 hover:underline">
-                        {p.meeting ? `${dueIn(today, p.meeting)}, ${time(p.meeting)}` : 'Belum dijadwalkan'}
-                    </Link>
-                </Info>
-                <Info icon={Banknote} label="Anggaran" danger={p.overBudget}>
-                    {rupiahShort(p.spent)} dari {rupiahShort(p.budget)}
-                </Info>
-                <Info icon={ListChecks} label="Tindak lanjut" muted={!pending}>
-                    {pending || 'Tidak ada yang tertunda'}
-                </Info>
-            </dl>
+                </p>
+                <Link href={`/proyek/${p.id}/tim`} aria-label={teamLabel(p)} className="relative z-10 shrink-0 rounded-full">
+                    <AvatarStack people={p.team} />
+                </Link>
+            </div>
         </li>
-    );
-}
-
-function Info({ icon: Icon, label, muted, danger, children }: { icon: LucideIcon; label: string; muted?: boolean; danger?: boolean; children: ReactNode }) {
-    return (
-        <div className="flex min-h-6 items-center justify-between gap-3 text-xs">
-            <dt className="flex items-center gap-2 text-caption-foreground">
-                <Icon aria-hidden className="size-4" /> {label}
-            </dt>
-            <dd className={clsx('text-right tabular-nums', muted ? 'text-caption-foreground' : 'font-semibold', danger && 'text-destructive-text')}>{children}</dd>
-        </div>
     );
 }

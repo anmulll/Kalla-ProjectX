@@ -293,6 +293,17 @@ class Project extends Model
         };
     }
 
+    /** Tugas yang membuat proyek ini terlambat atau berisiko: yang paling lama lewat dari rencana, atau yang terhambat. Butuh withHealth(). */
+    public function mainProblem(): ?Task
+    {
+        if ($this->status !== ProjectStatus::Berjalan) {
+            return null;
+        }
+        $open = $this->tasks->where('status', '!=', TaskStatus::Selesai)->sortBy('planned_due_date');
+
+        return $open->first(fn (Task $t) => $t->planned_due_date->lt(today())) ?? $open->firstWhere('status', TaskStatus::Terhambat);
+    }
+
     public function overBudget(): bool
     {
         return $this->spent > $this->budget;
