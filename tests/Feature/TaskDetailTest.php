@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\ApprovalType;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
+use App\Enums\TaskStatus;
 use App\Models\Document;
 use App\Models\Notice;
 use App\Models\Project;
@@ -235,5 +236,14 @@ class TaskDetailTest extends TestCase
     {
         $this->actingAs($this->project->manager)->get("/proyek/{$this->project->id}/tugas")->assertRedirect("/tugas/proyek/{$this->project->id}");
         $this->get("/proyek/{$this->project->id}/tugas/{$this->task->id}")->assertRedirect($this->url);
+    }
+
+    public function test_an_unstarted_task_is_flagged_and_finishing_without_proof_offers_it(): void
+    {
+        $this->task->update(['status' => TaskStatus::Belum]);
+        $this->actingAs($this->task->assignee)->get($this->url)->assertInertia(fn (Page $page) => $page->where('task.startOverdue', 13));
+
+        $this->patch("$this->url/status", ['status' => 'selesai'])->assertSessionHas('proof', $this->url);
+        $this->get($this->url)->assertInertia(fn (Page $page) => $page->where('task.startOverdue', null));
     }
 }

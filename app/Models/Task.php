@@ -141,6 +141,16 @@ class Task extends Model
         $this->logs()->create(['user_id' => $by->id, 'type' => $type, 'body' => $body, 'status' => $status]);
     }
 
+    /** Hari sejak tugas ini seharusnya dimulai, padahal tidak ada yang ditunggu. null bila tidak begitu. */
+    public function startOverdue(): ?int
+    {
+        if ($this->status !== TaskStatus::Belum || ! $this->start_date->lt(today()) || $this->project->status !== ProjectStatus::Berjalan || $this->waitingFor()->isNotEmpty()) {
+            return null;
+        }
+
+        return (int) $this->start_date->diffInDays(today());
+    }
+
     public function url(): string
     {
         return "/tugas/$this->id";

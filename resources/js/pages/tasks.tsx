@@ -46,10 +46,10 @@ export default function Tasks({ people: all, finished, unchecked, overload }: { 
     );
 }
 
-/** Tugas tim yang lewat tenggat atau terhambat, beserta penyebab dan akibatnya. Yang menahan paling banyak tugas lebih dulu. */
+/** Tugas tim yang lewat tenggat, terhambat, atau telat dimulai, beserta penyebab dan akibatnya. Yang menahan paling banyak tugas lebih dulu. */
 function Problems({ tasks, all, today }: { tasks: Task[]; all: Task[]; today: string }) {
     const list = tasks
-        .filter((t) => isLate(t, today) || t.status === 'terhambat')
+        .filter((t) => isLate(t, today) || t.status === 'terhambat' || t.startOverdue)
         .map((task) => ({ task, held: heldBy(all, task.id).length }))
         .sort((a, b) => b.held - a.held || a.task.due.localeCompare(b.task.due));
     return (
@@ -65,10 +65,10 @@ function Problems({ tasks, all, today }: { tasks: Task[]; all: Task[]; today: st
                             <p className="text-base">
                                 <TaskLink task={t} />
                             </p>
-                            <p className="text-secondary-foreground">{t.reason ?? (t.waitingFor.length ? `Menunggu ${t.waitingFor.join(', ')}` : 'Alasannya belum dicatat')}</p>
+                            <p className="text-secondary-foreground">{t.reason ?? (t.waitingFor.length ? `Menunggu ${t.waitingFor.join(', ')}` : (t.startOverdue ? 'Belum dimulai' : 'Alasannya belum dicatat'))}</p>
                         </div>
                         <p>
-                            <span className={clsx('block font-semibold', isLate(t, today) ? 'text-destructive-text' : 'text-warning-soft-foreground')}>{isLate(t, today) ? `Lewat ${daysBetween(t.due, today)} hari` : 'Terhambat'}</span>
+                            <span className={clsx('block font-semibold', isLate(t, today) ? 'text-destructive-text' : 'text-warning-soft-foreground')}>{isLate(t, today) ? `Lewat ${daysBetween(t.due, today)} hari` : t.startOverdue ? `Seharusnya mulai ${t.startOverdue} hari lalu` : 'Terhambat'}</span>
                             <span className="text-caption-foreground">{held ? `Menahan ${held} tugas lain` : 'Tidak menahan tugas lain'}</span>
                         </p>
                         <p>

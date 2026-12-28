@@ -32,6 +32,7 @@ class HandleInertiaRequests extends Middleware
             'message' => fn () => $request->session()->get('message'),
             // Alamat dan isian untuk mengurungkan perubahan yang baru disimpan.
             'undo' => fn () => $request->session()->get('undo'),
+            'proof' => fn () => $request->session()->get('proof'),
             // Akun contoh untuk masuk cepat, akun alur demo lebih dulu. Kosong di luar mode demo.
             // Dikirim sekali saja, tidak ikut setiap penyegaran otomatis.
             'accounts' => Inertia::once(fn () => config('projectx.demo')

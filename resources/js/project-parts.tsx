@@ -104,6 +104,7 @@ export function TaskNote({ task: t, delay }: { task: Task; delay?: Delay }) {
                     Mundur {daysBetween(t.plannedDue, t.due)} hari dari rencana {shortDate(t.plannedDue)}
                 </p>
             )}
+            {t.startOverdue && <p className="mt-1 text-sm font-medium text-warning-soft-foreground">Seharusnya mulai {t.startOverdue} hari lalu</p>}
             <TaskState task={t} delay={delay} />
             {t.quietDays && <p className="mt-1 text-xs text-caption-foreground">Belum ada kabar {t.quietDays} hari</p>}
         </>

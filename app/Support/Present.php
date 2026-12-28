@@ -133,6 +133,7 @@ class Present
             'plannedDue' => $task->planned_due_date->toDateString(),
             'status' => $task->status->value,
             'state' => $task->step(),
+            'startOverdue' => $task->startOverdue(),
             'reason' => $task->blocked_reason,
             'blockedDays' => $task->blocked_at ? (int) $task->blocked_at->startOfDay()->diffInDays(today()) : null,
             'quietDays' => $task->quietDays(),

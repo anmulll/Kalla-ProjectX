@@ -249,6 +249,11 @@ class TaskController extends Controller
         });
         $response = back()->with('message', $undo ? 'Perubahan diurungkan.' : ($to === TaskStatus::Selesai ? 'Tugas selesai.' : 'Status tugas diperbarui.'));
 
+        // Selesai tanpa bukti tidak ditahan, hanya ditawari mengunggahnya.
+        if (! $undo && $to === TaskStatus::Selesai && $by->id === $task->assignee_id && ! $task->files()->exists()) {
+            $response->with('proof', $task->url());
+        }
+
         return $undo || $to === $from || $waits($from) ? $response
             : $response->with('undo', ['url' => $task->url().'/status', 'data' => ['status' => $from->value, 'blocked_reason' => $reason, 'undo' => true]]);
     }

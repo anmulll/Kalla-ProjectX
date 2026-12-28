@@ -7,6 +7,8 @@ export type SharedProps = {
     pulse: string | null;
     message: string | null;
     /** Permintaan yang mengurungkan perubahan barusan. Datang bersama message. */
+    /** Halaman tugas yang baru diselesaikan tanpa bukti. */
+    proof: string | null;
     undo: { url: string; data: Record<string, string | boolean | null> } | null;
     accounts: Account[];
     user: {
@@ -104,6 +106,8 @@ export type Task = {
     blockedDays: number | null;
     /** Sudah berapa hari dikerjakan tanpa kabar, bila sudah lama. */
     quietDays: number | null;
+    /** Hari sejak seharusnya dimulai, bila belum juga dimulai. */
+    startOverdue: number | null;
     dependsOn: number[];
     /** Judul tugas yang ditunggu dan belum selesai. */
     waitingFor: string[];

@@ -113,22 +113,23 @@ export default function TaskPage({ task, project, files, logs, documents, availa
     );
 }
 
-function StatusCard({ task, hasEvidence }: { task: Task; hasEvidence: boolean }) {
+function StatusCard({ task, hasEvidence }: { task: FullTask; hasEvidence: boolean }) {
     return (
         <Figure label="Status" value={taskStates[task.status].label} className="col-span-2 md:col-span-6 xl:col-span-2">
             {task.reason && <p className="max-w-[70ch] grow text-warning-soft-foreground">{`${task.blockedDays ? `${task.blockedDays} hari. ` : ''}${task.reason}`}</p>}
+            {task.startOverdue && <p className="max-w-[70ch] grow font-medium text-warning-soft-foreground">Seharusnya mulai {task.startOverdue} hari lalu.</p>}
             {task.quietDays && <p className="max-w-[70ch] grow text-secondary-foreground">Belum ada kabar {task.quietDays} hari.{task.canUpdate && ' Tulis catatan singkat tentang kemajuannya.'}</p>}
             {task.returned && <p className="max-w-[70ch] grow text-warning-soft-foreground">Dikembalikan manajer: {task.returned}</p>}
             {task.status === 'selesai' && task.waitingFor.length > 0 && <p className="max-w-[70ch] grow text-warning-soft-foreground">{`Perlu dicek lagi, karena ${task.waitingFor.join(', ')} belum selesai.`}</p>}
             {task.status !== 'selesai' && task.waitingFor.length > 0 && <p className="max-w-[70ch] grow text-secondary-foreground">{`Menunggu ${task.waitingFor.join(', ')}. Tugas ini bisa dimulai setelah itu selesai.`}</p>}
-            {task.status === 'selesai' && !task.canSendBack && !task.canCheck && <p className="grow text-secondary-foreground">{task.checked ? 'Hasilnya sudah diterima manajer.' : 'Menunggu diperiksa manajer.'}</p>}
+            {task.status === 'selesai' && !task.canSendBack && !task.canCheck && <p className="grow text-secondary-foreground">{task.checked ? (hasEvidence ? 'Hasilnya sudah diterima manajer.' : 'Diterima, tanpa bukti.') : 'Menunggu diperiksa manajer.'}</p>}
             {task.canUpdate && (
                 <div className="space-y-2.5">
-                    {!hasEvidence && task.status === 'selesai' && <p className="text-xs text-caption-foreground">Belum ada bukti. Unggah bukti supaya hasilnya bisa diperiksa.</p>}
+                    {!hasEvidence && task.status === 'selesai' && !task.checked && <p className="text-xs text-caption-foreground">Belum ada bukti. Unggah bukti supaya hasilnya bisa diperiksa.</p>}
                     {task.canSendBack ? (
                         <div className="flex flex-wrap items-center gap-3">
                             <CheckButtons task={task} />
-                            <p className="min-w-0 flex-1 basis-48 text-xs text-caption-foreground">{task.canCheck ? `Terima bila hasilnya cukup, atau kembalikan ke ${task.assignee} dengan alasannya.` : `Hasilnya sudah diterima. Bila ternyata kurang, kembalikan ke ${task.assignee} dengan alasannya.`}</p>
+                            <p className="min-w-0 flex-1 basis-48 text-xs text-caption-foreground">{task.canCheck ? `Terima bila hasilnya cukup, atau kembalikan ke ${task.assignee} dengan alasannya.` : `${hasEvidence ? 'Hasilnya sudah diterima.' : 'Diterima, tanpa bukti.'} Bila ternyata kurang, kembalikan ke ${task.assignee} dengan alasannya.`}</p>
                         </div>
                     ) : (
                         <>
@@ -138,6 +139,8 @@ function StatusCard({ task, hasEvidence }: { task: Task; hasEvidence: boolean })
                     )}
                 </div>
             )}
+            {/* Di ponsel uraiannya di sini, supaya terbaca sebelum kotak bukti. */}
+            {task.description && <p className="border-t border-border-faint pt-3 break-words whitespace-pre-line md:hidden">{task.description}</p>}
         </Figure>
     );
 }
@@ -219,8 +222,8 @@ function DetailCard({ task, project, before, after }: { task: FullTask; project:
     }
     return (
         <Card title="Rincian" className={WIDE_RIGHT}>
-            <p className={clsx('break-words whitespace-pre-line', !task.description && 'text-caption-foreground')}>{task.description ?? 'Belum ada deskripsi. Manajer proyek bisa menambahkannya lewat Ubah tugas.'}</p>
-            <dl className="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 border-t border-border-faint pt-4">
+            <p className={clsx('break-words whitespace-pre-line', task.description ? 'max-md:hidden' : 'text-caption-foreground')}>{task.description ?? 'Belum ada deskripsi. Manajer proyek bisa menambahkannya lewat Ubah tugas.'}</p>
+            <dl className={clsx('grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 border-border-faint md:mt-5 md:border-t md:pt-4', !task.description && 'mt-5 border-t pt-4')}>
                 {rows.map(([label, value]) => (
                     <div key={label} className="col-span-2 grid grid-cols-subgrid">
                         <dt className="text-caption-foreground">{label}</dt>

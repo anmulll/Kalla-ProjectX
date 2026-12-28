@@ -189,11 +189,11 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
 }
 
 function Toast() {
-    const { props } = usePage<SharedProps>();
-    const [shown, setShown] = useState<{ text: string; undo: SharedProps['undo'] } | null>(null);
+    const { props, url } = usePage<SharedProps>();
+    const [shown, setShown] = useState<{ text: string; undo: SharedProps['undo']; proof: string | null } | null>(null);
     // props baru di setiap kunjungan, jadi pesan yang sama dua kali tetap muncul dua kali.
     useEffect(() => {
-        if (props.message) setShown({ text: props.message, undo: props.undo });
+        if (props.message) setShown({ text: props.message, undo: props.undo, proof: props.proof });
     }, [props]);
     useEffect(() => {
         if (!shown) return;
@@ -206,6 +206,12 @@ function Toast() {
                 <p className="flex items-center gap-2.5 rounded-xl border border-primary-soft-border bg-popover px-4 py-3 text-sm font-medium shadow-overlay">
                     <span aria-hidden className="size-2 shrink-0 rounded-full bg-primary" />
                     {shown.text}
+                    {/* Di halaman tugasnya sendiri kotak unggahnya sudah ada. */}
+                    {shown.proof && shown.proof !== url.split('?')[0] && (
+                        <Link href={shown.proof} onClick={() => setShown(null)} className="pointer-events-auto -my-2 rounded-md px-2 py-2 font-semibold text-primary-text underline-offset-4 hover:underline">
+                            Unggah bukti
+                        </Link>
+                    )}
                     {shown.undo && (
                         <button
                             type="button"

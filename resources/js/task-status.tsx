@@ -62,7 +62,7 @@ export function TaskStatusPicker({ task }: { task: Task }) {
                             disabled={busy || waits(task, status)}
                             onClick={() => (!on || status === 'terhambat') && change(status)}
                             className={clsx(
-                                'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors disabled:opacity-50',
+                                'inline-flex min-h-11 items-center sm:min-h-9 gap-1.5 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors disabled:opacity-50',
                                 on ? ['border-current/30', badgeTones[taskStates[status].tone]] : 'border-border-control bg-secondary text-caption-foreground hover:bg-muted-hover hover:text-foreground',
                             )}
                         >
