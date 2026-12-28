@@ -43,7 +43,7 @@ export type Project = {
     sector: string;
     manager: string;
     team: Member[];
-    status: 'diajukan' | 'persiapan' | 'berjalan' | 'ditunda' | 'selesai' | 'ditolak' | 'ditarik' | 'dibatalkan';
+    status: 'draf' | 'diajukan' | 'persiapan' | 'berjalan' | 'ditunda' | 'selesai' | 'ditolak' | 'ditarik' | 'dibatalkan';
     condition: Condition | null;
     daysLate: number;
     /** Tugas yang membuat proyek terlambat atau berisiko. */

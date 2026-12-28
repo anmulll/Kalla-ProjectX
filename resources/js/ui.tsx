@@ -44,6 +44,7 @@ export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; 
 }
 
 export const projectStatuses: Record<Project['status'], string> = {
+    draf: 'Draf',
     diajukan: 'Menunggu persetujuan',
     persiapan: 'Persiapan',
     berjalan: 'Berjalan',

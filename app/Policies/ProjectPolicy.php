@@ -33,7 +33,7 @@ class ProjectPolicy
 
     private function active(Project $project): bool
     {
-        return in_array($project->status, [ProjectStatus::Persiapan, ProjectStatus::Berjalan], true);
+        return $project->isDraft() || in_array($project->status, [ProjectStatus::Persiapan, ProjectStatus::Berjalan], true);
     }
 
     public function addEvent(User $user, Project $project): bool

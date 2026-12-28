@@ -203,7 +203,7 @@ const GROUPS: [string, (p: Project) => boolean][] = [
     ['Tidak sedang dikerjakan', (p) => !active(p)],
 ];
 
-const NOT_RUNNING = { diajukan: 'Belum dimulai', persiapan: 'Menyusun rencana', ditunda: 'Sedang dihentikan', selesai: 'Sudah selesai', ditolak: 'Tidak dilanjutkan', ditarik: 'Belum diajukan lagi', dibatalkan: 'Tidak dilanjutkan' };
+const NOT_RUNNING = { draf: 'Belum diajukan', diajukan: 'Belum dimulai', persiapan: 'Menyusun rencana', ditunda: 'Sedang dihentikan', selesai: 'Sudah selesai', ditolak: 'Tidak dilanjutkan', ditarik: 'Belum diajukan lagi', dibatalkan: 'Tidak dilanjutkan' };
 
 /** Baris kartu memakai subgrid, jadi batang progres dan daftar tugas sejajar dengan kartu di sebelahnya. brief: tanpa daftar tugas. */
 function ProjectCard({ project: p, today, brief }: { project: Listed; today: string; brief: boolean }) {

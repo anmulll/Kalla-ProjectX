@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
 
 class Document extends Model
 {
-    public const KINDS = ['Kontrak', 'Laporan', 'Gambar', 'Notulen', 'Lainnya'];
+    public const KINDS = ['PRD', 'SRS', 'Arsitektur', 'Kontrak', 'Laporan', 'Gambar', 'Notulen', 'Lainnya'];
 
     protected $guarded = [];
 

@@ -7,6 +7,7 @@ use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\DraftController;
 use App\Http\Controllers\ExcelController;
 use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\KpiController;
@@ -72,6 +73,7 @@ Route::middleware(['auth', EnsureAccountReady::class, TrackChanges::class])->gro
     Route::post('/proyek', [ProjectController::class, 'store']);
     Route::get('/proyek/template', [TemplateController::class, 'index']);
     Route::delete('/proyek/template/{template}', [TemplateController::class, 'destroy']);
+    Route::get('/proyek/templat-prd', [DraftController::class, 'template']);
     Route::get('/proyek/ekspor', [ExcelController::class, 'projects']);
     Route::get('/cari', SearchController::class);
     Route::get('/tugas', [TaskController::class, 'index']);
@@ -124,6 +126,11 @@ Route::middleware(['auth', EnsureAccountReady::class, TrackChanges::class])->gro
         Route::post('/pengeluaran', [BudgetController::class, 'store']);
         Route::patch('/pengeluaran/{expense}', [BudgetController::class, 'update']);
         Route::delete('/pengeluaran/{expense}', [BudgetController::class, 'destroy']);
+        Route::put('/draf', [DraftController::class, 'update']);
+        Route::post('/draf/prd', [DraftController::class, 'prd']);
+        Route::patch('/draf/pembagian', [DraftController::class, 'assignee']);
+        Route::post('/draf/kirim', [DraftController::class, 'submit']);
+        Route::post('/usulkan-pembagian', [DraftController::class, 'assign']);
         Route::post('/risiko', [RiskController::class, 'store']);
         Route::patch('/risiko/{risk}', [RiskController::class, 'update']);
         Route::delete('/risiko/{risk}', [RiskController::class, 'destroy']);

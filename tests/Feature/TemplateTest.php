@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
+use App\Http\Controllers\ProjectController;
 use App\Models\Notice;
 use App\Models\Project;
 use App\Models\ProjectTemplate;
@@ -43,6 +44,9 @@ class TemplateTest extends TestCase
             'budget' => 2_000_000, 'manager_id' => $manager->id, 'reason' => 'Kapasitas penuh', 'template_id' => $template->id,
         ])->assertSessionHasNoErrors();
         $project = Project::where('name', 'Gudang dua')->sole();
+        // Diajukan tanpa PRD, supaya terlihat apa yang diisi template sendirian.
+        $project->update(['start_date' => '2027-01-01', 'end_date' => '2027-02-20', 'budget' => 2_000_000, 'status' => ProjectStatus::Diajukan]);
+        app(ProjectController::class)->propose($project, $manager, 'Kapasitas penuh');
         $this->assertSame(0, $project->tasks()->count());
 
         // Template yang sedang dipilih pengajuan tidak bisa dihapus.

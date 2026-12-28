@@ -26,7 +26,7 @@ export function ProposeModal({ managers, units, draft, templates, templateId, on
     const { data, setData, errors } = form;
     const template = templates.find((t) => String(t.id) === data.template_id);
     return (
-        <Modal title={draft ? 'Perbaiki dan ajukan ulang' : decides ? 'Buat proyek baru' : 'Ajukan proyek baru'} onClose={onClose}>
+        <Modal title={draft ? 'Perbaiki dan ajukan ulang' : 'Draf proyek baru'} onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -34,6 +34,7 @@ export function ProposeModal({ managers, units, draft, templates, templateId, on
                     form.post(draft ? `/proyek/${draft.id}/ajukan-ulang` : '/proyek', { onSuccess: onClose });
                 }}
             >
+                {!draft && <p className="text-secondary-foreground">Buat drafnya dulu. Setelah itu undang tim, unggah PRD, periksa hasilnya, lalu ajukan.</p>}
                 <Field label="Nama proyek" error={errors.name}>
                     {(p) => <input {...p} required maxLength={255} value={data.name} onChange={(e) => setData('name', e.target.value)} />}
                 </Field>
@@ -50,7 +51,7 @@ export function ProposeModal({ managers, units, draft, templates, templateId, on
                         </select>
                     )}
                 </Field>
-                <Field label="Template (opsional)" error={errors.template_id} hint={template ? `${templateNote(template)} Dibuat otomatis setelah disetujui, jadwalnya mengikuti tanggal di bawah.` : 'Tugas, rincian anggaran, dan risiko terisi otomatis setelah disetujui.'}>
+                <Field label="Template (opsional)" error={errors.template_id} hint={template ? `${templateNote(template)} Rincian anggaran dan risikonya ditambahkan setelah disetujui. Tugasnya dari PRD.` : 'Rincian anggaran dan risiko terisi otomatis setelah disetujui.'}>
                     {(p) => (
                         <select {...p} value={data.template_id} onChange={(e) => setData('template_id', e.target.value)}>
                             <option value="">Tanpa template</option>
@@ -58,6 +59,8 @@ export function ProposeModal({ managers, units, draft, templates, templateId, on
                         </select>
                     )}
                 </Field>
+                {draft && (
+                    <>
                 <Field label="Deskripsi singkat" error={errors.description}>
                     {(p) => <textarea {...p} rows={2} maxLength={2000} value={data.description} onChange={(e) => setData('description', e.target.value)} />}
                 </Field>
@@ -72,6 +75,8 @@ export function ProposeModal({ managers, units, draft, templates, templateId, on
                 <Field label="Anggaran" error={errors.budget}>
                     {(p) => <MoneyInput {...p} required value={data.budget} onValue={(v) => setData('budget', v)} />}
                 </Field>
+                    </>
+                )}
                 {decides && (
                     <Field label="Manajer proyek" error={errors.manager_id}>
                         {(p) => (
@@ -86,11 +91,13 @@ export function ProposeModal({ managers, units, draft, templates, templateId, on
                         )}
                     </Field>
                 )}
+                {draft && (
                 <Field label={decides ? 'Alasan' : 'Alasan pengajuan'} error={errors.reason} hint={decides ? 'Dicatat di riwayat proyek.' : 'Dibaca Kepala ICT saat memutuskan.'}>
                     {(p) => <textarea {...p} rows={3} required maxLength={1000} value={data.reason} onChange={(e) => setData('reason', e.target.value)} />}
                 </Field>
+                )}
                 <FormActions onCancel={onClose} busy={form.processing}>
-                    {decides ? 'Buat proyek' : 'Ajukan ke Kepala ICT'}
+                    {!draft ? 'Buat draf' : decides ? 'Buat proyek' : 'Ajukan ke Kepala ICT'}
                 </FormActions>
             </form>
         </Modal>

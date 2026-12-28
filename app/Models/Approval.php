@@ -200,8 +200,14 @@ class Approval extends Model
 
             if ($this->type === ApprovalType::ProyekBaru) {
                 $project->update(['status' => $approve ? ProjectStatus::Persiapan : ProjectStatus::Ditolak]);
-                if ($approve && ! $project->tasks()->exists()) {
+                if ($approve) {
                     $project->template?->applyTo($project, $this->requester);
+                }
+                if ($approve) {
+                    // Rencana dari draf sudah dibagikan. Setiap orang diberi tahu tugasnya.
+                    foreach ($project->tasks()->where('assignee_id', '!=', $project->manager_id)->get()->countBy('assignee_id') as $id => $count) {
+                        Notice::send([$id], $by, 'tugas', "Anda mendapat $count tugas di $project->name", 'Dibagikan saat proyek diajukan.', $project->tasksUrl(), $project);
+                    }
                 }
             } elseif ($approve) {
                 match ($this->type) {

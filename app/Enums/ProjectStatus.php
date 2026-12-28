@@ -4,6 +4,8 @@ namespace App\Enums;
 
 enum ProjectStatus: string
 {
+    /** Belum diajukan: tim, berkas, dan tugasnya masih dilengkapi. */
+    case Draf = 'draf';
     case Diajukan = 'diajukan';
     /** Sudah disetujui, tetapi tugas, tim, dan anggarannya masih disusun. */
     case Persiapan = 'persiapan';
@@ -17,7 +19,7 @@ enum ProjectStatus: string
     /** @return list<self> Proyek yang disiapkan, berjalan, ditunda, atau menunggu persetujuan. */
     public static function unfinished(): array
     {
-        return [self::Diajukan, self::Persiapan, self::Berjalan, self::Ditunda];
+        return [self::Draf, self::Diajukan, self::Persiapan, self::Berjalan, self::Ditunda];
     }
 
     /** @return list<self> Status yang bisa diajukan manajer dari status ini. */

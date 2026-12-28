@@ -7,7 +7,7 @@ import { Button, buttonClass, FormActions, Modal } from './ui';
 
 /** Jenis berkas yang diterima untuk bukti dan dokumen. */
 export const DOCUMENTS = '.jpg,.jpeg,.png,.webp,.pdf,.docx,.xlsx,.pptx';
-const KINDS: Record<string, string> = { [DOCUMENTS]: 'Foto, PDF, Word, Excel, atau PowerPoint', '.xlsx': 'Excel .xlsx' };
+const KINDS: Record<string, string> = { [DOCUMENTS]: 'Foto, PDF, Word, Excel, atau PowerPoint', '.xlsx': 'Excel .xlsx', '.docx': 'Word .docx' };
 
 export const fileIcon = (mime: string): LucideIcon => (mime.startsWith('image/') ? Image : mime.includes('sheet') ? FileSpreadsheet : mime.includes('presentation') ? Presentation : FileText);
 

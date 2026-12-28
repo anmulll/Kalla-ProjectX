@@ -39,6 +39,7 @@ class Project extends Model
             'initial_end_date' => 'date',
             'budget' => 'integer',
             'spent' => 'integer',
+            'draft_missing' => 'array',
         ];
     }
 
@@ -63,6 +64,13 @@ class Project extends Model
     public function template(): BelongsTo
     {
         return $this->belongsTo(ProjectTemplate::class);
+    }
+
+    /** Masih bisa dilengkapi: belum diajukan, atau dikembalikan dan punya PRD. */
+    public function isDraft(): bool
+    {
+        return $this->status === ProjectStatus::Draf
+            || ($this->status === ProjectStatus::Ditolak && $this->documents()->where('kind', 'PRD')->exists());
     }
 
     public function isManagedBy(User $user): bool
@@ -180,7 +188,7 @@ class Project extends Model
         match ($user->role) {
             Role::KepalaIct => null,
             // Yang belum disetujui masih urusan ICT.
-            Role::Pengguna => $query->whereNotIn('projects.status', [ProjectStatus::Diajukan, ProjectStatus::Ditolak, ProjectStatus::Ditarik])
+            Role::Pengguna => $query->whereNotIn('projects.status', [ProjectStatus::Draf, ProjectStatus::Diajukan, ProjectStatus::Ditolak, ProjectStatus::Ditarik])
                 ->where(fn (Builder $q) => $q->whereNull('projects.unit_id')->orWhere('projects.unit_id', $user->unit_id)),
             Role::Manajer, Role::Anggota => $query->where(fn (Builder $q) => $q
                 ->where('projects.manager_id', $user->id)

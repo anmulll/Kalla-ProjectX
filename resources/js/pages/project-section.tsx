@@ -1,6 +1,6 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { ArrowLeft, ChevronDown, FileSpreadsheet, MessageSquare, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronDown, FileSpreadsheet, MessageSquare, Pencil, Plus, Receipt, Trash2, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { CostList, ExpenseModal, PlanModal } from '../costs';
 import { Curve, curveNote } from '../curve';
@@ -103,6 +103,11 @@ export default function ProjectSection({
             )}
             {section === 'tugas' && (
                 <div className="grid grid-cols-1 gap-4">
+                    {canManage && project.status === 'persiapan' && (
+                        <Button className="justify-self-end" onClick={() => router.post(`/proyek/${project.id}/usulkan-pembagian`, {}, { preserveScroll: true })}>
+                            <Users /> Usulkan pembagian
+                        </Button>
+                    )}
                     <TaskFlow tasks={tasks} first={project.problem?.id ?? null} today={today} />
                     <TasksCard
                         project={project}

@@ -66,6 +66,9 @@ class ProjectController extends Controller
     public function show(Request $request, Project $project, ?string $section = null): Response
     {
         Gate::authorize('view', $project);
+        if ($section === null && $project->isDraft()) {
+            return DraftController::page($request, $project);
+        }
         $user = $request->user();
         $manage = $user->can('manage', $project);
         $schedule = $user->can('addEvent', $project);
@@ -167,17 +170,26 @@ class ProjectController extends Controller
     {
         Gate::authorize('create', Project::class);
         $user = $request->user();
-        [$data, $reason] = $this->proposal($request);
-
-        $project = DB::transaction(function () use ($data, $reason, $user) {
-            $project = Project::create($data + ['manager_id' => $user->id, 'status' => ProjectStatus::Diajukan]);
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'unit_id' => ['required', 'integer', Rule::in([0, ...Unit::pluck('id')])],
+            'template_id' => ['nullable', Rule::in(ProjectTemplate::visibleTo($user)->pluck('id'))],
+            'manager_id' => $user->role === Role::KepalaIct ? self::managerRule() : 'exclude',
+        ]);
+        // Draf dulu. Tanggal dan anggarannya diisi dari PRD atau di halaman draf.
+        $project = DB::transaction(function () use ($data, $user) {
+            $project = Project::create(['unit_id' => $data['unit_id'] ?: null] + $data + [
+                'manager_id' => $user->id, 'status' => ProjectStatus::Draf,
+                'start_date' => today(), 'end_date' => today()->addDays(90), 'budget' => 0, 'draft_missing' => ['description', 'start_date', 'end_date', 'budget'],
+            ]);
             $project->members()->attach($project->manager_id);
-            $this->propose($project, $user, $reason);
+            $project->log($user, 'status', 'membuat draf pengajuan proyek');
+            Notice::send([$project->manager_id], $user, 'proyek', "Lengkapi draf proyek $project->name", 'Undang tim, unggah PRD, lalu ajukan.', "/proyek/$project->id", $project);
 
             return $project;
         });
 
-        return redirect("/proyek/{$project->id}")->with('message', $user->role === Role::KepalaIct ? 'Proyek dibuat dan masuk masa persiapan.' : 'Proyek diajukan ke Kepala ICT.');
+        return redirect("/proyek/{$project->id}")->with('message', 'Draf dibuat. Undang tim, lalu unggah PRD.');
     }
 
     /** Memperbaiki proyek yang ditolak atau ditarik, lalu mengajukannya lagi. */
@@ -222,7 +234,7 @@ class ProjectController extends Controller
     }
 
     /** Kepala ICT yang memutuskan, jadi proyek yang diajukannya sendiri langsung disetujui. */
-    private function propose(Project $project, User $by, string $reason): void
+    public function propose(Project $project, User $by, string $reason): void
     {
         $approval = $project->approvals()->create([
             'requested_by' => $by->id, 'type' => ApprovalType::ProyekBaru,
