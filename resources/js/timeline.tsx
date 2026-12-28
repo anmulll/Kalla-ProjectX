@@ -1,9 +1,9 @@
 import { Link } from '@inertiajs/react';
 import clsx from 'clsx';
-import type { ReactNode } from 'react';
-import { date, dayNumber, daysBetween, fromDayNumber, shortDate, shortMonth } from './format';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { date, dayNumber, daysBetween, fromDayNumber, longDate, monthName, shortDate, shortMonth } from './format';
 import type { Step, StepState } from './types';
-import { Steps, stepStates, Tip, type Tone } from './ui';
+import { Button, Steps, stepStates, Tip, type Tone } from './ui';
 
 export type Bar = {
     id: number;
@@ -36,15 +36,101 @@ const barTones: Record<Tone, string> = {
     danger: 'border-destructive-hover/55 bg-destructive-soft',
 };
 
-/** Linimasa KALLA: kapsul di atas sumbu bulan yang sama, dengan garis emas untuk hari ini. */
+/** Lebar satu hari dalam piksel. 0 = seluruh rentang dimuat selebar kartu. */
+const zooms = [
+    { label: 'Semua', day: 0 },
+    { label: 'Bulan', day: 5 },
+    { label: 'Minggu', day: 24 },
+    { label: 'Hari', day: 56 },
+];
+/** 0 = Senin. 1 Januari 1970 hari Kamis. */
+const weekday = (n: number) => (n + 3) % 7;
+const weekdayName = new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', weekday: 'short' });
+
+/** Linimasa KALLA: kapsul di atas sumbu waktu yang sama, dengan garis emas untuk hari ini. Bisa diperbesar sampai per hari dan digeser. */
 export function Timeline({ groups, today, deadline, percent }: { groups: { name?: string; note?: string; bars: Bar[] }[]; today: string; deadline?: string; percent?: boolean }) {
     const bars = groups.flatMap((g) => g.bars);
     const first = Math.min(dayNumber(today), ...bars.map((b) => dayNumber(b.start)));
     const last = Math.max(dayNumber(today), ...bars.map((b) => dayNumber(b.end)), deadline ? dayNumber(deadline) : 0);
     const pad = Math.max(3, Math.round((last - first) * 0.03));
     const from = first - pad;
+    const [zoom, setZoom] = useState(0);
+    const [cursor, setCursor] = useState<number | null>(null);
+    const px = zooms[zoom].day;
     // Angka progres ditulis di kanan batang, jadi sumbunya diberi ruang lebih.
-    const span = Math.round((last + pad - from) * (percent ? 1.08 : 1));
+    const span = px ? last + pad - from + (percent ? Math.ceil(64 / px) : 0) : Math.round((last + pad - from) * (percent ? 1.08 : 1));
+    const scroller = useRef<HTMLDivElement>(null);
+    const track = useRef<HTMLDivElement>(null);
+    /** Hari yang harus tetap di posisi x layar yang sama setelah skalanya berubah. */
+    const anchor = useRef<{ day: number; x: number } | null>(null);
+    const dragged = useRef(false);
+
+    const dayAt = (x: number) => {
+        const r = track.current!.getBoundingClientRect();
+        return from + ((x - r.left) / r.width) * span;
+    };
+    /** Tengah bagian sumbu yang terlihat, di luar kolom nama. */
+    const middle = () => {
+        const box = scroller.current!.getBoundingClientRect();
+        return (Math.max(box.left, track.current!.getBoundingClientRect().left) + box.right) / 2;
+    };
+    const zoomTo = (next: number, x?: number) => {
+        next = Math.min(zooms.length - 1, Math.max(0, next));
+        if (next === zoom) return;
+        const point = x ?? middle();
+        // Dari tampilan penuh lewat tombol, langsung ke hari ini.
+        anchor.current = { day: zoom === 0 && x === undefined ? dayNumber(today) : dayAt(point), x: point };
+        setZoom(next);
+    };
+    useLayoutEffect(() => {
+        const a = anchor.current;
+        if (!a || !px) return;
+        const r = track.current!.getBoundingClientRect();
+        scroller.current!.scrollLeft += r.left + ((a.day - from) / span) * r.width - a.x;
+        anchor.current = null;
+    }, [zoom]);
+
+    // Ctrl + roda (atau cubit di touchpad) memperbesar. Roda biasa tetap menggulir halaman.
+    const wheel = useRef<(e: WheelEvent) => void>(() => {});
+    const turned = useRef(0);
+    wheel.current = (e) => {
+        if (!e.ctrlKey) return;
+        e.preventDefault();
+        turned.current += e.deltaY;
+        if (Math.abs(turned.current) < 40) return;
+        zoomTo(zoom - Math.sign(turned.current), e.clientX);
+        turned.current = 0;
+    };
+    useEffect(() => {
+        const el = scroller.current!;
+        const on = (e: WheelEvent) => wheel.current(e);
+        el.addEventListener('wheel', on, { passive: false });
+        return () => el.removeEventListener('wheel', on);
+    }, []);
+
+    const drag = (down: PointerEvent) => {
+        dragged.current = false;
+        if (!px || down.button !== 0 || down.pointerType !== 'mouse') return;
+        const el = scroller.current!;
+        const start = { x: down.clientX, y: down.clientY, left: el.scrollLeft, top: el.scrollTop };
+        const move = (e: globalThis.PointerEvent) => {
+            if (Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) > 5) dragged.current = true;
+            if (!dragged.current) return;
+            el.scrollLeft = start.left - (e.clientX - start.x);
+            el.scrollTop = start.top - (e.clientY - start.y);
+        };
+        const up = () => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+    };
+    const hover = (e: PointerEvent) => {
+        const r = track.current!.getBoundingClientRect();
+        setCursor(e.clientX >= r.left && e.clientX <= r.right ? Math.floor(dayAt(e.clientX)) : null);
+    };
+
     const at = (d: string) => ((dayNumber(d) - from) / span) * 100;
 
     const months: string[] = [];
@@ -54,40 +140,116 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
         if (dayNumber(`${m}-01`) > from + span) break;
         months.push(`${m}-01`);
     }
-    const every = Math.ceil(months.length / 9);
+    const every = px ? 1 : Math.ceil(months.length / 9);
+    const days = px ? Array.from({ length: span }, (_, i) => from + i).filter((n) => px > 5 || weekday(n) === 0) : [];
+    /** Garis tiap minggu atau hari dan arsir akhir pekan, sebagai latar berulang supaya tidak membuat ribuan elemen. */
+    const repeat = (first: number, period: number, size: number, color: string) => (
+        <span
+            className="absolute inset-y-0 right-0"
+            style={{ left: `${((first - from) / span) * 100}%`, backgroundImage: `repeating-linear-gradient(90deg, ${color} 0 ${size ? `${(size / (from + span - first)) * 100}%` : '1px'}, transparent 0 ${(period / (from + span - first)) * 100}%)` }}
+        />
+    );
+    const monthStart = `${fromDayNumber(from).slice(0, 7)}-01`;
 
     const lines = (
         <>
+            {px > 5 && repeat(from + ((5 - weekday(from) + 7) % 7), 7, 2, 'var(--color-border-faint)')}
+            {px > 0 && repeat(from + ((7 - weekday(from)) % 7), px > 5 ? 1 : 7, 0, 'var(--color-border-faint)')}
             {months.map((m) => (
-                <span key={m} className="absolute inset-y-0 w-px bg-border-faint" style={{ left: `${at(m)}%` }} />
+                <span key={m} className={clsx('absolute inset-y-0 w-px', px ? 'bg-border' : 'bg-border-faint')} style={{ left: `${at(m)}%` }} />
             ))}
+            {cursor !== null && <span className="absolute inset-y-0 w-px bg-foreground/40" style={{ left: `${at(fromDayNumber(cursor))}%` }} />}
             {deadline && <span className="absolute inset-y-0 w-px border-l border-dashed border-foreground/50" style={{ left: `${at(deadline)}%` }} />}
             <span className="absolute inset-y-0 w-px bg-accent" style={{ left: `${at(today)}%` }} />
         </>
     );
-    const row = 'grid md:grid-cols-[minmax(13rem,17rem)_minmax(0,1fr)] md:gap-x-5';
+    const row = clsx('grid', px ? 'grid-cols-[var(--track)] md:grid-cols-[13rem_var(--track)]' : 'md:grid-cols-[minmax(13rem,17rem)_minmax(0,1fr)] md:gap-x-5');
+    /** Kolom nama tetap terlihat saat sumbunya digeser. */
+    const stuck = px ? 'sticky left-0 z-[5] bg-card md:pr-5' : '';
 
     return (
         <div>
+            <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                <div role="group" aria-label="Skala waktu" className="flex gap-1">
+                    {zooms.map((z, i) => (
+                        <Button key={z.label} variant="ghost" aria-pressed={zoom === i} onClick={() => zoomTo(i)} className={clsx(zoom === i && 'bg-primary-soft! text-primary-text!')}>
+                            {z.label}
+                        </Button>
+                    ))}
+                </div>
+                {px > 0 && (
+                    <Button
+                        variant="ghost"
+                        onClick={() => {
+                            const r = track.current!.getBoundingClientRect();
+                            scroller.current!.scrollBy({ left: r.left + (at(today) / 100) * r.width - middle(), behavior: 'smooth' });
+                        }}
+                    >
+                        Ke hari ini
+                    </Button>
+                )}
+                <span className="ml-auto text-xs text-caption-foreground max-md:hidden">{px ? 'Seret untuk menggeser, Ctrl + gulir untuk memperbesar' : 'Ctrl + gulir untuk memperbesar'}</span>
+            </div>
+            <div
+                ref={scroller}
+                tabIndex={px ? 0 : undefined}
+                role={px ? 'region' : undefined}
+                aria-label={px ? 'Linimasa, bisa digeser' : undefined}
+                className={clsx(px && 'max-h-[70vh] cursor-grab overflow-auto overscroll-x-contain select-none active:cursor-grabbing')}
+                onPointerDown={drag}
+                onPointerMove={hover}
+                onPointerLeave={() => setCursor(null)}
+                onDragStart={(e) => e.preventDefault()}
+                onClickCapture={(e) => {
+                    // Lepas setelah menyeret bukan klik ke proyek.
+                    if (dragged.current) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                }}
+            >
+            <div className={clsx(px && 'w-max min-w-full')} style={px ? ({ '--track': `minmax(${span * px}px, 1fr)`, '--tip': cursor === null ? undefined : `${at(fromDayNumber(cursor))}%` } as CSSProperties) : undefined}>
             <div className={clsx(row, 'sticky top-0 z-10 bg-card')} aria-hidden>
-                <span className="hidden md:block" />
-                <div className="@container relative h-12 border-b text-xs text-caption-foreground">
-                    {months.map((m, i) => i % every === 0 && at(m) < 95 && (
-                        <span key={m} className="absolute bottom-1.5 pl-1.5" style={{ left: `${at(m)}%` }}>
-                            {shortMonth(m)}
-                            {m.slice(5, 7) === '01' && <span className="hidden @md:inline"> {m.slice(0, 4)}</span>}
+                <span className={clsx('hidden md:block', stuck)} />
+                <div ref={track} className={clsx('@container relative border-b text-xs text-caption-foreground', px ? 'h-[4.5rem]' : 'h-12')}>
+                    {px === 0 &&
+                        months.map((m, i) => i % every === 0 && at(m) < 95 && (
+                            <span key={m} className="absolute bottom-1.5 pl-1.5" style={{ left: `${at(m)}%` }}>
+                                {shortMonth(m)}
+                                {m.slice(5, 7) === '01' && <span className="hidden @md:inline"> {m.slice(0, 4)}</span>}
+                            </span>
+                        ))}
+                    {px > 0 &&
+                        [monthStart, ...months].map((m, i, all) => {
+                            const left = Math.max(0, at(m));
+                            return (
+                                <span key={m} className="absolute top-6 h-5 font-semibold whitespace-nowrap" style={{ left: `${left}%`, width: `${(i + 1 < all.length ? at(all[i + 1]) : 100) - left}%` }}>
+                                    {/* Nama bulan menempel di tepi kiri selama bulannya masih terlihat. */}
+                                    <span className="sticky left-0 inline-block max-w-full truncate px-1.5 md:left-[13rem]">{monthName(m)}</span>
+                                </span>
+                            );
+                        })}
+                    {days.map((n) => (
+                        <span key={n} className={clsx('absolute bottom-1 flex justify-center tabular-nums', px > 5 ? '-translate-x-0' : 'pl-1', weekday(n) > 4 && 'text-destructive-soft-foreground')} style={{ left: `${at(fromDayNumber(n))}%`, width: px > 5 ? `${100 / span}%` : undefined }}>
+                            {px > 40 && `${weekdayName.format(n * 86_400_000)} `}
+                            {Number(fromDayNumber(n).slice(8))}
                         </span>
                     ))}
                     <span className="absolute top-0 -translate-x-1/2 rounded-full bg-accent px-2 py-0.5 font-semibold whitespace-nowrap text-accent-foreground" style={{ left: `clamp(2rem, ${at(today)}%, calc(100% - 2rem))` }}>
                         Hari ini
                     </span>
+                    {cursor !== null && (
+                        <span className="absolute top-0 z-10 -translate-x-1/2 rounded-md bg-inverse px-2 py-0.5 font-semibold whitespace-nowrap text-inverse-foreground" style={{ left: `clamp(4.5rem, ${at(fromDayNumber(cursor)) + 50 / span}%, calc(100% - 4.5rem))` }}>
+                            {longDate(fromDayNumber(cursor))}
+                        </span>
+                    )}
                 </div>
             </div>
             {groups.map((group, i) => (
                 <section key={group.name ?? i} aria-label={group.name}>
                     {group.name && (
                         <div className={row}>
-                            <h3 className="pt-4 pb-1 text-xs font-semibold text-caption-foreground">
+                            <h3 className={clsx('pt-4 pb-1 text-xs font-semibold text-caption-foreground', stuck)}>
                                 {group.name}
                                 {group.note && <span className="font-normal">, {group.note}</span>}
                             </h3>
@@ -96,11 +258,13 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
                     )}
                     <ul>
                         {group.bars.map((bar) => (
-                            <BarRow key={bar.id} bar={bar} row={row} at={at} today={today} lines={lines} percent={percent} />
+                            <BarRow key={bar.id} bar={bar} row={row} at={at} today={today} lines={lines} percent={percent} stuck={stuck} />
                         ))}
                     </ul>
                 </section>
             ))}
+            </div>
+            </div>
             {deadline && (
                 <p className="mt-4 flex items-center gap-2 text-xs text-caption-foreground">
                     <span aria-hidden className="h-4 border-l border-dashed border-foreground/50" /> Tenggat proyek {date(deadline)}
@@ -110,12 +274,12 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
     );
 }
 
-function BarRow({ bar, row, at, today, lines, percent }: { bar: Bar; row: string; at: (d: string) => number; today: string; lines: ReactNode; percent?: boolean }) {
+function BarRow({ bar, row, at, today, lines, percent, stuck }: { bar: Bar; row: string; at: (d: string) => number; today: string; lines: ReactNode; percent?: boolean; stuck: string }) {
     const left = at(bar.start);
     const width = at(bar.end) - left;
     const body = (
         <>
-            <div className="min-w-0 py-2">
+            <div className={clsx('min-w-0 py-2', stuck, stuck && 'max-md:w-fit max-md:pr-3')}>
                 <p className={clsx('text-sm font-medium', bar.href && 'group-hover:text-primary-text')}>{bar.label}</p>
                 <p className="text-xs text-caption-foreground">{bar.note}</p>
             </div>
@@ -136,7 +300,7 @@ function BarRow({ bar, row, at, today, lines, percent }: { bar: Bar; row: string
                         {bar.progress}%
                     </span>
                 )}
-                <Tip title={bar.label} className="mb-0 group-has-[[data-step]:hover]/tip:hidden!" style={{ left: `clamp(8rem, ${left + width / 2}%, calc(100% - 8rem))` }}>
+                <Tip title={bar.label} className="mb-0 group-has-[[data-step]:hover]/tip:hidden!" style={{ left: `clamp(8rem, var(--tip, ${left + width / 2}%), calc(100% - 8rem))` }}>
                     <span>
                         {date(bar.start)} – {date(bar.end)}
                     </span>
@@ -160,7 +324,7 @@ function BarRow({ bar, row, at, today, lines, percent }: { bar: Bar; row: string
                 <div className={clsx(row, 'group/tip')}>{body}</div>
             )}
             {bar.alert && (
-                <p className="mb-3 rounded-lg border border-accent-border bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground">
+                <p className="sticky left-0 mb-3 max-w-[min(100%,80vw)] rounded-lg border border-accent-border bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground">
                     <strong className="font-semibold">Terhambat:</strong> {bar.alert}
                 </p>
             )}
