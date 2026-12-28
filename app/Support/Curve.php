@@ -53,7 +53,7 @@ class Curve
             'date' => $day,
             'plan' => (int) floor($until($due, $day) / $total * 100),
             'done' => $day > $today ? null : (int) floor($until($done, $day) / $total * 100),
-            'spent' => $day > $today ? null : (int) round($until($expenses, $day) / $project->budget * 100),
+            'spent' => $day > $today ? null : (int) round($until($expenses, $day) / max(1, $project->budget) * 100),
         ])->all();
     }
 }

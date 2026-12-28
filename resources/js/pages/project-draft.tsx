@@ -1,11 +1,11 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { Check, Circle, Download, FileText, Users, X } from 'lucide-react';
-import { useState } from 'react';
+import { Check, Circle, Download, FileText, Trash2, Users, X } from 'lucide-react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { DOCUMENTS, FileDrop } from '../files';
 import { date } from '../format';
-import { DocumentItem, NavPill, type Document } from '../project-parts';
+import { DocumentItem, NavPill, SuggestButton, type Document } from '../project-parts';
 import type { Member, Person, SharedProps, Unit } from '../types';
-import { Avatar, Badge, Button, buttonClass, Card, ConfirmButton, Empty, Field, MoneyInput, PageHeader } from '../ui';
+import { Avatar, Badge, Button, buttonClass, Card, ConfirmButton, Empty, Field, Modal, MoneyInput, PageHeader } from '../ui';
 
 type DraftTask = { id: number; phase: string; title: string; start: string; due: string; assigneeId: number; fits: boolean; others: number };
 type Props = {
@@ -16,6 +16,7 @@ type Props = {
     tasks: DraftTask[];
     units: Unit[];
     canEdit: boolean;
+    canDelete: boolean;
     /** Hanya terisi untuk Kepala ICT. */
     managers: Person[];
     returned: { note: string | null; decider: string | null } | null;
@@ -29,11 +30,17 @@ const FILES = [
     ['Arsitektur', 'Boleh menyusul sebelum proyek berjalan.', DOCUMENTS],
 ] as const;
 
-export default function ProjectDraft({ project, team, candidates, documents, tasks, units, canEdit, managers, returned }: Props) {
+export default function ProjectDraft({ project, team, candidates, documents, tasks, units, canEdit, canDelete, managers, returned }: Props) {
+    // Isian yang sedang diketik, ikut dikirim saat mengajukan.
+    const details = useRef<Fields>(null);
+    const [replacement, setReplacement] = useState<File | null>(null);
+    const [uploading, setUploading] = useState(false);
     const url = `/proyek/${project.id}`;
     const errors = usePage<SharedProps>().props.errors as Record<string, string>;
     const hasPrd = documents.some((d) => d.kind === 'PRD');
     const filled = !project.missing.length && project.budget > 0;
+    const upload = (kind: string, file: File) =>
+        router.post(kind === 'PRD' ? `${url}/draf/prd` : `${url}/dokumen`, { file, name: kind, kind }, { preserveScroll: true, forceFormData: true, onStart: () => setUploading(true), onFinish: () => setUploading(false), onSuccess: () => setReplacement(null), onError: () => setReplacement(null) });
     const checks: [string, boolean][] = [
         ['Tim sudah diundang', team.length > 1],
         ['PRD diunggah', hasPrd],
@@ -57,6 +64,11 @@ export default function ProjectDraft({ project, team, candidates, documents, tas
                             </option>
                         ))}
                     </select>
+                )}
+                {canDelete && (
+                    <ConfirmButton url={`${url}/draf`} title="Hapus draf?" body={`"${project.name}" beserta berkas dan tugasnya akan dihapus dan tidak bisa dikembalikan.`} confirm="Hapus draf">
+                        <Trash2 /> Hapus draf
+                    </ConfirmButton>
                 )}
             </div>
             {returned && (
@@ -94,7 +106,8 @@ export default function ProjectDraft({ project, team, candidates, documents, tas
                                             accept={accept}
                                             megabytes={5}
                                             label={`Unggah ${kind}`}
-                                            onPick={([file]) => file && router.post(kind === 'PRD' ? `${url}/draf/prd` : `${url}/dokumen`, { file, name: kind, kind }, { preserveScroll: true, forceFormData: true })}
+                                            disabled={uploading}
+                                            onPick={([file]) => file && (kind === 'PRD' && (tasks.length > 0 || filled) ? setReplacement(file) : upload(kind, file))}
                                         />
                                     )}
                                 </li>
@@ -106,10 +119,21 @@ export default function ProjectDraft({ project, team, candidates, documents, tas
 
             <div className="mt-4 grid gap-4">
                 {/* key: isian dibuat ulang setelah PRD dibaca atau disimpan. */}
-                <Details key={JSON.stringify(project)} project={project} units={units} canEdit={canEdit} />
+                <Details key={JSON.stringify(project)} latest={details} project={project} units={units} canEdit={canEdit} />
                 <Tasks url={url} tasks={tasks} team={team} canEdit={canEdit} />
-                <Submit url={url} checks={checks} ready={hasPrd && filled && tasks.length > 0} canEdit={canEdit} />
+                <Submit url={url} details={details} checks={checks} ready={hasPrd && filled && tasks.length > 0} canEdit={canEdit} />
             </div>
+            {replacement && (
+                <Modal title="Baca ulang dari PRD?" onClose={() => setReplacement(null)}>
+                    <p className="mb-4 text-caption-foreground">Isian proyek, {tasks.length} tugas, dan pembagian yang sudah ada akan diganti dengan isi "{replacement.name}". Nama proyek tetap.</p>
+                    <div className="flex justify-end gap-2">
+                        <Button onClick={() => setReplacement(null)}>Batal</Button>
+                        <Button variant="primary" disabled={uploading} onClick={() => upload('PRD', replacement)}>
+                            Ganti
+                        </Button>
+                    </div>
+                </Modal>
+            )}
         </>
     );
 }
@@ -166,9 +190,11 @@ function Team({ url, team, candidates, canEdit, managerId }: { url: string; team
     );
 }
 
-function Details({ project, units, canEdit }: { project: Props['project']; units: Unit[]; canEdit: boolean }) {
+type Fields = { name: string; description: string; unit_id: string; start_date: string; end_date: string; budget: string };
+
+function Details({ latest, project, units, canEdit }: { latest: RefObject<Fields | null>; project: Props['project']; units: Unit[]; canEdit: boolean }) {
     const missing = (key: string) => project.missing.includes(key);
-    const form = useForm({
+    const form = useForm<Fields>({
         name: project.name,
         description: project.description ?? '',
         unit_id: String(project.unitId ?? 0),
@@ -177,6 +203,9 @@ function Details({ project, units, canEdit }: { project: Props['project']; units
         budget: missing('budget') || !project.budget ? '' : String(project.budget),
     });
     const { data, setData, errors } = form;
+    useEffect(() => {
+        latest.current = data;
+    }, [data, latest]);
     const hint = (key: string) => (missing(key) ? 'Belum terisi. Lengkapi sendiri.' : undefined);
     return (
         <Card title="Isian proyek" note="terisi dari PRD, periksa sebelum disimpan">
@@ -230,19 +259,16 @@ function Details({ project, units, canEdit }: { project: Props['project']; units
 }
 
 function Tasks({ url, tasks, team, canEdit }: { url: string; tasks: DraftTask[]; team: Member[]; canEdit: boolean }) {
-    const [busy, setBusy] = useState(false);
+    const taskUrl = `/tugas/proyek/${url.split('/').pop()}`;
     return (
         <Card
             title="Tugas dan pembagiannya"
             note={tasks.length > 0 && `${tasks.length} tugas`}
             action={
-                canEdit &&
-                tasks.length > 0 && (
+                canEdit && (
                     <div className="flex flex-wrap gap-2">
-                        <NavPill href={`/tugas/proyek/${url.split('/').pop()}`}>Ubah rincian tugas</NavPill>
-                        <Button disabled={busy} onClick={() => router.post(`${url}/usulkan-pembagian`, {}, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) })}>
-                            <Users /> Usulkan pembagian
-                        </Button>
+                        <NavPill href={taskUrl}>{tasks.length ? 'Ubah rincian tugas' : 'Tambah tugas manual'}</NavPill>
+                        {tasks.length > 0 && <SuggestButton url={url} />}
                     </div>
                 )
             }
@@ -282,7 +308,7 @@ function Tasks({ url, tasks, team, canEdit }: { url: string; tasks: DraftTask[];
             ) : (
                 <div className="border-t border-border-faint">
                     <Empty icon={FileText} title="Belum ada tugas">
-                        Unggah PRD, maka tugasnya disusun dan dibagikan otomatis.
+                        Unggah PRD, maka tugasnya disusun dan dibagikan otomatis. Bila tabelnya tidak terbaca, tambahkan sendiri.
                     </Empty>
                 </div>
             )}
@@ -290,8 +316,10 @@ function Tasks({ url, tasks, team, canEdit }: { url: string; tasks: DraftTask[];
     );
 }
 
-function Submit({ url, checks, ready, canEdit }: { url: string; checks: [string, boolean][]; ready: boolean; canEdit: boolean }) {
+function Submit({ url, details, checks, ready, canEdit }: { url: string; details: RefObject<Fields | null>; checks: [string, boolean][]; ready: boolean; canEdit: boolean }) {
     const form = useForm({ reason: '' });
+    // Isian proyek yang salah ditolak di sini juga, jadi pesannya ikut ditampilkan.
+    const error = Object.values(form.errors)[0];
     return (
         <Card title="Ajukan">
             <ul className="mb-4 flex flex-wrap gap-x-6 gap-y-1">
@@ -307,10 +335,11 @@ function Submit({ url, checks, ready, canEdit }: { url: string; checks: [string,
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
-                        form.post(`${url}/draf/kirim`);
+                        form.transform((data) => ({ ...data, ...details.current }));
+                        form.post(`${url}/draf/kirim`, { preserveScroll: true });
                     }}
                 >
-                    <Field label="Alasan pengajuan" error={form.errors.reason} hint="Dibaca Kepala ICT saat memutuskan.">
+                    <Field label="Alasan pengajuan" error={error} hint="Dibaca Kepala ICT saat memutuskan.">
                         {(p) => <textarea {...p} rows={2} required maxLength={1000} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} />}
                     </Field>
                     <div className="mt-3 flex justify-end">

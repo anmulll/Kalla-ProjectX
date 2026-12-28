@@ -165,9 +165,9 @@ class AccessTest extends TestCase
         $budget = $this->approval($project, ApprovalType::Anggaran, '5');
         $this->assertSame(['manajer'], $can($budget));
 
-        // Pengaju sudah diganti: manajer yang sekarang juga boleh, kecuali untuk proyek baru.
+        // Pengaju sudah diganti: hanya manajer yang sekarang.
         $project->update(['manager_id' => $people['manajer lain']->id]);
-        $this->assertSame(['manajer', 'manajer lain'], $can($budget->fresh()));
+        $this->assertSame(['manajer lain'], $can($budget->fresh()));
         $this->assertSame(['manajer lain'], $can($this->approval($project, ApprovalType::ProyekBaru)));
         $this->actingAs($people['kepala'])->delete("/persetujuan/{$budget->id}")->assertForbidden();
     }

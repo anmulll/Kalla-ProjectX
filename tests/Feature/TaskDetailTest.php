@@ -138,7 +138,11 @@ class TaskDetailTest extends TestCase
     public function test_deleting_a_task_removes_its_evidence(): void
     {
         $file = $this->upload($this->task->assignee);
-        $this->actingAs($this->project->manager)->delete($this->url)->assertRedirect("/tugas/proyek/{$this->project->id}");
+        // Bukti di proyek yang berjalan tidak bisa hilang bersama tugasnya.
+        $this->actingAs($this->project->manager)->delete($this->url)->assertSessionHasErrors('task');
+        Storage::assertExists($file->path);
+        $this->project->update(['status' => ProjectStatus::Persiapan]);
+        $this->delete($this->url)->assertRedirect("/tugas/proyek/{$this->project->id}");
         Storage::assertMissing($file->path);
         $this->assertModelMissing($file);
     }

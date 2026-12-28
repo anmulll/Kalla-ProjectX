@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ProjectStatus;
 use App\Enums\TaskStatus;
 use App\Models\Expense;
 use App\Models\Notice;
@@ -164,8 +163,8 @@ class ExcelController extends Controller
             if ($created) {
                 $count = count($created);
                 $project->log($request->user(), 'tugas', "mengimpor $count tugas dari Excel", collect($created)->pluck('title')->take(5)->implode("\n").($count > 5 ? "\ndan ".($count - 5).' lainnya' : ''));
-                // Selama persiapan, penanggung jawab baru dikabari saat proyeknya mulai.
-                foreach ($project->status === ProjectStatus::Persiapan ? [] : collect($created)->groupBy('assignee_id') as $id => $list) {
+                // Selama rencana disusun, penanggung jawab baru dikabari saat proyeknya mulai.
+                foreach ($project->isPlanning() ? [] : collect($created)->groupBy('assignee_id') as $id => $list) {
                     /** @var Collection<int, Task> $list */
                     Notice::send([$id], $request->user(), 'tugas', $list->count() === 1 ? "Tugas baru: {$list[0]->title}" : "{$list->count()} tugas baru untuk Anda", $project->name, $list->count() === 1 ? $list[0]->url() : $project->tasksUrl(), $project);
                 }

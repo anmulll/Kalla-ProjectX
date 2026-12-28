@@ -1,10 +1,10 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { ArrowRight, Check, CheckCircle2, ClipboardCheck, TriangleAlert, X } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, ClipboardCheck, FileText, ListChecks, TriangleAlert, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { date, dateTime, daysBetween, rupiah, rupiahShort, shortDate } from '../format';
 import type { Approval, Project, SharedProps } from '../types';
-import { Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, PageHeader, Pill, projectStatuses, type Tone } from '../ui';
+import { Badge, Button, buttonClass, Card, ConfirmButton, Empty, Field, FormActions, LinkButton, Modal, PageHeader, Pill, projectStatuses, type Tone } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 const TYPES = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status' };
@@ -281,6 +281,7 @@ function Decision({ approval: a, running }: { approval: Approval; running: Runni
                           ['Anggaran', rupiah(a.budget)],
                           ['Jadwal', `${date(a.start)} – ${date(a.end)}`],
                           ['Lama', `${daysBetween(a.start, a.end)} hari`],
+                          ...(a.proposal ? [['Tugas', `${a.tasks} tugas, ${a.proposal.people} orang di tim`] as [string, string]] : []),
                       ];
     // Keadaan proyek sekarang, supaya bisa memutuskan tanpa membuka halamannya. Proyek baru belum punya.
     const state: [string, string][] =
@@ -326,6 +327,18 @@ function Decision({ approval: a, running }: { approval: Approval; running: Runni
                             </div>
                         ))}
                     </dl>
+                    {a.proposal && (
+                        <p className="mt-3 flex flex-wrap gap-2">
+                            {a.proposal.documents.map((d) => (
+                                <a key={d.id} href={d.url} target="_blank" rel="noopener noreferrer" className={buttonClass({})}>
+                                    <FileText /> {d.name}
+                                </a>
+                            ))}
+                            <LinkButton href={`/tugas/proyek/${a.projectId}`}>
+                                <ListChecks /> Lihat tugas
+                            </LinkButton>
+                        </p>
+                    )}
                     <p className="mt-4 max-w-[70ch]">{a.reason}</p>
                     <p className="mt-1 text-xs text-caption-foreground">
                         Diajukan {a.requester}, {dateTime(a.requestedAt)}

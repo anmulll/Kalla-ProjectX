@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\ApprovalStatus;
+use App\Enums\ApprovalType;
 use App\Enums\TaskStatus;
 use App\Models\Approval;
 use App\Models\CalendarEvent;
@@ -196,6 +197,11 @@ class Present
             // Isi rencana, untuk yang memutuskan proyek mulai berjalan.
             'plan' => $approval->status === ApprovalStatus::Menunggu && $approval->isPlan() ? [
                 'budget' => (int) $approval->project->budgetItems()->sum('amount'), 'risks' => $approval->project->risks()->count(), 'people' => $approval->project->members()->count(),
+            ] : null,
+            // Tim dan berkas terbaru proyek baru, untuk yang memutuskan.
+            'proposal' => $approval->status === ApprovalStatus::Menunggu && $approval->type === ApprovalType::ProyekBaru ? [
+                'people' => $approval->project->members()->count(),
+                'documents' => $approval->project->documents()->with('adder')->latest('id')->get()->unique(fn (Document $d) => "$d->kind|$d->name")->values()->map(self::document(...)),
             ] : null,
             'newEnd' => $approval->new_end_date?->toDateString(),
             'old' => $approval->old_value,

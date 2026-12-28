@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\ApprovalType;
 use App\Enums\Role;
 use App\Models\Approval;
 use App\Models\User;
@@ -14,10 +13,9 @@ class ApprovalPolicy
         return $user->role === Role::KepalaIct;
     }
 
-    /** Manajer yang sekarang juga boleh menarik, karena pengajunya bisa saja sudah diganti. */
+    /** Manajer yang sekarang, bukan pengajunya, karena manajernya bisa saja sudah diganti. */
     public function withdraw(User $user, Approval $approval): bool
     {
-        return $user->id === $approval->requested_by
-            || ($approval->type !== ApprovalType::ProyekBaru && $approval->project->isManagedBy($user));
+        return $approval->project->isManagedBy($user);
     }
 }

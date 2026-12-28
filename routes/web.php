@@ -124,6 +124,7 @@ Route::middleware(['auth', EnsureAccountReady::class, TrackChanges::class])->gro
         Route::patch('/pengeluaran/{expense}', [BudgetController::class, 'update']);
         Route::delete('/pengeluaran/{expense}', [BudgetController::class, 'destroy']);
         Route::put('/draf', [DraftController::class, 'update']);
+        Route::delete('/draf', [DraftController::class, 'destroy']);
         Route::post('/draf/prd', [DraftController::class, 'prd']);
         Route::patch('/draf/pembagian', [DraftController::class, 'assignee']);
         Route::post('/draf/kirim', [DraftController::class, 'submit']);

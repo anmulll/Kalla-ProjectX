@@ -16,10 +16,10 @@ enum ProjectStatus: string
     case Ditarik = 'ditarik';
     case Dibatalkan = 'dibatalkan';
 
-    /** @return list<self> Proyek yang disiapkan, berjalan, ditunda, atau menunggu persetujuan. */
+    /** @return list<self> Proyek yang disiapkan, dikembalikan, berjalan, ditunda, atau menunggu persetujuan. */
     public static function unfinished(): array
     {
-        return [self::Draf, self::Diajukan, self::Persiapan, self::Berjalan, self::Ditunda];
+        return [self::Draf, self::Ditolak, self::Ditarik, self::Diajukan, self::Persiapan, self::Berjalan, self::Ditunda];
     }
 
     /** @return list<self> Status yang bisa diajukan manajer dari status ini. */

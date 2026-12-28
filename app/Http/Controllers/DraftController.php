@@ -17,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -49,6 +50,7 @@ class DraftController extends Controller
             'units' => ProjectController::units(),
             'managers' => $user->can('assignManager', $project) ? ProjectController::managersOf($user) : [],
             'canEdit' => $edit,
+            'canDelete' => $edit && $project->status === ProjectStatus::Draf,
             // Catatan Kepala ICT bila pengajuan sebelumnya dikembalikan.
             'returned' => $project->status === ProjectStatus::Ditolak && $last?->status === ApprovalStatus::Ditolak ? ['note' => $last->note, 'decider' => $last->decider?->name] : null,
         ]);
@@ -69,11 +71,14 @@ class DraftController extends Controller
         $request->validate(['file' => ['required', 'file', 'extensions:docx', 'max:5120']], ['file.extensions' => 'Unggah PRD dalam bentuk Word (.docx).']);
         $file = $request->file('file');
         $found = Prd::read($file->getRealPath());
+        $request->merge(['name' => 'PRD', 'kind' => 'PRD']);
+        // Tetap disimpan, supaya proyek dan tugasnya bisa diisi sendiri.
         if (! $found['tasks']) {
-            throw ValidationException::withMessages(['file' => 'Tabel tugas tidak ditemukan. Pakai templat PRD, lalu isi tabel Fitur dan tahapan.']);
+            Document::add($request, $project);
+
+            return back()->with('message', 'PRD disimpan, tetapi tabel tugasnya tidak terbaca. Isi proyek dan tugasnya sendiri, atau unggah lagi memakai templat.');
         }
 
-        $request->merge(['name' => 'PRD', 'kind' => 'PRD']);
         DB::transaction(function () use ($request, $project, $found) {
             Document::add($request, $project);
             $this->fill($project, $found);
@@ -94,7 +99,7 @@ class DraftController extends Controller
         }
 
         $project->update([
-            'name' => $found['name'] ?? $project->name, 'description' => $found['description'] ?? $project->description,
+            'description' => $found['description'] ?? $project->description,
             'start_date' => $start, 'end_date' => $end, 'initial_end_date' => $end, 'budget' => $found['budget'] ?? 0, 'draft_missing' => $missing,
         ]);
 
@@ -116,6 +121,13 @@ class DraftController extends Controller
     public function update(Request $request, Project $project): RedirectResponse
     {
         $this->check($project);
+        DB::transaction(fn () => $this->save($request, $project));
+
+        return back()->with('message', 'Isian proyek disimpan.');
+    }
+
+    private function save(Request $request, Project $project): void
+    {
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:2000',
@@ -124,9 +136,35 @@ class DraftController extends Controller
             'end_date' => 'required|date_format:Y-m-d|after:start_date|after_or_equal:today|before:2100-01-01',
             'budget' => 'required|integer|min:1|max:1000000000000000',
         ]);
+        $before = $project->start_date;
         $project->update(['unit_id' => $data['unit_id'] ?: null, 'initial_end_date' => $data['end_date'], 'draft_missing' => []] + $data);
+        // Tugas ikut bergeser hanya bila jadwal barunya tidak lagi memuat semuanya.
+        if ($this->outside($project)) {
+            $days = (int) $before->diffInDays($project->start_date);
+            foreach ($project->tasks()->get() as $task) {
+                $task->fill(['start_date' => $task->start_date->addDays($days), 'due_date' => $task->due_date->addDays($days)]);
+                $task->plan();
+                $task->save();
+            }
+        }
+    }
 
-        return back()->with('message', 'Isian proyek disimpan.');
+    /** Jumlah tugas di luar jadwal proyek. */
+    private function outside(Project $project): int
+    {
+        return $project->tasks()->where(fn ($q) => $q->where('start_date', '<', $project->start_date)->orWhere('due_date', '>', $project->end_date))->count();
+    }
+
+    /** Hanya draf yang belum pernah diajukan. Yang sudah punya keputusan tetap disimpan sebagai riwayat. */
+    public function destroy(Request $request, Project $project): RedirectResponse
+    {
+        Gate::authorize('manage', $project);
+        abort_unless($project->status === ProjectStatus::Draf, 403);
+        $folders = ["dokumen/$project->id", ...$project->tasks()->get()->map->fileFolder()];
+        $project->delete();
+        array_map(Storage::deleteDirectory(...), $folders);
+
+        return redirect('/proyek')->with('message', "Draf $project->name dihapus.");
     }
 
     public function assign(Request $request, Project $project): RedirectResponse
@@ -151,17 +189,26 @@ class DraftController extends Controller
     {
         $this->check($project);
         $data = $request->validate(['reason' => 'required|string|max:1000'], attributes: ['reason' => 'alasan']);
-        $problem = match (true) {
-            ! $project->documents()->where('kind', 'PRD')->exists() => 'Unggah PRD lebih dulu.',
-            (bool) $project->draft_missing || $project->budget < 1 => 'Lengkapi dan simpan isian proyek lebih dulu.',
-            $project->end_date->lt(today()) => 'Tenggat proyek sudah lewat.',
-            ! $project->tasks()->exists() => 'Belum ada tugas.',
-            default => null,
-        };
-        if ($problem) {
-            throw ValidationException::withMessages(['reason' => $problem]);
-        }
         DB::transaction(function () use ($project, $projects, $request, $data) {
+            // Dikunci dan diperiksa lagi, supaya klik ganda tidak membuat dua pengajuan.
+            $project = Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
+            abort_unless($project->isDraft(), 403);
+            // Isian yang belum disimpan ikut dikirim bersama pengajuannya.
+            if ($request->has('name')) {
+                $this->save($request, $project);
+            }
+            $outside = $this->outside($project);
+            $problem = match (true) {
+                ! $project->documents()->where('kind', 'PRD')->exists() => 'Unggah PRD lebih dulu.',
+                (bool) $project->draft_missing || $project->budget < 1 => 'Lengkapi dan simpan isian proyek lebih dulu.',
+                $project->end_date->lt(today()) => 'Tenggat proyek sudah lewat.',
+                ! $project->tasks()->exists() => 'Belum ada tugas.',
+                $outside > 0 => "$outside tugas berada di luar jadwal proyek. Ubah tanggal tugasnya atau jadwal proyeknya.",
+                default => null,
+            };
+            if ($problem) {
+                throw ValidationException::withMessages(['reason' => $problem]);
+            }
             $project->update(['status' => ProjectStatus::Diajukan]);
             $projects->propose($project, $request->user(), $data['reason']);
         });

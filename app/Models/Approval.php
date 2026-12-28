@@ -174,6 +174,12 @@ class Approval extends Model
             if ($approve && in_array($this->type, [ApprovalType::Jadwal, ApprovalType::Anggaran], true) && ! in_array($project->status, [ProjectStatus::Persiapan, ProjectStatus::Berjalan], true)) {
                 throw ValidationException::withMessages(['approval' => 'Proyek sedang tidak berjalan. Pengajuan ini bisa disetujui setelah proyeknya dilanjutkan.']);
             }
+            if ($approve && $this->type === ApprovalType::Jadwal && $this->new_value <= $project->end_date->toDateString()) {
+                throw ValidationException::withMessages(['approval' => 'Tenggat proyek sekarang sudah sama atau lebih lama dari yang diajukan. Tolak pengajuan ini.']);
+            }
+            if ($approve && $this->type === ApprovalType::ProyekBaru && $project->status !== ProjectStatus::Diajukan) {
+                throw ValidationException::withMessages(['approval' => 'Proyek ini tidak sedang menunggu persetujuan. Tolak pengajuan ini.']);
+            }
             if ($approve && $this->type === ApprovalType::Anggaran && (int) $this->new_value < $project->spent) {
                 throw ValidationException::withMessages(['approval' => 'Realisasi proyek sudah melebihi anggaran yang diajukan. Tolak pengajuan ini supaya manajer mengajukan angka baru.']);
             }
@@ -199,7 +205,9 @@ class Approval extends Model
             $this->record($approve ? 'setujui' : 'tolak', $by);
 
             if ($this->type === ApprovalType::ProyekBaru) {
-                $project->update(['status' => $approve ? ProjectStatus::Persiapan : ProjectStatus::Ditolak]);
+                if ($project->status === ProjectStatus::Diajukan) {
+                    $project->update(['status' => $approve ? ProjectStatus::Persiapan : ProjectStatus::Ditolak]);
+                }
                 if ($approve) {
                     // Rencana dari draf sudah dibagikan. Setiap orang diberi tahu tugasnya.
                     foreach ($project->tasks()->where('assignee_id', '!=', $project->manager_id)->get()->countBy('assignee_id') as $id => $count) {
@@ -223,7 +231,7 @@ class Approval extends Model
             $this->lockWaiting();
             $this->update(['status' => ApprovalStatus::Ditarik]);
             $this->record('tarik', $by);
-            if ($this->type === ApprovalType::ProyekBaru) {
+            if ($this->type === ApprovalType::ProyekBaru && $project->status === ProjectStatus::Diajukan) {
                 $project->update(['status' => ProjectStatus::Ditarik]);
             }
         });

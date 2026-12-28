@@ -35,6 +35,7 @@ export default function ProjectPage({
     canSchedule,
     pending,
     closing,
+    startProblem,
     canManage,
     canRun,
     pausedAt,
@@ -159,7 +160,7 @@ export default function ProjectPage({
             </div>
 
             {modal === 'change' && <ChangeModal project={project} pending={pending} types={canManage ? ['jadwal', 'anggaran', 'status'] : ['status']} nextStatuses={nextStatuses} pausedAt={pausedAt} onClose={close} />}
-            {modal === 'start' && <StartModal project={project} tasks={tasks} risks={risks} budget={budget} today={today} onClose={close} />}
+            {modal === 'start' && <StartModal project={project} tasks={tasks} risks={risks} budget={budget} problem={startProblem} onClose={close} />}
             {modal === 'close' && closing && <CloseModal project={project} closing={closing} onClose={close} />}
             {modal === 'manager' && <ManagerModal project={project} managers={managers} onClose={close} />}
             {modal === 'expense' && <ExpenseModal project={project} categories={budget.categories} today={today} onClose={close} />}
@@ -680,12 +681,10 @@ function ChangeModal({ project, pending, types, nextStatuses, pausedAt, onClose 
     );
 }
 
-function StartModal({ project, tasks, risks, budget, today, onClose }: { project: ProjectProps['project']; tasks: Task[]; risks: ProjectProps['risks']; budget: ProjectProps['budget']; today: string; onClose: () => void }) {
+function StartModal({ project, tasks, risks, budget, problem, onClose }: { project: ProjectProps['project']; tasks: Task[]; risks: ProjectProps['risks']; budget: ProjectProps['budget']; problem: string | null; onClose: () => void }) {
     const form = useForm({ reason: '' });
     const errors: Record<string, string | undefined> = form.errors;
-    const late = tasks.filter((t) => t.due < today).length;
     const planned = Object.values(budget.plan).reduce((a, b) => a + b, 0);
-    const ready = tasks.length > 0 && !late;
     const facts: [string, string][] = [
         ['Tugas', tasks.length ? `${tasks.length} tugas, ${new Set(tasks.map((t) => t.assigneeId)).size} orang` : 'Belum ada'],
         ['Anggaran dirinci', `${Math.round((planned / project.budget) * 100)}% dari ${rupiahShort(project.budget)}`],
@@ -709,7 +708,7 @@ function StartModal({ project, tasks, risks, budget, today, onClose }: { project
                     ))}
                 </dl>
                 <p className="text-xs text-caption-foreground">Setelah disetujui, proyek berjalan dan setiap penanggung jawab dikabari. Keterlambatan proyek diukur dari rencana ini, juga bila tenggat tugasnya digeser kemudian.</p>
-                {ready ? (
+                {!problem ? (
                     <>
                         <Field label="Catatan" error={errors.reason ?? errors.project ?? errors.type} hint="Dibaca Kepala ICT saat memutuskan.">
                             {(p) => <textarea {...p} rows={3} required maxLength={1000} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} />}
@@ -721,7 +720,7 @@ function StartModal({ project, tasks, risks, budget, today, onClose }: { project
                 ) : (
                     <>
                         <p role="alert" className="text-warning-soft-foreground">
-                            {late ? `${late} tugas sudah lewat tenggat sebelum proyek dimulai. Atur ulang tanggalnya lebih dulu.` : 'Tambahkan minimal satu tugas lebih dulu.'}
+                            {problem}
                         </p>
                         <div className="flex justify-end">
                             <Button onClick={onClose}>Tutup</Button>

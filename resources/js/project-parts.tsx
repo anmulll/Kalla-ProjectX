@@ -1,13 +1,13 @@
 import { Link, useForm } from '@inertiajs/react';
 import clsx from 'clsx';
-import { CalendarClock, ExternalLink, FileText, History, Link2, ListChecks } from 'lucide-react';
+import { CalendarClock, ExternalLink, FileText, History, Link2, ListChecks, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { fileIcon } from './files';
 import type { GithubActivity } from './github';
 import { date, dateTime, dayNumber, daysBetween, dueIn, fileSize, fromDayNumber, longDate, shortDate, time } from './format';
 import type { CurvePoint } from './curve';
 import type { Approval, CalendarEvent, Closing, Delay, Person, Project, ProjectBudget, Log, ProjectLog, Risk, Task, Unit } from './types';
-import { Avatar, Badge, Button, Empty, Field, FormActions, Modal } from './ui';
+import { Avatar, Badge, Button, ConfirmButton, Empty, Field, FormActions, Modal } from './ui';
 
 export type Document = { id: number; name: string; kind: string; url: string; mime: string | null; size: number | null; adder: string; at: string };
 export type Feedback = { id: number; body: string; author: string; role: string; at: string; reply: string | null; handler: string | null; handledAt: string | null; open: boolean };
@@ -21,6 +21,8 @@ export type ProjectProps = {
     project: Project & { description: string | null; managerId: number; unitId: number | null; initialEnd: string };
     /** null bila bukan manajernya. */
     closing: Closing | null;
+    /** Yang masih kurang sebelum proyek dalam persiapan bisa dimulai. */
+    startProblem: string | null;
     tasks: Task[];
     documents: Document[];
     feedback: Feedback[];
@@ -130,6 +132,15 @@ export function NavPill({ href, active, children }: { href: string; active?: boo
         >
             {children}
         </Link>
+    );
+}
+
+/** Membagikan lagi semua tugas yang belum dimulai. */
+export function SuggestButton({ url, className }: { url: string; className?: string }) {
+    return (
+        <ConfirmButton className={className} method="post" url={`${url}/usulkan-pembagian`} title="Usulkan pembagian?" body="Tugas yang belum dimulai dibagikan lagi menurut peran dan beban tim. Penanggung jawab yang sudah Anda pilih akan diganti." confirm="Bagikan">
+            <Users /> Usulkan pembagian
+        </ConfirmButton>
     );
 }
 

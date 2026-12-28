@@ -82,6 +82,7 @@ class ProjectController extends Controller
             'section' => $section,
             'project' => Present::project($project) + ['description' => $project->description, 'managerId' => $project->manager_id, 'unitId' => $project->unit_id,
                 'initialEnd' => $project->initial_end_date->toDateString()],
+            'startProblem' => $project->status === ProjectStatus::Persiapan ? $project->startingProblem() : null,
             'closing' => $user->can('run', $project) ? $project->closing() : null,
             'tasks' => $tasks->map(fn (Task $t) => Present::task($t, $user)),
             'documents' => $project->documents->sortByDesc('id')->values()->map(Present::document(...)),

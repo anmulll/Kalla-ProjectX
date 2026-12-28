@@ -84,6 +84,10 @@ class PreparationTest extends TestCase
         $late = $this->task($this->project, ['status' => TaskStatus::Belum, 'assignee_id' => $member->id, 'due_date' => '2026-12-22']);
         $this->post("$this->url/mulai", ['reason' => 'Siap'])->assertSessionHasErrors('project');
         $late->update(['due_date' => '2027-01-05', 'planned_due_date' => '2027-01-05']);
+        $this->post("$this->url/mulai", ['reason' => 'Siap'])->assertSessionHasErrors(['project' => 'Tambahkan dokumen SRS dan Arsitektur sebelum memulai proyek.']);
+        foreach (['SRS', 'Arsitektur'] as $kind) {
+            $this->post("$this->url/dokumen", ['name' => $kind, 'kind' => $kind, 'url' => 'https://example.com/a'])->assertSessionHasNoErrors();
+        }
 
         $this->post("$this->url/mulai", ['reason' => 'Siap'])->assertSessionHasNoErrors();
         $this->assertSame(['Rencana proyek menunggu keputusan Anda'], $this->titles($this->head));
@@ -99,6 +103,36 @@ class PreparationTest extends TestCase
         $this->actingAs($this->manager)->post("$this->url/pengajuan", ['type' => 'jadwal', 'new_value' => '2027-02-03', 'reason' => 'Izin'])->assertSessionHasNoErrors();
         $this->approve($this->head, Approval::sole())->assertSessionHasNoErrors();
         $this->assertSame('2027-02-03', $this->project->fresh()->end_date->toDateString());
+    }
+
+    public function test_an_old_schedule_request_never_shortens_the_project(): void
+    {
+        $approval = $this->approval($this->project, ApprovalType::Jadwal, '2027-02-10');
+        $this->project->update(['end_date' => '2027-04-30']);
+        $this->approve($this->head, $approval)->assertSessionHasErrors('approval');
+        $this->assertSame('2027-04-30', $this->project->fresh()->end_date->toDateString());
+    }
+
+    public function test_a_second_proposal_never_resets_a_running_project(): void
+    {
+        $this->project->update(['status' => ProjectStatus::Berjalan]);
+        $approval = $this->approval($this->project, ApprovalType::ProyekBaru);
+        $this->approve($this->head, $approval)->assertSessionHasErrors('approval');
+        $this->post("/persetujuan/$approval->id", ['approve' => false, 'note' => 'Ganda'])->assertSessionHasNoErrors();
+        $this->assertSame(ProjectStatus::Berjalan, $this->project->fresh()->status);
+    }
+
+    public function test_finished_or_late_tasks_stay_once_the_project_runs(): void
+    {
+        $this->project->update(['status' => ProjectStatus::Berjalan]);
+        $done = $this->task($this->project, ['status' => TaskStatus::Selesai]);
+        $late = $this->task($this->project, ['planned_due_date' => '2026-12-22']);
+        $open = $this->task($this->project);
+        $this->actingAs($this->manager);
+        $this->delete($done->url())->assertSessionHasErrors('task');
+        $this->delete($late->url())->assertSessionHasErrors('task');
+        $this->delete($open->url())->assertSessionHasNoErrors();
+        $this->assertSame(2, $this->project->tasks()->count());
     }
 
     public function test_a_paused_project_resumes_with_a_new_deadline(): void

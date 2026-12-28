@@ -66,6 +66,12 @@ class Project extends Model
         return in_array($this->status, [ProjectStatus::Draf, ProjectStatus::Ditolak, ProjectStatus::Ditarik], true);
     }
 
+    /** Rencananya belum dikunci dan penanggung jawab tugasnya belum dikabari. */
+    public function isPlanning(): bool
+    {
+        return $this->isDraft() || $this->status === ProjectStatus::Persiapan;
+    }
+
     public function isManagedBy(User $user): bool
     {
         return $user->role === Role::Manajer && $this->manager_id === $user->id;
@@ -266,9 +272,11 @@ class Project extends Model
     public function startingProblem(): ?string
     {
         $late = $this->tasks()->where('due_date', '<', today())->count();
+        $missing = array_diff(['SRS', 'Arsitektur'], $this->documents()->pluck('kind')->all());
 
         return match (true) {
             ! $this->tasks()->exists() => 'Tambahkan minimal satu tugas sebelum memulai proyek.',
+            $missing !== [] => 'Tambahkan dokumen '.implode(' dan ', $missing).' sebelum memulai proyek.',
             $late > 0 => "$late tugas sudah lewat tenggat sebelum proyek dimulai. Atur ulang tanggalnya.",
             $this->end_date->lt(today()) => 'Tenggat proyek sudah lewat. Ajukan perubahan jadwal lebih dulu.',
             default => null,

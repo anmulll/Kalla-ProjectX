@@ -1,6 +1,6 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { ArrowLeft, ChevronDown, FileSpreadsheet, MessageSquare, Pencil, Plus, Receipt, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, ChevronDown, FileSpreadsheet, MessageSquare, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { CostList, ExpenseModal, PlanModal } from '../costs';
 import { Curve, curveNote } from '../curve';
@@ -11,7 +11,7 @@ import { DocumentModal } from '../document-modal';
 import { TaskFlow } from '../flow';
 import { EventModal } from '../event-modal';
 import { ImportModal } from '../files';
-import { DocumentItem, FeedbackItem, isCurrent, isLate, LogItem, MeetingItem, meetingUrl, NavPill, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, sectionUrl, TaskLink, TaskNote, taskUrl, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
+import { DocumentItem, FeedbackItem, isCurrent, isLate, LogItem, MeetingItem, meetingUrl, NavPill, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, sectionUrl, SuggestButton, TaskLink, TaskNote, taskUrl, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
 import { byUrgency, cellOf, NoRisks, openRisks, RiskItem, RiskMap, RiskModal, type RiskCell } from '../risks';
 import { TaskModal } from '../task-modal';
 import { TaskStatusControl } from '../task-status';
@@ -100,9 +100,7 @@ export default function ProjectSection({
             {section === 'tugas' && (
                 <div className="grid grid-cols-1 gap-4">
                     {canManage && project.status === 'persiapan' && (
-                        <Button className="justify-self-end" onClick={() => router.post(`/proyek/${project.id}/usulkan-pembagian`, {}, { preserveScroll: true })}>
-                            <Users /> Usulkan pembagian
-                        </Button>
+                        <SuggestButton className="justify-self-end" url={`/proyek/${project.id}`} />
                     )}
                     <TaskFlow tasks={tasks} first={project.problem?.id ?? null} today={today} />
                     <TasksCard

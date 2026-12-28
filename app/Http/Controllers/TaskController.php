@@ -118,7 +118,7 @@ class TaskController extends Controller
             $task->dependencies()->attach($before);
             $due = $task->due_date->translatedFormat('j M Y');
             $project->log($request->user(), 'tugas', "menambahkan tugas $task->title", "Penanggung jawab {$task->assignee->name}, tenggat $due");
-            if ($project->status !== ProjectStatus::Persiapan) {
+            if (! $project->isPlanning()) {
                 Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas baru: $task->title", "$project->name, tenggat $due", $task->url(), $project);
             }
         });
@@ -140,8 +140,8 @@ class TaskController extends Controller
         $before = Arr::pull($data, 'depends_on');
         $relinked = $before !== null && $task->dependencies->pluck('id')->sort()->values()->all() !== collect($before)->map(intval(...))->sort()->values()->all();
         $task->fill($data);
-        // Selama persiapan, rencananya belum dikunci dan penanggung jawabnya belum dikabari.
-        $preparing = $project->status === ProjectStatus::Persiapan;
+        // Selama rencana disusun, rencananya belum dikunci dan penanggung jawabnya belum dikabari.
+        $preparing = $project->isPlanning();
         if ($preparing) {
             $task->plan();
         }
@@ -181,11 +181,15 @@ class TaskController extends Controller
     {
         $project = $task->project;
         Gate::authorize('manage', $project);
+        // Setelah proyek berjalan, menghapusnya akan menyembunyikan keterlambatan atau menghilangkan bukti.
+        if (! $project->isPlanning() && ($task->status === TaskStatus::Selesai || $task->planned_due_date->lt(today()) || $task->files()->exists())) {
+            throw ValidationException::withMessages(['task' => 'Tugas yang sudah selesai, sudah punya bukti, atau lewat tenggat rencananya tidak bisa dihapus.']);
+        }
         DB::transaction(function () use ($project, $task, $request) {
             Notice::where('url', $task->url())->delete();
             $task->delete();
             $project->log($request->user(), 'tugas', "menghapus tugas $task->title");
-            if ($task->status !== TaskStatus::Selesai && $project->status !== ProjectStatus::Persiapan) {
+            if (! $project->isPlanning()) {
                 Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas dihapus: $task->title", null, $project->tasksUrl(), $project);
             }
         });
