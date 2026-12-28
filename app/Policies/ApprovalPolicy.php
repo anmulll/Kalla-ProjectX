@@ -11,9 +11,7 @@ class ApprovalPolicy
 {
     public function decide(User $user, Approval $approval): bool
     {
-        return $user->id !== $approval->requested_by
-            && $user->role === $approval->decidingRole()
-            && ($user->role === Role::Direksi || $user->unit_id === $approval->project->unit_id);
+        return $user->role === Role::KepalaIct;
     }
 
     /** Manajer yang sekarang juga boleh menarik, karena pengajunya bisa saja sudah diganti. */

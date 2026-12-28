@@ -163,7 +163,7 @@ class Task extends Model
         return $this->unreadNotices($this->project->manager_id, ['Tugas selesai: ', 'Tugas terhambat: ', 'Tidak lagi terhambat: ', 'Tugas dibuka lagi: '])->delete();
     }
 
-    /** Kabar ke Kepala Unit dan Direksi tidak perlu dibaca lagi setelah hambatannya selesai. */
+    /** Kabar ke Kepala ICT tidak perlu dibaca lagi setelah hambatannya selesai. */
     public function closeEscalation(): void
     {
         Notice::where('url', $this->url())->where('title', 'like', 'Terhambat % hari: %')->whereNull('read_at')->update(['read_at' => now()]);

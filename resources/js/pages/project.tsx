@@ -19,8 +19,8 @@ import { Avatar, Badge, Button, buttonClass, Card, Empty, Field, Figure, FormAct
 const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status', serah_terima: 'Serah terima', rencana: 'Rencana proyek' };
 
 /** Ringkasan satu proyek. Setiap kartu menampilkan yang terpenting dan menuju halaman detailnya. */
-export default function ProjectPage({ project, tasks, documents, feedback, meetings, logs, logCount, budget, curve, forecast, risks, people, canSchedule, pending, closing, canManage, canRun, pausedAt, canAnswer, nextStatuses, canResubmit, canAssignManager, managers, proposal, template, templates }: ProjectProps) {
-    const { today, user } = usePage<SharedProps>().props;
+export default function ProjectPage({ project, tasks, documents, feedback, meetings, logs, logCount, budget, curve, forecast, risks, people, canSchedule, pending, closing, canManage, canRun, pausedAt, canAnswer, nextStatuses, canResubmit, canAssignManager, managers, units, proposal, template, templates }: ProjectProps) {
+    const { today } = usePage<SharedProps>().props;
     const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'resubmit' | 'manager' | 'template' | 'close' | 'start' | null>(null);
     const close = () => setModal(null);
     const allDone = tasks.length > 0 && tasks.every((t) => t.status === 'selesai');
@@ -66,7 +66,7 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
                     </>
                 }
             >
-                {project.unit}, dikelola {project.manager}
+                Pengguna: {project.unit}. Manajer: {project.manager}
             </PageHeader>
 
             {/* Satu grid untuk semua kartu, supaya garis kolom dan tinggi baris sama. dense mengisi tempat Timeline bila proyek belum punya tugas. */}
@@ -125,7 +125,7 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
             {modal === 'start' && <StartModal project={project} tasks={tasks} risks={risks} budget={budget} today={today} onClose={close} />}
             {modal === 'close' && closing && <CloseModal project={project} closing={closing} onClose={close} />}
             {modal === 'manager' && <ManagerModal project={project} managers={managers} onClose={close} />}
-            {modal === 'resubmit' && <ProposeModal managers={managers} picksManager={user!.role === 'kepala_unit'} templates={templates} draft={{ ...project, reason: proposal?.reason ?? '', templateId: template?.id ?? null }} onClose={close} />}
+            {modal === 'resubmit' && <ProposeModal managers={managers} units={units} templates={templates} draft={{ ...project, reason: proposal?.reason ?? '', templateId: template?.id ?? null }} onClose={close} />}
             {modal === 'template' && <ApplyTemplateModal project={project} templates={templates} onClose={close} />}
             {modal === 'expense' && <ExpenseModal project={project} categories={budget.categories} today={today} onClose={close} />}
             {modal === 'meeting' && <EventModal project={project} people={people} on={tomorrow(today)} onClose={close} />}
@@ -522,7 +522,6 @@ function ChangeModal({ project, pending, types, nextStatuses, pausedAt, onClose 
     const stopped = pausedAt ? daysBetween(pausedAt, today) : 0;
     const suggested = stopped > 0 ? fromDayNumber(dayNumber(project.end) + stopped) : '';
     const { data, setData, errors } = form;
-    const needsBoard = data.type === 'anggaran' ? Number(data.new_value) > project.budgetLimit : data.new_value > project.scheduleLimit;
     return (
         <Modal title={types.length > 1 ? 'Ajukan perubahan' : 'Ajukan perubahan status'} onClose={onClose}>
             <form
@@ -546,7 +545,7 @@ function ChangeModal({ project, pending, types, nextStatuses, pausedAt, onClose 
                     </Field>
                 )}
                 {data.type === 'jadwal' ? (
-                    <Field label="Tenggat baru" error={errors.new_value} hint={`Tenggat sekarang ${date(project.end)}. Tugas yang belum selesai ikut mundur. Setelah ${date(project.scheduleLimit)}, Direksi ikut memutuskan.`}>
+                    <Field label="Tenggat baru" error={errors.new_value} hint={`Tenggat sekarang ${date(project.end)}. Tugas yang belum selesai ikut mundur.`}>
                         {(p) => <input {...p} type="date" required value={data.new_value} onChange={(e) => setData('new_value', e.target.value)} />}
                     </Field>
                 ) : data.type === 'status' ? (
@@ -563,7 +562,7 @@ function ChangeModal({ project, pending, types, nextStatuses, pausedAt, onClose 
                         )}
                     </Field>
                 ) : (
-                    <Field label="Anggaran baru" error={errors.new_value} hint={`Anggaran sekarang ${rupiah(project.budget)}. Di atas ${rupiah(project.budgetLimit)}, Direksi ikut memutuskan.`}>
+                    <Field label="Anggaran baru" error={errors.new_value} hint={`Anggaran sekarang ${rupiah(project.budget)}.`}>
                         {(p) => <MoneyInput {...p} required value={data.new_value} onValue={(v) => setData('new_value', v)} />}
                     </Field>
                 )}
@@ -572,7 +571,7 @@ function ChangeModal({ project, pending, types, nextStatuses, pausedAt, onClose 
                         {(p) => <input {...p} type="date" value={data.new_end_date} onChange={(e) => setData('new_end_date', e.target.value)} />}
                     </Field>
                 )}
-                <Field label="Alasan" error={errors.reason} hint={`Dibaca ${data.type === 'status' ? 'Direksi' : needsBoard ? 'Kepala Unit, lalu Direksi,' : 'Kepala Unit'} saat memutuskan.`}>
+                <Field label="Alasan" error={errors.reason} hint="Dibaca Kepala ICT saat memutuskan.">
                     {(p) => <textarea {...p} rows={3} required maxLength={1000} value={data.reason} onChange={(e) => setData('reason', e.target.value)} />}
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing}>
@@ -614,7 +613,7 @@ function StartModal({ project, tasks, risks, budget, today, onClose }: { project
                 <p className="text-xs text-caption-foreground">Setelah disetujui, proyek berjalan dan setiap penanggung jawab dikabari. Keterlambatan proyek diukur dari rencana ini, juga bila tenggat tugasnya digeser kemudian.</p>
                 {ready ? (
                     <>
-                        <Field label="Catatan" error={errors.reason ?? errors.project ?? errors.type} hint="Dibaca Kepala Unit saat memutuskan.">
+                        <Field label="Catatan" error={errors.reason ?? errors.project ?? errors.type} hint="Dibaca Kepala ICT saat memutuskan.">
                             {(p) => <textarea {...p} rows={3} required maxLength={1000} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} />}
                         </Field>
                         <FormActions onCancel={onClose} busy={form.processing}>
@@ -675,10 +674,10 @@ function CloseModal({ project, closing, onClose }: { project: ProjectProps['proj
                     ))}
                 </ul>
                 <p className="text-xs text-caption-foreground">
-                    Biaya akhir {rupiahShort(project.spent)} dari anggaran {rupiahShort(project.budget)}.{closing.unproven > 0 && ` ${closing.unproven} tugas selesai tanpa bukti, dan Kepala Unit ikut melihatnya.`}
+                    Biaya akhir {rupiahShort(project.spent)} dari anggaran {rupiahShort(project.budget)}.{closing.unproven > 0 && ` ${closing.unproven} tugas selesai tanpa bukti, dan Kepala ICT ikut melihatnya.`}
                 </p>
                 {ready && (
-                    <Field label="Hasil proyek" error={errors.reason ?? errors.project ?? errors.type} hint="Dibaca Kepala Unit saat memeriksa. Setelah disetujui, proyek ini tidak bisa diubah lagi.">
+                    <Field label="Hasil proyek" error={errors.reason ?? errors.project ?? errors.type} hint="Dibaca Kepala ICT saat memeriksa. Setelah disetujui, proyek ini tidak bisa diubah lagi.">
                         {(p) => <textarea {...p} rows={3} required maxLength={1000} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} />}
                     </Field>
                 )}
@@ -703,7 +702,7 @@ function ManagerModal({ project, managers, onClose }: { project: ProjectProps['p
         return (
             <Modal title="Ganti manajer" onClose={onClose}>
                 <Empty icon={Users} title="Belum ada manajer lain">
-                    {project.unit} baru punya satu Manajer Proyek.
+                    Departemen ICT baru punya satu Manajer Proyek.
                 </Empty>
             </Modal>
         );

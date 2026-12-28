@@ -12,7 +12,7 @@ export type SharedProps = {
     user: {
         id: number;
         name: string;
-        role: 'direksi' | 'kepala_unit' | 'manajer' | 'anggota' | 'pemantau';
+        role: 'kepala_ict' | 'manajer' | 'anggota' | 'pengguna';
         roleLabel: string;
         unit: string | null;
         canPropose: boolean;
@@ -60,12 +60,13 @@ export type Project = {
     overBudget: boolean;
 };
 
-/** unit null: bawaan untuk semua unit. start dan end: hari sejak proyek dimulai. */
+export type Unit = { id: number; name: string };
+
+/** creator null: template bawaan. start dan end: hari sejak proyek dimulai. */
 export type ProjectTemplate = {
     id: number;
     name: string;
     description: string | null;
-    unit: string | null;
     creator: string | null;
     days: number;
     tasks: number;
@@ -181,11 +182,6 @@ export type Approval = {
     reason: string;
     requester: string;
     requestedAt: string;
-    /** Persetujuan Kepala Unit masih diteruskan ke Direksi. */
-    forwards: boolean;
-    waitingFor: string | null;
-    endorser: string | null;
-    endorsedAt: string | null;
     decider: string | null;
     decidedAt: string | null;
     note: string | null;

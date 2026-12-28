@@ -40,14 +40,14 @@ class Present
         ]);
     }
 
-    /** Template yang bisa dipakai pengguna ini, milik unitnya lebih dulu. */
+    /** Template yang bisa dipakai pengguna ini, buatan sendiri lebih dulu daripada bawaan. */
     public static function templates(User $user): Collection
     {
-        return ProjectTemplate::visibleTo($user)->with(['unit', 'creator'])->orderByRaw('unit_id IS NULL')->orderBy('name')->get()->map(function (ProjectTemplate $t) use ($user) {
+        return ProjectTemplate::visibleTo($user)->with('creator')->orderByRaw('created_by IS NULL')->orderBy('name')->get()->map(function (ProjectTemplate $t) use ($user) {
             $tasks = collect($t->content['tasks']);
 
             return [
-                'id' => $t->id, 'name' => $t->name, 'description' => $t->description, 'unit' => $t->unit?->name, 'creator' => $t->creator?->name,
+                'id' => $t->id, 'name' => $t->name, 'description' => $t->description, 'creator' => $t->creator?->name,
                 'days' => $t->content['days'], 'tasks' => $tasks->count(),
                 'phases' => $tasks->groupBy('phase')->map(fn (Collection $list, string $name) => [
                     'name' => $name, 'tasks' => $list->pluck('title'), 'start' => $list->min('start'), 'end' => $list->max('end'),
@@ -220,11 +220,6 @@ class Present
             'reason' => $approval->reason,
             'requester' => $approval->requester->name,
             'requestedAt' => $approval->created_at->format('Y-m-d H:i'),
-            // null bila sudah diputuskan.
-            'forwards' => $approval->status === ApprovalStatus::Menunggu && $approval->forwards(),
-            'waitingFor' => $approval->status === ApprovalStatus::Menunggu ? $approval->decidingRole()->label() : null,
-            'endorser' => $approval->endorser?->name,
-            'endorsedAt' => $approval->endorsed_at?->format('Y-m-d H:i'),
             'decider' => $approval->decider?->name,
             'decidedAt' => $approval->decided_at?->format('Y-m-d H:i'),
             'note' => $approval->note,

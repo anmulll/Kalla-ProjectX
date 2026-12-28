@@ -16,7 +16,7 @@ class ProjectPolicy
 
     public function create(User $user): bool
     {
-        return $user->unit_id && in_array($user->role, [Role::KepalaUnit, Role::Manajer], true);
+        return in_array($user->role, [Role::KepalaIct, Role::Manajer], true);
     }
 
     /** Mengelola tugas, tim, dokumen, rincian anggaran, risiko, dan mengajukan perubahan. */
@@ -39,7 +39,7 @@ class ProjectPolicy
     public function addEvent(User $user, Project $project): bool
     {
         return $this->manage($user, $project)
-            || ($user->role === Role::KepalaUnit && $user->unit_id === $project->unit_id && $this->active($project));
+            || ($user->role === Role::KepalaIct && $this->active($project));
     }
 
     /** Menunda, melanjutkan, membatalkan, atau membuka lagi proyek. */
@@ -57,7 +57,7 @@ class ProjectPolicy
 
     public function assignManager(User $user, Project $project): bool
     {
-        return $user->role === Role::KepalaUnit && $user->unit_id === $project->unit_id;
+        return $user->role === Role::KepalaIct;
     }
 
     public function saveTemplate(User $user, Project $project): bool

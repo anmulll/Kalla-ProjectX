@@ -33,18 +33,18 @@ abstract class TestCase extends BaseTestCase
         return Unit::firstOrCreate(['name' => $name], ['sector' => 'Konstruksi']);
     }
 
+    /** Orang ICT tidak punya unit. Pengguna selalu mewakili satu unit. */
     protected function user(Role $role, ?Unit $unit = null): User
     {
-        return User::factory()->create(['role' => $role, 'unit_id' => $unit?->id]);
+        return User::factory()->create(['role' => $role, 'unit_id' => $role->needsUnit() ? ($unit ?? $this->unit())->id : null]);
     }
 
     protected function project(array $attributes = []): Project
     {
-        $unit = $attributes['unit_id'] ?? $this->unit()->id;
         $project = Project::create($attributes + [
             'name' => 'Gudang',
-            'unit_id' => $unit,
-            'manager_id' => $attributes['manager_id'] ?? $this->user(Role::Manajer, Unit::find($unit))->id,
+            'unit_id' => $this->unit()->id,
+            'manager_id' => $attributes['manager_id'] ?? $this->user(Role::Manajer)->id,
             'status' => ProjectStatus::Berjalan,
             'start_date' => '2026-12-01',
             'end_date' => '2027-01-31',
@@ -58,7 +58,7 @@ abstract class TestCase extends BaseTestCase
 
     protected function task(Project $project, array $attributes = []): Task
     {
-        $assignee = $attributes['assignee_id'] ?? $this->user(Role::Anggota, $project->unit)->id;
+        $assignee = $attributes['assignee_id'] ?? $this->user(Role::Anggota)->id;
         $project->members()->syncWithoutDetaching([$assignee]);
 
         return $project->tasks()->create($attributes + [

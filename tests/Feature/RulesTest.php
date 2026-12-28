@@ -79,7 +79,7 @@ class RulesTest extends TestCase
         $blocked = $this->task($project, ['status' => TaskStatus::Terhambat]);
         $done = $this->task($project, ['status' => TaskStatus::Selesai]);
 
-        $this->approval($project, ApprovalType::Jadwal, '2027-02-05')->decide($this->user(Role::KepalaUnit, $project->unit), true, null);
+        $this->approval($project, ApprovalType::Jadwal, '2027-02-05')->decide($this->user(Role::KepalaIct, $project->unit), true, null);
 
         $dates = fn (Task $t) => [$t->fresh()->start_date->toDateString(), $t->fresh()->due_date->toDateString()];
         $this->assertSame('2027-02-05', $project->fresh()->end_date->toDateString());
@@ -91,45 +91,17 @@ class RulesTest extends TestCase
     public function test_approved_budget_replaces_the_old_one(): void
     {
         $project = $this->project();
-        $before = $project->budget;
         $approval = $this->approval($project, ApprovalType::Anggaran, '1500000');
-        $stale = Approval::find($approval->id); // layar Kepala Unit kedua yang belum dimuat ulang
-
-        $approval->decide($this->user(Role::KepalaUnit, $project->unit), true, null);
-        $this->assertSame(ApprovalStatus::Menunggu, $approval->fresh()->status);
-        $this->assertSame($before, $project->fresh()->budget);
-
-        try {
-            $stale->decide($this->user(Role::KepalaUnit, $project->unit), true, null);
-            $this->fail('Kepala Unit kedua tidak boleh melewati Direksi.');
-        } catch (ValidationException) {
-        }
-        $this->assertSame($before, $project->fresh()->budget);
-
-        $approval->fresh()->decide($this->user(Role::Direksi), true, null);
+        $approval->decide($this->user(Role::KepalaIct), true, null);
         $this->assertSame(ApprovalStatus::Disetujui, $approval->fresh()->status);
         $this->assertSame(1_500_000, $project->fresh()->budget);
-    }
-
-    public function test_either_side_can_reject_a_budget(): void
-    {
-        foreach ([false, true] as $endorsed) {
-            $project = $this->project();
-            $approval = $this->approval($project, ApprovalType::Anggaran, '1500000');
-            if ($endorsed) {
-                $approval->decide($this->user(Role::KepalaUnit, $project->unit), true, null);
-            }
-            $approval->decide($this->user($endorsed ? Role::Direksi : Role::KepalaUnit, $project->unit), false, 'Terlalu mahal');
-            $this->assertSame(ApprovalStatus::Ditolak, $approval->fresh()->status);
-            $this->assertSame(1_000_000, $project->fresh()->budget);
-        }
     }
 
     public function test_rejection_changes_nothing_on_the_project(): void
     {
         $project = $this->project();
         $task = $this->task($project);
-        $this->approval($project, ApprovalType::Jadwal, '2027-02-05')->decide($this->user(Role::KepalaUnit, $project->unit), false, 'Belum perlu');
+        $this->approval($project, ApprovalType::Jadwal, '2027-02-05')->decide($this->user(Role::KepalaIct, $project->unit), false, 'Belum perlu');
 
         $this->assertSame('2027-01-31', $project->fresh()->end_date->toDateString());
         $this->assertSame('2027-01-10', $task->fresh()->due_date->toDateString());
@@ -140,9 +112,7 @@ class RulesTest extends TestCase
         foreach ([[true, ProjectStatus::Persiapan], [false, ProjectStatus::Ditolak]] as [$approve, $expected]) {
             $project = $this->project(['status' => ProjectStatus::Diajukan]);
             $approval = $this->approval($project, ApprovalType::ProyekBaru);
-            $approval->decide($this->user(Role::KepalaUnit, $project->unit), true, null);
-            $this->assertSame(ProjectStatus::Diajukan, $project->fresh()->status);
-            $approval->decide($this->user(Role::Direksi), $approve, 'Catatan');
+            $approval->decide($this->user(Role::KepalaIct), $approve, 'Catatan');
             $this->assertSame($expected, $project->fresh()->status);
         }
     }
@@ -152,10 +122,10 @@ class RulesTest extends TestCase
         $project = $this->project();
         $approval = $this->approval($project, ApprovalType::Jadwal, '2027-02-05');
         $stale = Approval::find($approval->id); // salinan yang masih "menunggu", seperti di layar orang kedua
-        $approval->decide($this->user(Role::KepalaUnit, $project->unit), true, null);
+        $approval->decide($this->user(Role::KepalaIct, $project->unit), true, null);
 
         try {
-            $stale->decide($this->user(Role::KepalaUnit, $project->unit), false, 'Tidak');
+            $stale->decide($this->user(Role::KepalaIct, $project->unit), false, 'Tidak');
             $this->fail('Keputusan kedua seharusnya ditolak.');
         } catch (ValidationException) {
         }

@@ -59,7 +59,8 @@ class KpiController extends Controller
                 ];
             }),
             'decisions' => (clone $approvals)->whereIn('status', [ApprovalStatus::Disetujui, ApprovalStatus::Ditolak])
-                ->where('decided_at', '>=', $months->first())->get()
+                // Proyek dari Kepala ICT langsung disetujui, jadi tidak pernah menunggu.
+                ->whereColumn('decided_by', '!=', 'requested_by')->where('decided_at', '>=', $months->first())->get()
                 ->map(fn (Approval $a) => $row($a, round($a->created_at->diffInDays($a->decided_at), 2))),
             'waiting' => (clone $approvals)->where('status', ApprovalStatus::Menunggu)->get()
                 ->map(fn (Approval $a) => $row($a, floor($a->created_at->diffInDays(now())))),

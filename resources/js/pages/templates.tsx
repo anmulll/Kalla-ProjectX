@@ -1,14 +1,13 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import clsx from 'clsx';
 import { ArrowLeft, LayoutTemplate, Plus, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavPill } from '../project-parts';
 import { ProposeModal } from '../propose-modal';
-import type { Person, ProjectTemplate, SharedProps } from '../types';
+import type { Person, ProjectTemplate, Unit } from '../types';
 import { Badge, Button, ConfirmButton, Empty, PageHeader } from '../ui';
 
-export default function Templates({ templates, managers }: { templates: ProjectTemplate[]; managers: Person[] }) {
-    const user = usePage<SharedProps>().props.user!;
+export default function Templates({ templates, managers, units }: { templates: ProjectTemplate[]; managers: Person[]; units: Unit[] }) {
     const [chosen, setChosen] = useState<number | null>(null);
     return (
         <>
@@ -31,7 +30,7 @@ export default function Templates({ templates, managers }: { templates: ProjectT
                     </Empty>
                 </li>
             </ul>
-            {chosen && <ProposeModal managers={managers} picksManager={user.role === 'kepala_unit'} templates={templates} templateId={chosen} onClose={() => setChosen(null)} />}
+            {chosen && <ProposeModal managers={managers} units={units} templates={templates} templateId={chosen} onClose={() => setChosen(null)} />}
         </>
     );
 }
@@ -42,7 +41,7 @@ function TemplateCard({ template: t, onUse }: { template: ProjectTemplate; onUse
             <div>
                 <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                     <h2 className="font-semibold">{t.name}</h2>
-                    <Badge tone={t.unit ? 'success' : 'neutral'}>{t.unit ?? 'Semua unit'}</Badge>
+                    <Badge tone={t.creator ? 'success' : 'neutral'}>{t.creator ? 'Dari proyek' : 'Bawaan'}</Badge>
                 </div>
                 <p className="mt-1 text-secondary-foreground">{t.description}</p>
                 <p className="mt-1 text-xs text-caption-foreground tabular-nums">
@@ -71,10 +70,10 @@ function TemplateCard({ template: t, onUse }: { template: ProjectTemplate; onUse
             </dl>
             <div className="flex items-end justify-between gap-2 border-t border-border-faint pt-4">
                 <Button variant="outline" onClick={onUse}>
-                    <Plus /> Ajukan proyek
+                    <Plus /> Pakai template
                 </Button>
                 {t.canDelete && (
-                    <ConfirmButton variant="ghost" icon aria-label={`Hapus template ${t.name}`} url={`/proyek/template/${t.id}`} title="Hapus template?" body={`"${t.name}" tidak bisa dipilih lagi oleh unit Anda. Proyek yang sudah memakainya tidak berubah.`} confirm="Hapus template">
+                    <ConfirmButton variant="ghost" icon aria-label={`Hapus template ${t.name}`} url={`/proyek/template/${t.id}`} title="Hapus template?" body={`"${t.name}" tidak bisa dipilih lagi. Proyek yang sudah memakainya tidak berubah.`} confirm="Hapus template">
                         <Trash2 />
                     </ConfirmButton>
                 )}

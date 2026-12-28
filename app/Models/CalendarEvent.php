@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Role;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -74,17 +75,17 @@ class CalendarEvent extends Model
         return $this->belongsToMany(User::class, 'event_attendee', 'event_id')->orderBy('name');
     }
 
-    /** Acara umum, acara proyek yang boleh dilihat, dan acara yang mengundang pengguna. */
     /** Tanda isi notulen. Formulir mengirimnya balik, supaya tulisan orang lain yang masuk lebih dulu tidak tertimpa. */
     public function revision(): ?string
     {
         return $this->minutes_at ? md5("$this->minutes\n$this->decisions") : null;
     }
 
+    /** Acara umum ICT untuk orang ICT, acara proyek yang boleh dilihat, dan acara yang mengundang pengguna. */
     public function scopeVisibleTo(Builder $query, User $user): void
     {
         $query->where(fn (Builder $q) => $q
-            ->whereNull('project_id')
+            ->when($user->role !== Role::Pengguna, fn (Builder $all) => $all->whereNull('project_id'))
             ->orWhereHas('project', fn (Builder $p) => $p->visibleTo($user))
             ->orWhereHas('attendees', fn (Builder $a) => $a->whereKey($user->id)));
     }

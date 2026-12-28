@@ -52,10 +52,9 @@ class TaskDetailTest extends TestCase
     private function assertOnly(array $allowed, callable $request): void
     {
         $people = [
-            'direksi' => $this->user(Role::Direksi),
-            'pemantau' => $this->user(Role::Pemantau),
-            'kepala' => $this->user(Role::KepalaUnit, $this->project->unit),
-            'kepala lain' => $this->user(Role::KepalaUnit, $this->unit('Kalla Aspal')),
+            'kepala' => $this->user(Role::KepalaIct),
+            'pengguna' => $this->user(Role::Pengguna),
+            'pengguna lain' => $this->user(Role::Pengguna, $this->unit('Kalla Aspal')),
             'manajer' => $this->project->manager,
             'penanggung jawab' => $this->task->assignee,
             'anggota tim' => $this->task($this->project)->assignee,
@@ -69,13 +68,13 @@ class TaskDetailTest extends TestCase
 
     public function test_who_does_what(): void
     {
-        $viewers = ['direksi', 'pemantau', 'kepala', 'manajer', 'penanggung jawab', 'anggota tim'];
+        $viewers = ['kepala', 'pengguna', 'manajer', 'penanggung jawab', 'anggota tim'];
         $workers = ['manajer', 'penanggung jawab'];
         $file = $this->upload($this->task->assignee);
 
         $this->assertOnly($viewers, fn ($as) => $as->get($this->url));
         $this->assertOnly($viewers, fn ($as) => $as->get("$this->url/bukti/{$file->id}"));
-        $this->assertOnly($viewers, fn ($as) => $as->post("$this->url/catatan", ['body' => 'Halo']));
+        $this->assertOnly(array_values(array_diff($viewers, ['pengguna'])), fn ($as) => $as->post("$this->url/catatan", ['body' => 'Halo']));
         $this->assertOnly($workers, fn ($as) => $as->post("$this->url/bukti"));
         $this->assertOnly($workers, fn ($as) => $as->post("$this->url/dokumen"));
         auth()->logout();
@@ -167,7 +166,7 @@ class TaskDetailTest extends TestCase
     public function test_an_approved_schedule_change_is_in_the_history(): void
     {
         $approval = $this->approval($this->project, ApprovalType::Jadwal, '2027-02-05');
-        $this->actingAs($this->user(Role::KepalaUnit, $this->project->unit))->post("/persetujuan/{$approval->id}", ['approve' => true])->assertSessionHasNoErrors();
+        $this->actingAs($this->user(Role::KepalaIct, $this->project->unit))->post("/persetujuan/{$approval->id}", ['approve' => true])->assertSessionHasNoErrors();
         $this->assertStringContainsString('mundur 5 hari menjadi 15 Jan 2027', $this->task->logs()->sole()->body);
     }
 

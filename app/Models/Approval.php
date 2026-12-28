@@ -20,7 +20,7 @@ class Approval extends Model
 
     protected function casts(): array
     {
-        return ['type' => ApprovalType::class, 'status' => ApprovalStatus::class, 'decided_at' => 'datetime', 'endorsed_at' => 'datetime', 'new_end_date' => 'date'];
+        return ['type' => ApprovalType::class, 'status' => ApprovalStatus::class, 'decided_at' => 'datetime', 'new_end_date' => 'date'];
     }
 
     public function project(): BelongsTo
@@ -36,12 +36,6 @@ class Approval extends Model
     public function decider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by');
-    }
-
-    /** Kepala Unit yang menyetujui sebelum diteruskan ke Direksi. */
-    public function endorser(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'endorsed_by');
     }
 
     /** Serah terima: pengajuan supaya proyek berstatus selesai. */
@@ -100,35 +94,6 @@ class Approval extends Model
         });
     }
 
-    /** Pengajuan dari Kepala Unit sendiri, perubahan status selain rencana dan serah terima, serta unit yang belum punya Kepala Unit langsung ke Direksi. */
-    private function needsUnitHead(): bool
-    {
-        return ($this->type !== ApprovalType::Status || $this->isHandover() || $this->isPlan())
-            && ! ($this->requester->role === Role::KepalaUnit && $this->requester->unit_id === $this->project->unit_id)
-            && $this->project->unit->heads->isNotEmpty();
-    }
-
-    public function awaitsUnitHead(): bool
-    {
-        return ! $this->endorsed_by && $this->needsUnitHead();
-    }
-
-    public function decidingRole(): Role
-    {
-        return $this->awaitsUnitHead() ? Role::KepalaUnit : Role::Direksi;
-    }
-
-    /** Persetujuan Kepala Unit masih diteruskan ke Direksi. */
-    public function forwards(): bool
-    {
-        return $this->awaitsUnitHead() && match ($this->type) {
-            ApprovalType::ProyekBaru => true,
-            ApprovalType::Anggaran => (int) $this->new_value > $this->project->budgetLimit(),
-            ApprovalType::Jadwal => Carbon::parse($this->new_value)->gt($this->project->scheduleLimit()),
-            default => false,
-        };
-    }
-
     /** Isi pengajuan dalam satu baris, misalnya "Rp 1.000 menjadi Rp 2.000". */
     public function change(): ?string
     {
@@ -152,7 +117,6 @@ class Approval extends Model
         $name = $this->label();
         $text = match ($step) {
             'ajukan' => "mengajukan $name",
-            'teruskan' => "menyetujui $name dan meneruskannya ke Direksi",
             'setujui' => "menyetujui $name",
             'tolak' => "menolak $name",
             'tarik' => "menarik pengajuan $name",
@@ -166,54 +130,39 @@ class Approval extends Model
         $project->log($by, 'pengajuan', $text, $detail, $at);
 
         $waiting = ucfirst($name).' menunggu keputusan Anda';
-        // Tahap sebelumnya sudah selesai, jadi pemberitahuannya tidak perlu dibaca lagi.
+        // Sudah diputuskan atau ditarik, jadi permintaannya tidak perlu dibaca lagi.
         Notice::where('project_id', $project->id)->whereNull('read_at')
             ->where(fn ($q) => $q->where('title', $waiting)->orWhere('title', 'like', $this->reminderTitle().'%'))->update(['read_at' => $at ?? now()]);
 
         $send = fn (iterable $to, string $title, string $url) => Notice::send($to, $by, 'pengajuan', $title, $detail, $url, $project, $at);
-        $heads = $project->unit->heads;
-        if ($step === 'ajukan' && $this->needsUnitHead()) {
+        $heads = User::heads()->pluck('id');
+        if ($step === 'ajukan') {
             $send($heads, $waiting, '/persetujuan');
-        } elseif ($step === 'ajukan' || $step === 'teruskan') {
-            $send(User::where('role', Role::Direksi)->pluck('id'), $waiting, '/persetujuan');
-            if ($step === 'ajukan') {
-                // Tidak ikut memutuskan, tetapi perlu tahu apa yang terjadi di unitnya.
-                $send($heads, ucfirst($name)." diajukan: $project->name", "/proyek/$project->id");
-            }
-        }
-        if ($step === 'teruskan') {
-            $send([$this->requested_by], ucfirst($name).' disetujui Kepala Unit, menunggu Direksi', '/persetujuan');
         }
         if ($step === 'setujui' || $step === 'tolak') {
             // Tenggat dan status baru juga menyangkut seluruh tim. Saat proyek dimulai, tim mendapat kabar tugasnya sendiri.
             $team = $step === 'setujui' && ! $this->isPlan() && in_array($this->type, [ApprovalType::Jadwal, ApprovalType::Status], true) ? $project->members->modelKeys() : [];
-            $send([$this->requested_by, $project->manager_id, ...$heads->modelKeys(), ...$team], ucfirst($name).($step === 'setujui' ? ' disetujui' : ' ditolak'), "/proyek/$project->id");
+            // Proyek buatan Kepala ICT disetujui saat dibuat, jadi bagi manajernya kabar itu berarti penugasan.
+            $title = $this->type === ApprovalType::ProyekBaru && $this->requested_by === $by->id ? "Anda sekarang mengelola $project->name" : ucfirst($name).($step === 'setujui' ? ' disetujui' : ' ditolak');
+            $send([$this->requested_by, $project->manager_id, ...$heads, ...$team], $title, "/proyek/$project->id");
         }
     }
 
     /** Jumlah pengajuan yang menunggu keputusan pengguna ini. */
     public static function countFor(User $user): int
     {
-        if (! in_array($user->role, [Role::Direksi, Role::KepalaUnit], true)) {
-            return 0;
-        }
-
-        return self::where('status', ApprovalStatus::Menunggu)
-            ->whereIn('project_id', Project::visibleTo($user)->select('id'))->with(['requester', 'project.unit.heads'])->get()
-            ->filter(fn (self $a) => $user->can('decide', $a))->count();
+        return $user->role === Role::KepalaIct ? self::where('status', ApprovalStatus::Menunggu)->count() : 0;
     }
 
     /** Mengunci pengajuan dan memastikan belum diputuskan orang lain sejak halaman dibuka. */
     private function lockWaiting(): void
     {
-        $current = self::whereKey($this->id)->lockForUpdate()->firstOrFail();
-        // Tahapnya juga dibandingkan, supaya dua Kepala Unit tidak bersama-sama melewati Direksi.
-        if ($current->status !== ApprovalStatus::Menunggu || $current->endorsed_by !== $this->endorsed_by) {
+        if (self::whereKey($this->id)->lockForUpdate()->firstOrFail()->status !== ApprovalStatus::Menunggu) {
             throw ValidationException::withMessages(['approval' => 'Pengajuan ini sudah diputuskan atau ditarik.']);
         }
     }
 
-    /** Menyimpan keputusan beserta akibatnya sekaligus. Tiap tahap hanya bisa diputuskan satu kali. */
+    /** Menyimpan keputusan beserta akibatnya sekaligus. Hanya bisa diputuskan satu kali. */
     public function decide(User $by, bool $approve, ?string $note): void
     {
         DB::transaction(function () use ($by, $approve, $note) {
@@ -239,12 +188,6 @@ class Approval extends Model
             }
             if ($approve && $this->isHandover() && ($problem = $project->status === ProjectStatus::Berjalan ? $project->closingProblem() : 'Proyek ini sedang tidak berjalan.')) {
                 throw ValidationException::withMessages(['approval' => $problem]);
-            }
-            if ($approve && $this->forwards()) {
-                $this->update(['endorsed_by' => $by->id, 'endorsed_at' => now()]);
-                $this->record('teruskan', $by);
-
-                return;
             }
 
             $this->update([
@@ -296,9 +239,6 @@ class Approval extends Model
                     Notice::send([$id], $by, 'tugas', "Proyek dimulai: $project->name", "{$tasks->count()} tugas untuk Anda, yang pertama mulai {$tasks->min('start_date')->translatedFormat('j M Y')}", '/tugas', $project);
                 }
             }
-        }
-        if ($status === ProjectStatus::Selesai) {
-            Notice::send(User::where('role', Role::Direksi)->pluck('id'), $by, 'status', "Proyek selesai: $project->name", "Serah terima disetujui $by->name", "/proyek/$project->id", $project);
         }
         if ($status === ProjectStatus::Dibatalkan) {
             $project->approvals()->where('status', ApprovalStatus::Menunggu)

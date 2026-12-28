@@ -6,37 +6,36 @@
 
 | | |
 | --- | --- |
-| **Nama Produk** | ProjectX – Web Manajemen Proyek Kalla Group |
-| **Versi Dokumen** | v0.1 (Draft Sementara) |
+| **Nama Produk** | ProjectX – Web Manajemen Proyek Departemen ICT Kalla |
+| **Versi Dokumen** | v0.2 (Draft Sementara) |
 | **Disusun oleh** | Belum ditentukan, lihat Bab 12 (Pengembang) |
-| **Untuk** | Kalla Group (Klien) |
-| **Tanggal** | 24 Desember 2026 |
-| **Dokumen Terkait** | [Spesifikasi Desain ProjectX – 24 Desember 2026](superpowers/specs/2026-12-24-projectx-design.md) |
+| **Untuk** | Departemen ICT Kalla (Klien) |
+| **Tanggal** | 28 Desember 2026 |
+| **Dokumen Terkait** | [Spesifikasi Desain ProjectX – 24 Desember 2026](superpowers/specs/2026-12-24-projectx-design.md), [Perubahan lingkup ke Departemen ICT – 28 Desember 2026](superpowers/specs/2026-12-28-lingkup-ict-design.md) |
 
 ---
 
 # 1. Ringkasan Produk (Overview)
 
-Kalla Group menjalankan berbagai jenis proyek di banyak unit bisnis dan departemen. Saat ini timeline proyek dan tugas setiap individu di dalamnya sulit diketahui. Akibatnya pimpinan sulit memantau perkembangan, tugas tidak terlacak, persetujuan berjalan lambat, dan dokumen proyek tercecer.
+Departemen ICT Kalla mengerjakan sistem dan infrastruktur untuk banyak unit bisnis. Saat ini timeline proyek dan tugas setiap individu di dalamnya sulit diketahui. Akibatnya Kepala ICT sulit memantau perkembangan, tugas tidak terlacak, persetujuan berjalan lambat, dokumen proyek tercecer, dan unit yang akan memakai hasilnya tidak tahu sudah sampai mana.
 
-ProjectX adalah aplikasi web yang memusatkan pengelolaan proyek seluruh grup dalam satu tempat. Aplikasi ini mencakup ringkasan untuk pimpinan, timeline proyek, tugas per individu, tim, kalender meeting dan event, persetujuan, dokumen, serta feedback. Siklus yang ditangani dimulai dari pengajuan proyek baru sampai proyek selesai. Tahap pertama berupa demo yang berfungsi penuh untuk direksi, sebagai dasar keputusan apakah ProjectX dilanjutkan.
+ProjectX adalah aplikasi web yang memusatkan pengelolaan proyek ICT dalam satu tempat. Aplikasi ini mencakup ringkasan untuk pimpinan, timeline proyek, tugas per individu, tim, kalender meeting dan event, persetujuan, dokumen, serta feedback. Siklus yang ditangani dimulai dari pengajuan proyek baru sampai serah terima. Unit bisnis masuk sebagai pengguna: mereka melihat proyek yang dibuat untuk unitnya dan memberi feedback. Tahap pertama berupa demo yang berfungsi penuh, sebagai dasar keputusan apakah ProjectX dilanjutkan.
 
 # 2. Tujuan & Sasaran (Goals)
 
-- Memusatkan informasi proyek dari seluruh unit bisnis dan departemen Kalla Group dalam satu sistem.
-- Memberikan transparansi kepada pimpinan mengenai proyek yang terlambat, berisiko, atau melebihi anggaran.
+- Memusatkan informasi semua proyek ICT dalam satu sistem.
+- Memberikan transparansi kepada Kepala ICT dan unit pengguna mengenai proyek yang terlambat, berisiko, atau melebihi anggaran.
 - Memperjelas siapa mengerjakan apa dan kapan tenggatnya, di setiap proyek.
 - Mempercepat persetujuan proyek baru serta perubahan jadwal, anggaran, dan status proyek.
 - Mengurangi dokumen proyek yang tercecer.
-- Menyediakan dasar bagi direksi untuk memutuskan kelanjutan ProjectX.
+- Menyediakan dasar untuk memutuskan kelanjutan ProjectX.
 
 # 3. Pengguna & Peran (Users & Roles)
 
-- **Direksi :** melihat semua proyek di seluruh unit, memberi feedback, mengambil keputusan akhir atas proyek baru, memutuskan perubahan status proyek dan perubahan anggaran di atas batas, serta membuat acara umum.
-- **Kepala Unit :** melihat proyek di unitnya, mengajukan proyek baru, memeriksa proyek baru dari Manajer Proyek, memutuskan perubahan jadwal dan anggaran, mengganti Manajer Proyek, membuat acara, dan memberi feedback.
-- **Manajer Proyek :** mengelola tugas, tim, dokumen, anggaran, risiko, dan acara pada proyeknya, menindaklanjuti feedback, serta mengajukan proyek baru dan perubahan jadwal, anggaran, atau status proyek.
-- **Anggota :** melihat proyek yang diikuti, memperbarui status tugasnya sendiri, dan memberi feedback.
-- **Pemantau :** melihat progres semua proyek dan memberi feedback, tanpa hak mengubah data lain.
+- **Kepala ICT :** melihat semua proyek, memutuskan semua pengajuan (proyek baru, rencana, jadwal, anggaran, status, dan serah terima), membuat proyek dan memilih manajernya, mengganti Manajer Proyek, membuat acara, dan memberi feedback.
+- **Manajer Proyek :** staf ICT yang mengelola tugas, tim, dokumen, anggaran, risiko, dan acara pada proyeknya, menindaklanjuti feedback, serta mengajukan proyek baru dan perubahan jadwal, anggaran, atau status proyek.
+- **Anggota :** staf ICT yang mengerjakan tugas. Melihat proyek yang diikuti, memperbarui status tugasnya sendiri, dan memberi feedback.
+- **Pengguna :** wakil unit bisnis yang akan memakai hasil proyek. Melihat proyek untuk unitnya dan proyek untuk semua unit, serta memberi feedback, tanpa hak mengubah data lain.
 
 Izin **Pengelola akun** terpisah dari peran dan bisa diberikan kepada siapa pun, misalnya staf ICT.
 
@@ -44,9 +43,9 @@ Izin **Pengelola akun** terpisah dari peran dan bisa diberikan kepada siapa pun,
 
 ## 4.1 Termasuk (MVP)
 
-- Login dan hak akses berdasarkan lima peran.
+- Login dan hak akses berdasarkan empat peran.
 - Pengelolaan akun dan unit.
-- Ringkasan kondisi semua proyek per unit.
+- Ringkasan kondisi semua proyek per unit pengguna.
 - Pengelolaan proyek, timeline, dan tugas per individu.
 - Pengelolaan tim proyek.
 - Kalender yang memuat meeting, event, dan tenggat tugas.
@@ -58,7 +57,7 @@ Izin **Pengelola akun** terpisah dari peran dan bisa diberikan kepada siapa pun,
 - Halaman detail tugas dengan unggah bukti, dokumen terkait, catatan, dan riwayat.
 - Feedback pada proyek.
 - Notifikasi di dalam aplikasi.
-- Laporan siap cetak per proyek dan rekap unit.
+- Laporan siap cetak per proyek dan rekap per unit pengguna.
 - Notulen meeting dan tindak lanjutnya menjadi tugas.
 - Riwayat perubahan proyek.
 - Rincian anggaran per kategori, pencatatan pengeluaran, dan kurva-S.
@@ -72,7 +71,7 @@ Notifikasi lewat email atau WhatsApp, SSO, aplikasi ponsel, dan integrasi kalend
 
 # 5. Asumsi & Batasan (Assumptions & Constraints)
 
-- **Batasan:** tahap ini adalah demo untuk direksi dan diminta siap secepatnya.
+- **Batasan:** tahap ini adalah demo dan diminta siap secepatnya.
 - **Batasan:** nama unit memakai unit asli, sedangkan proyek, orang, dan angka seluruhnya fiktif dan diberi label "Data contoh".
 - **Batasan:** aplikasi memakai database dan login sungguhan, sesuai pilihan klien.
 - **Batasan:** aplikasi dibangun dengan Laravel, React, dan MySQL, sesuai pilihan klien.
@@ -114,7 +113,7 @@ Notifikasi lewat email atau WhatsApp, SSO, aplikasi ponsel, dan integrasi kalend
 
 | **ID** | **Kebutuhan Fungsional** | **Prioritas** |
 | --- | --- | --- |
-| **PRJ-1** | Pengguna dapat melihat daftar proyek sesuai hak aksesnya. | **Wajib** |
+| **PRJ-1** | Setiap orang dapat melihat daftar proyek sesuai hak aksesnya. | **Wajib** |
 | **PRJ-2** | Pengguna dapat menyaring proyek berdasarkan unit, sektor, dan kondisi. | **Penting** |
 | **PRJ-3** | Sistem menampilkan kondisi, progres, jadwal, anggaran, realisasi, dan manajer pada detail proyek. | **Wajib** |
 | **PRJ-4** | Sistem menampilkan timeline tugas per tahap dengan penanggung jawab, garis hari ini, dan tenggat proyek. | **Wajib** |
@@ -122,20 +121,22 @@ Notifikasi lewat email atau WhatsApp, SSO, aplikasi ponsel, dan integrasi kalend
 | **PRJ-6** | Sistem menandai proyek terlambat bila tenggat proyek atau tenggat rencana salah satu tugas yang belum selesai sudah lewat. Menggeser tenggat tugas tidak menghapus keterlambatan. Tenggat rencana hanya berubah lewat perubahan jadwal yang disetujui. | **Wajib** |
 | **PRJ-7** | Sistem menandai proyek berisiko bila tidak terlambat tetapi memiliki tugas terhambat, atau berjalan tanpa tugas. | **Wajib** |
 | **PRJ-8** | Sistem memperbarui realisasi anggaran setiap kali pengeluaran dicatat, diubah, atau dihapus. | **Penting** |
-| **PRJ-9** | Manajer Proyek mengajukan serah terima untuk menutup proyek, dan Kepala Unit yang memutuskan (Direksi bila unitnya belum punya Kepala Unit). Syaratnya semua tugas selesai dan sudah diperiksa, risiko ditutup, feedback dijawab, dan tidak ada pengajuan lain. Biaya akhir dan jumlah tugas tanpa bukti ikut ditampilkan. | **Penting** |
+| **PRJ-9** | Manajer Proyek mengajukan serah terima untuk menutup proyek, dan Kepala ICT yang memutuskan. Syaratnya semua tugas selesai dan sudah diperiksa, risiko ditutup, feedback dijawab, dan tidak ada pengajuan lain. Biaya akhir dan jumlah tugas tanpa bukti ikut ditampilkan. | **Penting** |
 | **PRJ-10** | Sistem menampilkan kondisi, angka utama, timeline per tahap, kurva-S, rincian anggaran, tugas, meeting, tim, risiko, feedback, dokumen, dan riwayat proyek dalam satu halaman ringkasan. | **Wajib** |
 | **PRJ-11** | Pengguna dapat membuka halaman detail untuk timeline, tugas, meeting, tim, anggaran, risiko, dokumen, feedback, dan riwayat dari ringkasan proyek. | **Wajib** |
 | **PRJ-12** | Sistem menampilkan daftar proyek sebagai kartu berisi kondisi, progres, tiga tugas terdekat, tim, meeting berikutnya, anggaran, dan tindak lanjut. Pengguna dapat beralih ke tampilan tabel. | **Penting** |
 | **PRJ-13** | Sistem menampilkan batang progres tugas yang terpotong per tugas. Warna potongan mengikuti keadaan tugas, dan saat disorot potongan menampilkan nama, tahap, keadaan, dan tenggat tugas itu. | **Penting** |
-| **PRJ-14** | Kepala Unit dapat mengganti Manajer Proyek pada proyek di unitnya. Manajer sebelumnya tetap menjadi anggota tim. | **Wajib** |
+| **PRJ-14** | Kepala ICT dapat mengganti Manajer Proyek. Manajer sebelumnya tetap menjadi anggota tim. | **Wajib** |
 | **PRJ-15** | Selama proyek ditunda, selesai, atau dibatalkan, tugas, tim, meeting, dokumen, risiko, dan pengeluarannya tidak dapat diubah. Tenggat tidak ikut bergeser, tetapi tenggat baru bisa ikut diajukan saat proyek dilanjutkan. | **Wajib** |
 | **PRJ-16** | Sistem mencatat riwayat proyek: siapa mengubah apa dan kapan, untuk pengajuan, status, anggaran, risiko, tugas, meeting, tim, dokumen, dan feedback. Riwayat dapat disaring per jenis dan tidak dapat diubah lewat aplikasi. | **Wajib** |
-| **PRJ-17** | Manajer Proyek dan Kepala Unit dapat memilih template saat mengajukan proyek. Setelah disetujui, tugas, pembagian anggaran, dan risikonya dibuat otomatis, dan jadwalnya menyesuaikan lama proyek. | **Wajib** |
-| **PRJ-18** | Manajer Proyek dan Kepala Unit dapat menyimpan susunan proyek sebagai template untuk unitnya. Orang, status, dan nilai rupiah tidak ikut disimpan. | **Penting** |
+| **PRJ-17** | Manajer Proyek dan Kepala ICT dapat memilih template saat mengajukan proyek. Setelah disetujui, tugas, pembagian anggaran, dan risikonya dibuat otomatis, dan jadwalnya menyesuaikan lama proyek. | **Wajib** |
+| **PRJ-18** | Manajer Proyek dan Kepala ICT dapat menyimpan susunan proyek sebagai template. Orang, status, dan nilai rupiah tidak ikut disimpan. | **Penting** |
 | **PRJ-19** | Manajer Proyek dapat memakai template pada proyek yang disiapkan atau berjalan dan belum punya tugas. | **Penting** |
-| **PRJ-20** | Template unit hanya terlihat oleh unit itu, dan hanya bisa dihapus pembuatnya atau Kepala Unit. Template bawaan tersedia untuk semua unit dan tidak bisa dihapus. | **Wajib** |
+| **PRJ-20** | Semua template dipakai bersama. Template yang disimpan dari proyek hanya bisa dihapus pembuatnya atau Kepala ICT. Template bawaan tidak bisa dihapus. | **Wajib** |
 | **PRJ-21** | Proyek baru yang disetujui masuk masa persiapan. Tugas, tim, rincian anggaran, risiko, meeting, dan dokumennya bisa disusun, tetapi status tugas dan pengeluaran belum bisa dicatat, dan tugasnya belum muncul di halaman Tugas. | **Wajib** |
-| **PRJ-22** | Manajer Proyek mengajukan rencananya, dan Kepala Unit memutuskan apakah proyek mulai berjalan. Rencana ditolak sistem bila belum ada tugas atau ada tugas yang sudah lewat tenggat. Sejak disetujui, tenggat rencana dikunci dan penanggung jawab diberi tahu. | **Wajib** |
+| **PRJ-22** | Manajer Proyek mengajukan rencananya, dan Kepala ICT memutuskan apakah proyek mulai berjalan. Rencana ditolak sistem bila belum ada tugas atau ada tugas yang sudah lewat tenggat. Sejak disetujui, tenggat rencana dikunci dan penanggung jawab diberi tahu. | **Wajib** |
+| **PRJ-23** | Setiap proyek memiliki unit pengguna, yaitu satu unit atau semua unit. Unit ini menentukan Pengguna mana yang bisa melihat proyeknya. | **Wajib** |
+| **PRJ-24** | Pengguna baru bisa melihat proyek setelah proyek itu disetujui. Usulan yang masih menunggu, ditolak, atau ditarik hanya terlihat oleh Departemen ICT. | **Wajib** |
 
 ## 6.4 Manajer Proyek & Anggota — Manajemen Tugas
 
@@ -151,7 +152,7 @@ Notifikasi lewat email atau WhatsApp, SSO, aplikasi ponsel, dan integrasi kalend
 | **TGS-8** | Setiap tugas memiliki halaman detail yang bisa dibuka dari semua daftar tugas, berisi deskripsi, status, tenggat, penanggung jawab, dan tugas lain di tahap yang sama. | **Wajib** |
 | **TGS-9** | Penanggung jawab dan Manajer Proyek dapat mengunggah bukti berupa foto, PDF, Word, Excel, atau PowerPoint, paling besar 10 MB per berkas dan 5 berkas sekali unggah. | **Wajib** |
 | **TGS-10** | Bukti hanya bisa dibuka oleh pengguna yang boleh melihat proyeknya, dan hanya bisa dihapus oleh pengunggahnya atau Manajer Proyek. | **Wajib** |
-| **TGS-11** | Semua yang dapat melihat proyek dapat menulis catatan pada tugas. | **Penting** |
+| **TGS-11** | Orang ICT yang dapat melihat proyek dapat menulis catatan pada tugas. Pengguna menyampaikan pendapatnya lewat feedback proyek. | **Penting** |
 | **TGS-12** | Sistem mencatat riwayat tugas: perubahan status, bukti yang diunggah atau dihapus, serta perubahan penanggung jawab dan jadwal. | **Penting** |
 | **TGS-13** | Manajer Proyek dapat menentukan tugas lain yang harus selesai lebih dulu. Sistem menolak tugas yang saling menunggu. | **Wajib** |
 | **TGS-14** | Tugas yang masih menunggu tidak dapat ditandai "Berjalan" atau "Selesai". | **Wajib** |
@@ -183,32 +184,32 @@ Notifikasi lewat email atau WhatsApp, SSO, aplikasi ponsel, dan integrasi kalend
 | **ID** | **Kebutuhan Fungsional** | **Prioritas** |
 | --- | --- | --- |
 | **KAL-1** | Sistem menampilkan meeting, event, dan tenggat tugas dalam kalender bulanan. | **Wajib** |
-| **KAL-2** | Direksi, Kepala Unit, dan Manajer Proyek dapat membuat meeting atau event sesuai kewenangannya. | **Wajib** |
+| **KAL-2** | Kepala ICT dan Manajer Proyek dapat membuat meeting atau event sesuai kewenangannya. Acara umum hanya tampil bagi Departemen ICT dan pesertanya. | **Wajib** |
 | **KAL-3** | Setiap acara memuat judul, jenis, waktu, lokasi, dan peserta. | **Wajib** |
 | **KAL-4** | Setiap proyek memiliki jadwal meeting sendiri berisi yang akan datang dan yang sudah lewat. | **Wajib** |
-| **KAL-5** | Manajer Proyek dan Kepala Unit dapat menjadwalkan meeting langsung dari halaman proyek, dan meeting itu juga tampil di kalender. | **Wajib** |
+| **KAL-5** | Manajer Proyek dan Kepala ICT dapat menjadwalkan meeting langsung dari halaman proyek, dan meeting itu juga tampil di kalender. | **Wajib** |
 | **KAL-6** | Pembuat acara dapat mengubah judul, waktu, lokasi, dan peserta, atau menghapusnya. Acara proyek hanya bisa diubah atau dihapus selama proyek berjalan. Bila pembuatnya tidak lagi boleh menjadwalkan di proyek itu, manajer yang sekarang mengambil alih acaranya. | **Wajib** |
-| **KAL-7** | Manajer Proyek dan Kepala Unit dapat menulis notulen meeting proyek sejak meeting dimulai, berisi ringkasan pembahasan dan daftar keputusan. Bila orang lain sudah menyimpan lebih dulu, sistem menolak tulisan yang akan menimpanya. | **Wajib** |
+| **KAL-7** | Manajer Proyek dan Kepala ICT dapat menulis notulen meeting proyek sejak meeting dimulai, berisi ringkasan pembahasan dan daftar keputusan. Bila orang lain sudah menyimpan lebih dulu, sistem menolak tulisan yang akan menimpanya. | **Wajib** |
 | **KAL-8** | Manajer Proyek dapat menjadikan keputusan meeting sebagai tugas dengan penanggung jawab dan tenggat. Halaman meeting menampilkan status tugas dari tiap keputusan. | **Wajib** |
 | **KAL-9** | Meeting yang sudah memiliki notulen tidak dapat dihapus. | **Penting** |
 
-## 6.7 Direksi & Kepala Unit — Persetujuan
+## 6.7 Kepala ICT — Persetujuan
 
 | **ID** | **Kebutuhan Fungsional** | **Prioritas** |
 | --- | --- | --- |
-| **APR-1** | Kepala Unit dan Manajer Proyek dapat mengajukan proyek baru. | **Wajib** |
-| **APR-2** | Proyek baru dari Manajer Proyek diputuskan Kepala Unit lebih dulu, lalu Direksi. Proyek baru dari Kepala Unit langsung ke Direksi. Bila unitnya belum punya Kepala Unit, semua pengajuannya langsung ke Direksi. | **Wajib** |
+| **APR-1** | Kepala ICT dan Manajer Proyek dapat mengajukan proyek baru. | **Wajib** |
+| **APR-2** | Semua pengajuan diputuskan Kepala ICT dalam satu tahap. Proyek yang dibuat Kepala ICT langsung disetujui dan masuk masa persiapan. | **Wajib** |
 | **APR-3** | Manajer Proyek dapat mengajukan perubahan jadwal, anggaran, atau status proyek disertai alasan. | **Wajib** |
-| **APR-4** | Kepala Unit dapat menyetujui atau menolak perubahan jadwal di unitnya. Bila tenggat baru lebih dari 10% lama proyek setelah tenggat awal, Direksi mengambil keputusan akhir. Batas dihitung dari tenggat awal, dan persentasenya dapat diatur. Perubahan jadwal dan anggaran hanya bisa disetujui selama proyek disiapkan atau berjalan. | **Wajib** |
+| **APR-4** | Kepala ICT dapat menyetujui atau menolak perubahan jadwal. Perubahan jadwal dan anggaran hanya bisa disetujui selama proyek disiapkan atau berjalan. | **Wajib** |
 | **APR-5** | Sistem memperbarui jadwal proyek dan tugas yang belum selesai segera setelah perubahan jadwal disetujui. | **Wajib** |
 | **APR-6** | Sistem mewajibkan catatan pada setiap penolakan. | **Wajib** |
 | **APR-7** | Sistem menampilkan riwayat pengajuan beserta nilai lama, nilai baru, pemutus, dan waktunya. | **Wajib** |
-| **APR-8** | Perubahan anggaran diputuskan Kepala Unit. Bila anggaran baru lebih dari 10% di atas anggaran awal proyek, Direksi mengambil keputusan akhir. Batas dihitung dari anggaran awal, sehingga beberapa kenaikan kecil tetap terjumlah, dan persentasenya dapat diatur. | **Wajib** |
+| **APR-8** | Kepala ICT dapat menyetujui atau menolak perubahan anggaran. | **Wajib** |
 | **APR-9** | Sistem menolak anggaran baru yang lebih kecil dari realisasi. | **Wajib** |
-| **APR-10** | Pengaju tidak dapat memutuskan pengajuannya sendiri. Bila pengajunya Kepala Unit, Direksi yang memutuskan. | **Wajib** |
+| **APR-10** | Pemutus dan waktu keputusan selalu tercatat. Proyek yang langsung disetujui karena dibuat Kepala ICT tidak dihitung dalam rata-rata lama persetujuan. | **Wajib** |
 | **APR-11** | Pengaju dapat menarik pengajuan yang belum diputuskan. | **Wajib** |
 | **APR-12** | Proyek baru yang ditolak atau ditarik dapat diperbaiki dan diajukan ulang. Catatan penolakan terlihat di halaman proyek. | **Wajib** |
-| **APR-13** | Direksi memutuskan pengajuan untuk menunda, melanjutkan, membatalkan, atau membuka lagi proyek. Saat melanjutkan, tenggat baru bisa ikut diajukan. Bila proyek dibatalkan, pengajuan lain yang masih menunggu ikut ditarik. | **Wajib** |
+| **APR-13** | Kepala ICT memutuskan pengajuan untuk menunda, melanjutkan, membatalkan, atau membuka lagi proyek. Saat melanjutkan, tenggat baru bisa ikut diajukan. Bila proyek dibatalkan, pengajuan lain yang masih menunggu ikut ditarik. | **Wajib** |
 | **APR-14** | Sistem menampilkan realisasi, progres, dan lama menunggu pada setiap pengajuan yang perlu diputuskan. | **Penting** |
 | **APR-15** | Sistem menolak persetujuan proyek baru yang tenggatnya sudah lewat selama menunggu. | **Penting** |
 
@@ -229,28 +230,28 @@ Notifikasi lewat email atau WhatsApp, SSO, aplikasi ponsel, dan integrasi kalend
 | **FDB-2** | Sistem menampilkan feedback beserta penulis, peran, dan waktunya, dengan yang terbaru di atas. | **Wajib** |
 | **FDB-3** | Manajer Proyek dapat menandai feedback sudah ditindaklanjuti dengan jawaban singkat. Sistem menampilkan jumlah feedback yang belum ditindaklanjuti. | **Wajib** |
 
-## 6.10 Direksi — Mode Demo
+## 6.10 Kepala ICT — Mode Demo
 
 | **ID** | **Kebutuhan Fungsional** | **Prioritas** |
 | --- | --- | --- |
 | **DEMO-1** | Sistem menampilkan label "Data contoh" di setiap layar. | **Wajib** |
-| **DEMO-2** | Direksi dapat mengembalikan data contoh ke kondisi awal saat mode demo aktif. | **Penting** |
+| **DEMO-2** | Kepala ICT dapat mengembalikan data contoh ke kondisi awal saat mode demo aktif. | **Penting** |
 
 ## 6.11 Semua Peran — Notifikasi
 
 | **ID** | **Kebutuhan Fungsional** | **Prioritas** |
 | --- | --- | --- |
-| **NTF-1** | Sistem memberi tahu pemutus saat ada pengajuan yang menunggu, mengingatkannya setiap 3 hari selama belum diputuskan, dan memberi tahu pengaju saat pengajuannya diputuskan. Kepala Unit juga dikabari tentang pengajuan status dan keputusan Direksi di unitnya. | **Wajib** |
+| **NTF-1** | Sistem memberi tahu pemutus saat ada pengajuan yang menunggu, mengingatkannya setiap 3 hari selama belum diputuskan, dan memberi tahu pengaju saat pengajuannya diputuskan. | **Wajib** |
 | **NTF-2** | Sistem memberi tahu penanggung jawab tentang tugas baru, tugas yang tenggatnya paling lama dua hari lagi, dan tugas yang lewat tenggat. Pengingat tenggat ditandai sudah dibaca saat tugasnya selesai. | **Wajib** |
 | **NTF-3** | Sistem memberi tahu pengguna yang bersangkutan tentang undangan dan perubahan meeting, notulen, tugas terhambat, catatan tugas, perubahan tim, dan feedback. | **Penting** |
 | **NTF-4** | Sistem menampilkan jumlah notifikasi yang belum dibaca di menu. Pengguna dapat membuka halaman terkait dari notifikasi dan menandai semuanya sudah dibaca. | **Wajib** |
 | **NTF-5** | Sistem memberi tahu penanggung jawab saat tugasnya diubah jadwalnya, dialihkan, dikembalikan, dibuka lagi, atau dihapus. | **Wajib** |
 | **NTF-6** | Sistem memberi tahu Manajer Proyek saat tugas timnya selesai, terhambat, tidak lagi terhambat, atau lewat tenggat. | **Wajib** |
 | **NTF-7** | Catatan tugas dikabarkan kepada penanggung jawab, Manajer Proyek, dan semua yang pernah menulis catatan di tugas itu. | **Penting** |
-| **NTF-8** | Tugas yang terhambat 3 hari dikabarkan ke Kepala Unit, dan yang terhambat 7 hari ke Direksi. Lama harinya dapat diatur. | **Wajib** |
-| **NTF-9** | Sistem memberi tahu Manajer Proyek dan Kepala Unit saat anggaran terpakai mencapai 90%, dan juga Direksi saat anggaran terlewati. Pengeluarannya tetap tercatat. | **Wajib** |
+| **NTF-8** | Tugas yang terhambat 3 hari dikabarkan ke Kepala ICT. Lama harinya dapat diatur. | **Wajib** |
+| **NTF-9** | Sistem memberi tahu Manajer Proyek dan Kepala ICT saat anggaran terpakai mencapai 90% dan saat anggaran terlewati. Pengeluarannya tetap tercatat. | **Wajib** |
 | **NTF-10** | Sistem memberi tahu penanggung jawab saat orang lain mengubah status tugasnya, dan mengingatkannya setiap 7 hari bila tugas yang berjalan tidak dikabarkan. | **Penting** |
-| **NTF-11** | Direksi diberi tahu saat proyek selesai diserahterimakan. | **Penting** |
+| **NTF-11** | Kepala ICT dan tim proyek diberi tahu saat proyek selesai diserahterimakan. | **Penting** |
 
 ## 6.12 Semua Peran — Laporan
 
@@ -296,7 +297,7 @@ Notifikasi lewat email atau WhatsApp, SSO, aplikasi ponsel, dan integrasi kalend
 | **KIN-1** | Sistem menampilkan empat KPI dibanding targetnya: tugas selesai tepat waktu, tugas selesai dibanding rencana, proyek sesuai anggaran, dan rata-rata lama persetujuan. Tenggat tugas yang sudah selesai tidak bisa diubah, supaya ketepatan waktunya tetap. | **Wajib** |
 | **KIN-2** | Tugas yang lewat tenggat dan belum selesai dihitung tidak tepat waktu. KPI tanpa data tidak dinilai. | **Wajib** |
 | **KIN-3** | Sistem menampilkan tren tugas tepat waktu selama 6 bulan terakhir, menurut bulan tenggatnya. | **Penting** |
-| **KIN-4** | Sistem menampilkan kinerja per unit, atau per proyek bila hanya satu unit, dengan yang terjauh dari target lebih dulu, beserta proyek penyebabnya. | **Wajib** |
+| **KIN-4** | Sistem menampilkan kinerja proyek per unit pengguna, atau per proyek bila hanya satu unit, dengan yang terjauh dari target lebih dulu, beserta proyek penyebabnya. | **Wajib** |
 | **KIN-5** | Data mengikuti proyek yang boleh dilihat pengguna dan dapat disaring menurut unit atau sektor. Tidak ada penilaian per orang. | **Wajib** |
 | **KIN-6** | Pengguna dapat mencoba target lain di layar untuk melihat unit mana yang tercapai. Percobaan ini tidak mengubah target resmi dan tidak tersimpan. | **Penting** |
 
@@ -304,12 +305,12 @@ Notifikasi lewat email atau WhatsApp, SSO, aplikasi ponsel, dan integrasi kalend
 
 | **ID** | **Kebutuhan Fungsional** | **Prioritas** |
 | --- | --- | --- |
-| **AKN-1** | Pengelola akun dapat menambah akun serta mengubah nama, email, peran, dan unitnya. Izin mengelola akun terpisah dari peran. | **Wajib** |
+| **AKN-1** | Pengelola akun dapat menambah akun serta mengubah nama, email, dan peran. Unit hanya diisi untuk peran Pengguna. Izin mengelola akun terpisah dari peran. | **Wajib** |
 | **AKN-2** | Sistem membuat kata sandi sementara yang tampil satu kali. Pemiliknya wajib membuat kata sandi sendiri saat pertama kali masuk. | **Wajib** |
 | **AKN-3** | Setiap pengguna dapat mengganti kata sandinya. Perangkat lain yang memakai akun itu langsung keluar. | **Wajib** |
 | **AKN-4** | Pengelola dapat menonaktifkan akun dan mengaktifkannya lagi. Akun nonaktif langsung keluar, tidak bisa dipilih, dan tidak menerima notifikasi, tetapi namanya tetap di riwayat. | **Wajib** |
 | **AKN-5** | Sistem menolak menonaktifkan atau mengganti peran orang yang masih memegang proyek, tugas, atau risiko di proyek yang belum selesai, dan menyebutkan apa yang harus dialihkan. | **Wajib** |
-| **AKN-6** | Pengelola tidak bisa mengubah peran atau izinnya sendiri. Selalu ada minimal satu Direksi dan satu pengelola yang aktif. | **Wajib** |
+| **AKN-6** | Pengelola tidak bisa mengubah peran atau izinnya sendiri. Selalu ada minimal satu Kepala ICT dan satu pengelola yang aktif. | **Wajib** |
 | **AKN-7** | Pengelola dapat menambah dan mengubah unit serta sektornya. Unit yang sudah dipakai tidak bisa dihapus. | **Wajib** |
 | **AKN-8** | Sistem mencatat siapa mengubah akun dan unit, dan kapan. | **Wajib** |
 
@@ -319,27 +320,26 @@ Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use
 
 ## 7.1 Menelusuri Proyek Terlambat
 
-1. Direksi masuk dan melihat proyek berkondisi "Terlambat" di Ringkasan.
-2. Direksi membuka proyek tersebut dan melihat timeline.
-3. Direksi menemukan tugas berstatus "Terhambat" beserta alasan dan penanggung jawabnya.
-4. Direksi menulis feedback pada proyek.
+1. Kepala ICT masuk dan melihat proyek berkondisi "Terlambat" di Ringkasan.
+2. Kepala ICT membuka proyek tersebut dan melihat timeline.
+3. Kepala ICT menemukan tugas berstatus "Terhambat" beserta alasan dan penanggung jawabnya.
+4. Kepala ICT atau Pengguna menulis feedback pada proyek.
 
 ## 7.2 Perubahan Jadwal
 
 1. Manajer Proyek membaca feedback dan mengajukan tenggat baru disertai alasan. Pengajuan berstatus "Menunggu".
-2. Kepala Unit membuka Persetujuan dan membandingkan tenggat lama dengan tenggat baru.
-3. Kepala Unit menyetujui. Bila tenggat barunya masih dalam batas 10% lama proyek setelah tenggat awal, pengajuan berstatus "Disetujui". Bila melewati batas, Direksi mengambil keputusan akhir.
+2. Kepala ICT membuka Persetujuan dan membandingkan tenggat lama dengan tenggat baru.
+3. Kepala ICT menyetujui. Pengajuan berstatus "Disetujui".
 4. Sistem memundurkan tenggat proyek dan tugas yang belum selesai.
-5. Direksi melihat timeline yang sudah diperbarui.
+5. Pengguna melihat timeline yang sudah diperbarui.
 
 ## 7.3 Pengajuan Proyek Baru
 
-1. Manajer Proyek mengisi data proyek, bisa mulai dari template, lalu mengirimkannya. Proyek berstatus "Diajukan".
-2. Kepala Unit memeriksa dan menyetujuinya. Pengajuan diteruskan ke Direksi. Bila pengajunya Kepala Unit, langkah ini dilewati.
-3. Direksi menyetujui. Proyek berstatus "Persiapan".
-4. Bila memakai template, sistem membuat tugas, pembagian anggaran, dan risikonya.
-5. Manajer Proyek menyusun tim, tugas, dan rincian anggaran, lalu mengajukan rencananya.
-6. Kepala Unit menyetujui rencana itu. Proyek berstatus "Berjalan" dan setiap penanggung jawab diberi tahu tugasnya.
+1. Manajer Proyek mengisi data proyek dan unit penggunanya, bisa mulai dari template, lalu mengirimkannya. Proyek berstatus "Diajukan".
+2. Kepala ICT menyetujui. Proyek berstatus "Persiapan" dan mulai terlihat oleh Pengguna. Bila Kepala ICT sendiri yang membuat proyeknya, langkah ini dilewati.
+3. Bila memakai template, sistem membuat tugas, pembagian anggaran, dan risikonya.
+4. Manajer Proyek menyusun tim, tugas, dan rincian anggaran, lalu mengajukan rencananya.
+5. Kepala ICT menyetujui rencana itu. Proyek berstatus "Berjalan" dan setiap penanggung jawab diberi tahu tugasnya.
 
 ## 7.4 Memperbarui Tugas
 
@@ -358,14 +358,13 @@ Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use
 
 ## 7.6 Perubahan Anggaran
 
-1. Manajer Proyek mengajukan anggaran baru disertai alasan. Pengajuan berstatus "Menunggu Kepala Unit".
-2. Kepala Unit menyetujui. Bila anggaran baru masih dalam batas 10% dari anggaran awal, pengajuan berstatus "Disetujui" dan sistem mengganti anggaran proyek.
-3. Bila melewati batas, pengajuan berstatus "Menunggu Direksi" dan anggaran proyek belum berubah sampai Direksi menyetujui.
+1. Manajer Proyek mengajukan anggaran baru disertai alasan. Pengajuan berstatus "Menunggu".
+2. Kepala ICT membandingkan anggaran lama, anggaran baru, dan realisasi, lalu menyetujui. Sistem mengganti anggaran proyek.
 
 ## 7.7 Menunda, Membatalkan, dan Melanjutkan Proyek
 
-1. Manajer Proyek memilih status baru dan menulis alasannya. Pengajuan berstatus "Menunggu Direksi".
-2. Direksi menyetujui. Status proyek berganti, dan selama ditunda atau dibatalkan data proyek hanya bisa dibaca.
+1. Manajer Proyek memilih status baru dan menulis alasannya. Pengajuan berstatus "Menunggu".
+2. Kepala ICT menyetujui. Status proyek berganti, dan selama ditunda atau dibatalkan data proyek hanya bisa dibaca.
 3. Untuk melanjutkan, Manajer Proyek mengajukan status "Berjalan". Tenggat baru bisa ikut diajukan, dan sistem mengusulkannya mundur selama proyek berhenti.
 
 ## 7.8 Menindaklanjuti Feedback
@@ -383,7 +382,7 @@ Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use
 
 ## 7.10 Mencetak Laporan
 
-1. Direksi memilih unit di Ringkasan, atau membiarkannya "Semua unit", lalu memilih "Cetak rekap".
+1. Kepala ICT memilih unit di Ringkasan, atau membiarkannya "Tampilkan semua", lalu memilih "Cetak rekap".
 2. Untuk satu proyek, pengguna memilih "Cetak laporan" di halaman proyek.
 3. Pengguna mencetak laporan atau menyimpannya sebagai PDF.
 
@@ -391,7 +390,7 @@ Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use
 
 1. Manajer Proyek membagi anggaran proyek ke kategori biaya.
 2. Manajer Proyek mencatat setiap pengeluaran. Realisasi proyek langsung bertambah.
-3. Direksi dan Kepala Unit melihat kategori yang melebihi rencana, dan membandingkan biaya dengan progres di kurva-S.
+3. Kepala ICT dan Pengguna melihat kategori yang melebihi rencana, dan membandingkan biaya dengan progres di kurva-S.
 4. Bila anggaran proyek tidak cukup, Manajer Proyek mengajukan perubahan anggaran.
 
 ## 7.12 Melihat Dampak Tugas yang Terlambat
@@ -411,18 +410,18 @@ Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use
 
 1. Manajer Proyek memeriksa hasil setiap tugas, lalu memilih "Terima" atau "Kembalikan".
 2. Setelah semua tugas selesai, Manajer Proyek memilih "Ajukan serah terima". Sistem menunjukkan syarat yang belum terpenuhi.
-3. Kepala Unit melihat biaya akhir, tenggat awal, dan tugas tanpa bukti, lalu memutuskan.
-4. Bila disetujui, proyek berstatus "Selesai" dan Direksi diberi tahu.
+3. Kepala ICT melihat biaya akhir, tenggat awal, dan tugas tanpa bukti, lalu memutuskan.
+4. Bila disetujui, proyek berstatus "Selesai" dan seluruh tim diberi tahu.
 
 # 8. Model Data (High-Level)
 
 | **Entitas** | **Field Utama** | **Keterangan** |
 | --- | --- | --- |
-| **unit** | id, name, sector | Unit bisnis pemilik proyek |
-| **user** | id, name, email, role, unit_id, manages_accounts, must_change_password, disabled_at | Akun pengguna dengan satu peran. disabled_at terisi berarti nonaktif |
+| **unit** | id, name, sector | Unit yang memakai hasil proyek |
+| **user** | id, name, email, role, unit_id, manages_accounts, must_change_password, disabled_at | Akun dengan satu peran. unit_id hanya untuk Pengguna. disabled_at terisi berarti nonaktif |
 | **account_log** | id, user_id, text, detail | Riwayat perubahan akun dan unit |
-| **project** | id, name, description, unit_id, manager_id, status, start_date, end_date, initial_end_date, budget, initial_budget, spent, template_id | Status: diajukan, persiapan, berjalan, ditunda, selesai, ditolak, ditarik, dibatalkan |
-| **project_template** | id, unit_id, created_by, name, description, content | Susunan tugas, persentase anggaran, dan risiko. unit_id kosong untuk template bawaan |
+| **project** | id, name, description, unit_id, manager_id, status, start_date, end_date, initial_end_date, budget, spent, template_id | unit_id unit pengguna, kosong berarti semua unit. Status: diajukan, persiapan, berjalan, ditunda, selesai, ditolak, ditarik, dibatalkan |
+| **project_template** | id, created_by, name, description, content | Susunan tugas, persentase anggaran, dan risiko. created_by kosong untuk template bawaan |
 | **project_member** | project_id, user_id, duty | Keanggotaan tim proyek |
 | **task** | id, project_id, phase, title, description, assignee_id, start_date, due_date, planned_due_date, weight, status, blocked_reason, blocked_at, returned_reason, checked_at, event_id, decision | Satu penanggung jawab per tugas. planned_due_date tenggat rencana, weight lama rencananya dalam hari, checked_at saat hasilnya diterima manajer. event_id dan decision terisi bila tugas berasal dari keputusan meeting |
 | **task_dependency** | task_id, depends_on_id | Tugas yang harus selesai lebih dulu |
@@ -436,7 +435,7 @@ Diagram use case, tabel hak akses, dan alur per peran ada di [use-case.html](use
 | **document_task** | document_id, task_id | Dokumen proyek yang terkait dengan tugas |
 | **event** | id, project_id, type, title, starts_at, ends_at, location, created_by, minutes, decisions, minutes_by, minutes_at | Meeting atau event, project_id kosong untuk acara umum. Notulen hanya untuk meeting proyek |
 | **event_attendee** | event_id, user_id | Peserta acara |
-| **approval** | id, type, project_id, requested_by, reason, old_value, new_value, new_end_date, status, decided_by, note, decided_at, endorsed_by, endorsed_at | Jenis: proyek baru, jadwal, anggaran, status. Status: menunggu, disetujui, ditolak, ditarik |
+| **approval** | id, type, project_id, requested_by, reason, old_value, new_value, new_end_date, status, decided_by, note, decided_at | Jenis: proyek baru, jadwal, anggaran, status. Status: menunggu, disetujui, ditolak, ditarik |
 | **document** | id, project_id, name, kind, url, path, mime, size, added_by | Berkas yang diunggah, atau url ke penyimpanan lain |
 | **feedback** | id, project_id, author_id, body, created_at, reply, handled_by, handled_at | Komentar pada proyek beserta tindak lanjutnya |
 
@@ -469,29 +468,28 @@ Fitur berikut diusulkan pengembang dan belum dibahas rinci dengan klien.
 
 - Siapa nama pengembang yang dicantumkan sebagai penyusun dokumen ini?
 - Apakah Mamuju Energy dan Kerinci Merangin Hidro dipakai sebagai unit terpisah, dan apakah Bumi Logistik Utama sama dengan Kalla Logistics di bagan grup? Enam nama unit awal sudah dikonfirmasi pada 24 Desember 2026.
-- Departemen mana lagi selain ICT yang memiliki proyek sendiri?
-- Apakah Kepala Unit perlu melihat proyek ICT yang dikerjakan untuk unitnya? Saat ini hanya anggota timnya yang bisa.
+- Apakah Pengguna boleh melihat anggaran dan pengeluaran proyek untuk unitnya? Saat ini bisa.
+- Apakah satu proyek perlu dipasangkan ke beberapa unit pengguna? Saat ini satu unit atau semua unit.
+- Apakah unit bisnis perlu mengajukan permintaan proyek sendiri? Saat ini hanya Departemen ICT yang mengajukan.
 - Apakah ProjectX nama final, dan apakah tanda K di KALLA Design System sudah boleh dipakai sebagai logo?
-- Kapan tanggal presentasi kepada direksi? Sejauh ini hanya disebutkan "secepatnya".
-- Apakah pembagian kewenangan persetujuan sudah sesuai aturan Kalla? Berapa batas kenaikan anggaran yang boleh diputuskan Kepala Unit? Angka 10% dari anggaran awal adalah usulan pengembang.
-- Berapa lama kemunduran jadwal yang boleh diputuskan Kepala Unit sendiri? Saat ini 10% dari lama proyek.
-- Siapa yang menerima hasil proyek saat serah terima? Saat ini Kepala Unit dari unit pemilik proyek.
-- Apakah batas waktu kabar sudah tepat? Pengajuan diingatkan setiap 3 hari, tugas terhambat naik ke Kepala Unit setelah 3 hari dan ke Direksi setelah 7 hari, dan tugas berjalan dimintakan kabar setiap 7 hari.
+- Kapan tanggal presentasi? Sejauh ini hanya disebutkan "secepatnya".
+- Siapa yang menggantikan Kepala ICT memutuskan pengajuan saat ia berhalangan? Saat ini bisa ada lebih dari satu akun Kepala ICT.
+- Siapa yang menerima hasil proyek saat serah terima? Saat ini Kepala ICT, bukan unit penggunanya.
+- Apakah batas waktu kabar sudah tepat? Pengajuan diingatkan setiap 3 hari, tugas terhambat dikabarkan ke Kepala ICT setelah 3 hari, dan tugas berjalan dimintakan kabar setiap 7 hari.
 - Bagaimana format rincian biaya yang dipakai Kalla saat ini, dan apakah tujuh kategori di Bab 6.13 sudah cukup? Apakah pengeluaran perlu disetujui sebelum dicatat?
-- Apakah semua peran boleh melihat rincian pengeluaran proyek? Saat ini semua yang bisa melihat proyek bisa melihatnya.
-- Apakah Pemantau boleh melihat semua proyek, atau hanya proyek tertentu?
 - Berapa target KPI yang berlaku di Kalla? Angka di halaman Kinerja (90%, 95%, 95%, dan 3 hari) adalah usulan pengembang.
 - Apakah batas 5 tugas aktif tepat sebagai tanda kelebihan beban?
 - Di mana proyek dicatat saat ini, dan apakah data lamanya perlu dipindahkan?
 - Di mana dokumen proyek disimpan saat ini?
 - Seperti apa berkas Excel proyek yang dipakai Kalla, supaya kolom impornya bisa disesuaikan?
-- Apakah empat template bawaan sudah sesuai dengan cara kerja Kalla? Isinya masih susunan umum dari pengembang.
+- Apakah dua template bawaan sudah sesuai dengan cara kerja Departemen ICT? Isinya masih susunan umum dari pengembang.
 - Bila dilanjutkan, di mana aplikasi di-hosting, berapa anggarannya, dan adakah kebijakan keamanan data yang harus dipenuhi?
-- Berapa perkiraan jumlah pengguna dan proyek bila dipakai seluruh grup?
+- Berapa perkiraan jumlah pengguna dari setiap unit bisnis?
 
 # 13. Glosarium
 
-- **Unit :** unit bisnis di dalam Kalla Group atau departemen korporat seperti ICT. Setiap proyek dimiliki satu unit.
+- **Unit pengguna :** unit bisnis atau departemen yang akan memakai hasil proyek. Satu proyek dipakai satu unit atau semua unit.
+- **Pengguna :** orang dari unit pengguna yang masuk untuk melihat proyek dan memberi feedback.
 - **Sektor :** kelompok unit sesuai bagan grup, misalnya Otomotif, Konstruksi, atau Energi.
 - **Proyek :** pekerjaan dengan jadwal, anggaran, satu manajer, dan tim.
 - **Tugas :** pekerjaan dalam satu proyek dengan satu penanggung jawab dan tenggat.
@@ -502,7 +500,6 @@ Fitur berikut diusulkan pengembang dan belum dibahas rinci dengan klien.
 - **Notulen :** catatan pembahasan dan keputusan sebuah meeting.
 - **Riwayat :** catatan siapa mengubah apa pada proyek dan kapan.
 - **Pengajuan :** permintaan persetujuan untuk proyek baru atau perubahan jadwal, anggaran, atau status proyek.
-- **Anggaran awal :** anggaran proyek saat disetujui pertama kali, menjadi dasar batas kenaikan anggaran.
 - **Ditunda :** proyek dihentikan sementara dan bisa dilanjutkan lagi.
 - **Ditarik :** pengajuan yang dibatalkan sendiri oleh pengajunya sebelum diputuskan.
 - **Realisasi :** biaya proyek yang sudah terpakai, yaitu jumlah semua pengeluaran yang dicatat.

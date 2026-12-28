@@ -109,7 +109,7 @@ export default function TaskPage({ task, project, files, logs, documents, availa
                         </Empty>
                     )}
                 </Card>
-                <HistoryCard url={url} logs={logs} />
+                <HistoryCard url={url} logs={logs} canWrite={props.user!.role !== 'pengguna'} />
                 <PhaseCard task={task} tasks={phaseTasks} today={today} fromTasks={fromTasks} />
             </div>
 
@@ -209,7 +209,7 @@ function DetailCard({ task, project, before, after, fromTasks }: { task: FullTas
     );
     const rows: [string, ReactNode][] = [
         ['Proyek', project.name],
-        ['Unit', project.unit],
+        ['Unit pengguna', project.unit],
         ['Tahap', task.phase],
         ['Manajer proyek', project.manager],
     ];
@@ -370,27 +370,29 @@ function UploadForm({ url }: { url: string }) {
 
 const SHOWN = 6;
 
-function HistoryCard({ url, logs }: { url: string; logs: Log[] }) {
+function HistoryCard({ url, logs, canWrite }: { url: string; logs: Log[]; canWrite: boolean }) {
     const form = useForm({ body: '' });
     const [all, setAll] = useState(false);
     return (
         <Card title="Catatan dan riwayat" className={`${WIDE} xl:row-span-2`} flush>
-            <form
-                className="space-y-3 px-5 pb-5 sm:px-6"
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    form.post(`${url}/catatan`, { preserveScroll: true, onSuccess: () => form.reset() });
-                }}
-            >
-                <Field label="Tulis catatan" error={form.errors.body}>
-                    {(p) => <textarea {...p} rows={2} required maxLength={2000} placeholder="Perkembangan, pertanyaan, atau arahan untuk tugas ini" value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />}
-                </Field>
-                <div className="flex justify-end">
-                    <Button type="submit" variant="outline" disabled={form.processing}>
-                        <Plus /> Tambah catatan
-                    </Button>
-                </div>
-            </form>
+            {canWrite && (
+                <form
+                    className="space-y-3 px-5 pb-5 sm:px-6"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        form.post(`${url}/catatan`, { preserveScroll: true, onSuccess: () => form.reset() });
+                    }}
+                >
+                    <Field label="Tulis catatan" error={form.errors.body}>
+                        {(p) => <textarea {...p} rows={2} required maxLength={2000} placeholder="Perkembangan, pertanyaan, atau arahan untuk tugas ini" value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />}
+                    </Field>
+                    <div className="flex justify-end">
+                        <Button type="submit" variant="outline" disabled={form.processing}>
+                            <Plus /> Tambah catatan
+                        </Button>
+                    </div>
+                </form>
+            )}
             {logs.length ? (
                 <ol>
                     {logs.slice(0, all ? undefined : SHOWN).map((l) => (

@@ -6,7 +6,7 @@ import { date, dueIn, rupiahShort, time } from '../format';
 import { TaskLink } from '../project-parts';
 import { ProposeModal } from '../propose-modal';
 import { TaskStatusControl } from '../task-status';
-import type { Person, Project, ProjectTemplate, SharedProps, Task } from '../types';
+import type { Person, Project, ProjectTemplate, SharedProps, Task, Unit } from '../types';
 import { AvatarStack, Badge, Button, buttonClass, Card, Empty, LinkButton, PageHeader, Pill, projectState, StepBar, StepLegend, teamLabel } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
@@ -30,7 +30,7 @@ const VIEWS = { kartu: ['Kartu', LayoutGrid], tabel: ['Tabel', Rows3] } as const
 
 const planOf = (p: Project) => (p.status === 'berjalan' && p.tasks ? Math.floor((p.planned / p.tasks) * 100) : undefined);
 
-export default function Projects({ projects, managers, templates }: { projects: Listed[]; managers: Person[]; templates: ProjectTemplate[] }) {
+export default function Projects({ projects, managers, units, templates }: { projects: Listed[]; managers: Person[]; units: Unit[]; templates: ProjectTemplate[] }) {
     const { url, props } = usePage<SharedProps>();
     const asked = new URLSearchParams(url.split('?')[1]).get('kondisi') ?? '';
     const [condition, setCondition] = useRemember(asked in CONDITIONS ? asked : '', 'kondisi');
@@ -61,7 +61,7 @@ export default function Projects({ projects, managers, templates }: { projects: 
                                     <LayoutTemplate /> Template
                                 </LinkButton>
                                 <Button variant="primary" onClick={() => setProposing(true)}>
-                                    <Plus /> Ajukan proyek
+                                    <Plus /> {props.user!.role === 'kepala_ict' ? 'Buat proyek' : 'Ajukan proyek'}
                                 </Button>
                             </>
                         )}
@@ -174,7 +174,7 @@ export default function Projects({ projects, managers, templates }: { projects: 
                 </Card>
             )}
 
-            {proposing && <ProposeModal managers={managers} picksManager={props.user!.role === 'kepala_unit'} templates={templates} onClose={() => setProposing(false)} />}
+            {proposing && <ProposeModal managers={managers} units={units} templates={templates} onClose={() => setProposing(false)} />}
         </>
     );
 }
@@ -238,7 +238,7 @@ function ProjectCard({ project: p, today }: { project: Listed; today: string }) 
                         ))}
                     </ul>
                 ) : (
-                    <p className="py-3 text-xs text-caption-foreground">{p.tasks ? 'Semua tugas sudah selesai.' : p.status === 'diajukan' ? 'Tugas ditambahkan setelah Direksi menyetujui proyek ini.' : 'Belum ada tugas.'}</p>
+                    <p className="py-3 text-xs text-caption-foreground">{p.tasks ? 'Semua tugas sudah selesai.' : p.status === 'diajukan' ? 'Tugas ditambahkan setelah Kepala ICT menyetujui proyek ini.' : 'Belum ada tugas.'}</p>
                 )}
                 {p.tasks > 0 && (
                     <Link href={`/proyek/${p.id}/tugas`} className="inline-block rounded-md py-2.5 text-xs font-medium text-primary-text underline-offset-4 hover:underline">

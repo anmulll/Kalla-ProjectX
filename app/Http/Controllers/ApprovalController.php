@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ApprovalStatus;
 use App\Enums\ApprovalType;
 use App\Enums\ProjectStatus;
 use App\Models\Approval;
@@ -23,7 +22,7 @@ class ApprovalController extends Controller
 
         return Inertia::render('approvals', [
             'approvals' => Approval::whereIn('project_id', Project::visibleTo($user)->select('id'))
-                ->with(['project' => fn ($q) => $q->withProgress()->with('unit.heads'), 'requester', 'endorser', 'decider'])->latest('id')->get()
+                ->with(['project' => fn ($q) => $q->withProgress()->with('unit'), 'requester', 'decider'])->latest('id')->get()
                 ->map(fn (Approval $a) => Present::approval($a, $user)),
         ]);
     }
@@ -55,9 +54,9 @@ class ApprovalController extends Controller
             'new_value.not_in' => 'Anggaran baru sama dengan anggaran sekarang.',
         ]);
 
-        $approval = Approval::submit($project, $request->user(), $type, $data['new_value'], $data['reason'], $data['new_end_date'] ?? null);
+        Approval::submit($project, $request->user(), $type, $data['new_value'], $data['reason'], $data['new_end_date'] ?? null);
 
-        return back()->with('message', 'Pengajuan dikirim ke '.$approval->decidingRole()->label().'.');
+        return back()->with('message', 'Pengajuan dikirim ke Kepala ICT.');
     }
 
     public function decide(Request $request, Approval $approval): RedirectResponse
@@ -69,11 +68,7 @@ class ApprovalController extends Controller
         ]);
         $approval->decide($request->user(), $request->boolean('approve'), $data['note'] ?? null);
 
-        return back()->with('message', match ($approval->status) {
-            ApprovalStatus::Menunggu => 'Pengajuan disetujui dan diteruskan ke Direksi.',
-            ApprovalStatus::Disetujui => 'Pengajuan disetujui.',
-            default => 'Pengajuan ditolak.',
-        });
+        return back()->with('message', $request->boolean('approve') ? 'Pengajuan disetujui.' : 'Pengajuan ditolak.');
     }
 
     public function withdraw(Request $request, Approval $approval): RedirectResponse

@@ -46,7 +46,7 @@ export function ThemeToggle() {
 /** Akun contoh per unit. Unit yang dipakai di alur demo muncul paling atas. */
 export function AccountOptions({ accounts }: { accounts: Account[] }) {
     return [...new Set(accounts.map((a) => a.unit))].map((unit) => (
-        <optgroup key={unit} label={unit ?? 'Seluruh unit'}>
+        <optgroup key={unit} label={unit ?? 'Departemen ICT'}>
             {accounts
                 .filter((a) => a.unit === unit)
                 .map((a) => (
@@ -129,7 +129,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                                 <AccountOptions accounts={props.accounts} />
                             </select>
                         </label>
-                        {user.role === 'direksi' && (
+                        {user.role === 'kepala_ict' && (
                             <ConfirmButton
                                 variant="ghost"
                                 className="w-full"

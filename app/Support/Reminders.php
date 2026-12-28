@@ -24,7 +24,7 @@ class Reminders
         }
         self::deadlines($user);
         self::quietTasks($user);
-        if (in_array($user->role, [Role::KepalaUnit, Role::Direksi], true)) {
+        if ($user->role === Role::KepalaIct) {
             self::waitingApprovals($user);
             self::blockedTasks($user);
         }
@@ -59,19 +59,15 @@ class Reminders
             "{$t->project->name}, belum ada kabar {$t->quietDays()} hari. Tulis catatan singkat tentang kemajuannya.", $t->url()))->values()->all());
     }
 
-    /** Pengajuan yang giliran pengguna ini, diingatkan setiap beberapa hari sejak sampai di tahapnya. */
+    /** Pengajuan yang belum diputuskan, diingatkan setiap beberapa hari. */
     private static function waitingApprovals(User $user): void
     {
         $every = config('projectx.kpi.approval_days');
         $waiting = Approval::where('status', ApprovalStatus::Menunggu)->where('created_at', '<=', now()->subDays($every))
-            ->whereIn('project_id', Project::visibleTo($user)->select('id'))->with(['requester', 'project.unit.heads'])->get()
-            ->filter(fn (Approval $a) => $user->can('decide', $a));
+            ->with(['requester', 'project'])->get();
         foreach ($waiting as $approval) {
-            $since = $approval->endorsed_at ?? $approval->created_at;
+            $since = $approval->created_at;
             $days = intdiv((int) $since->diffInDays(now()), $every) * $every;
-            if ($days === 0) {
-                continue;
-            }
             $title = $approval->reminderTitle();
             $sent = fn () => Notice::where(['user_id' => $user->id, 'project_id' => $approval->project_id])->where('created_at', '>=', $since);
             if ($sent()->where('title', "$title $days hari")->doesntExist()) {
@@ -81,12 +77,12 @@ class Reminders
         }
     }
 
-    /** Tugas yang lama terhambat sampai ke Kepala Unit, lalu ke Direksi. Satu kali setiap kali terhambat. */
+    /** Tugas yang lama terhambat sampai ke Kepala ICT. Satu kali setiap kali terhambat. */
     private static function blockedTasks(User $user): void
     {
-        $days = config('projectx.blocked_days')[$user->role->value];
+        $days = config('projectx.blocked_days');
         $tasks = Task::open()->where('tasks.status', TaskStatus::Terhambat)->whereDate('blocked_at', '<=', today()->subDays($days))
-            ->whereHas('project', fn ($q) => $q->visibleTo($user))->with(['project', 'assignee'])->get();
+            ->with(['project', 'assignee'])->get();
         /** @var Collection<int, Notice> $known */
         $known = Notice::where('user_id', $user->id)->whereIn('url', $tasks->map->url())->where('title', 'like', 'Terhambat %')->get();
         $new = $tasks->reject(fn (Task $t) => $known->contains(fn (Notice $n) => $n->url === $t->url() && $n->created_at->gte($t->blocked_at)));

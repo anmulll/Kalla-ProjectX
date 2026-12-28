@@ -11,7 +11,7 @@ class CalendarEventPolicy
     /** Acara umum. Acara proyek memakai ProjectPolicy::addEvent. */
     public function create(User $user): bool
     {
-        return in_array($user->role, [Role::Direksi, Role::KepalaUnit], true);
+        return $user->role === Role::KepalaIct;
     }
 
     /** Acara proyek hanya bisa diubah pembuatnya. Bila pembuatnya tidak lagi boleh menjadwalkan di sana, manajer yang sekarang mengambil alih. */

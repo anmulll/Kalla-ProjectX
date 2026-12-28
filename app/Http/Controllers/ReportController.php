@@ -58,7 +58,7 @@ class ReportController extends Controller
     {
         return $approvals->where('status', ApprovalStatus::Menunggu)->with(['project.unit', 'requester'])->oldest()->get()->map(fn (Approval $a) => [
             'id' => $a->id, 'project' => $a->project->name, 'unit' => $a->project->unit->name, 'sector' => $a->project->unit->sector, 'title' => ucfirst($a->type->label()), 'change' => $a->change() ?? 'Anggaran '.Present::rupiah($a->project->budget),
-            'waitingFor' => $a->decidingRole()->label(), 'since' => $a->created_at->toDateString(),
+            'since' => $a->created_at->toDateString(),
         ]);
     }
 }

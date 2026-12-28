@@ -67,12 +67,8 @@ class AccountController extends Controller
         $this->change($account, function (User $account) use ($data, $request) {
             $old = (clone $account)->load('unit');
             $account->forceFill($data);
-            $held = $old->held();
-            if ($account->isDirty('role') && array_filter($held)) {
+            if ($account->isDirty('role') && array_filter($old->held())) {
                 $this->reject('role', $old->heldText());
-            }
-            if ($account->isDirty('unit_id') && $held['projects']) {
-                $this->reject('unit_id', $old->heldText());
             }
             $changes = $this->changes($old, $account);
             $account->save();
@@ -135,16 +131,16 @@ class AccountController extends Controller
         return response()->json(['name' => $account->name, 'email' => $account->email, 'password' => $password]);
     }
 
-    /** Setelah perubahan harus tetap ada Direksi dan pengelola yang aktif. Barisnya dikunci supaya dua pengelola tidak saling menonaktifkan. */
+    /** Setelah perubahan harus tetap ada Kepala ICT dan pengelola yang aktif. Barisnya dikunci supaya dua pengelola tidak saling menonaktifkan. */
     private function change(User $account, callable $apply, string $errorKey): void
     {
         DB::transaction(function () use ($account, $apply, $errorKey) {
-            User::where('role', Role::Direksi)->orWhere('manages_accounts', true)->lockForUpdate()->get(['id']);
+            User::where('role', Role::KepalaIct)->orWhere('manages_accounts', true)->lockForUpdate()->get(['id']);
             $account->refresh();
-            $wasDirector = $account->role === Role::Direksi && ! $account->disabled_at;
+            $wasHead = $account->role === Role::KepalaIct && ! $account->disabled_at;
             $apply($account);
-            if ($wasDirector && ! User::active()->where('role', Role::Direksi)->exists()) {
-                $this->reject($errorKey, 'Harus ada minimal satu Direksi yang aktif.');
+            if ($wasHead && ! User::heads()->exists()) {
+                $this->reject($errorKey, 'Harus ada minimal satu Kepala ICT yang aktif.');
             }
             if (! User::active()->where('manages_accounts', true)->exists()) {
                 $this->reject('account', 'Harus ada minimal satu pengelola akun yang aktif.');

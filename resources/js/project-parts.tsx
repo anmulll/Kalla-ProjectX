@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { fileIcon } from './files';
 import { date, dateTime, dayNumber, daysBetween, dueIn, fileSize, fromDayNumber, longDate, shortDate, time } from './format';
 import type { CurvePoint } from './curve';
-import type { Approval, CalendarEvent, Closing, Delay, Person, Project, ProjectBudget, Log, ProjectLog, ProjectTemplate, Risk, Task } from './types';
+import type { Approval, CalendarEvent, Closing, Delay, Person, Project, ProjectBudget, Log, ProjectLog, ProjectTemplate, Risk, Task, Unit } from './types';
 import { Avatar, Badge, Button, Empty, Field, FormActions, Modal } from './ui';
 
 export type Document = { id: number; name: string; kind: string; url: string; mime: string | null; size: number | null; adder: string; at: string };
@@ -13,7 +13,7 @@ export type Feedback = { id: number; body: string; author: string; role: string;
 export type Section = 'timeline' | 'tugas' | 'meeting' | 'tim' | 'anggaran' | 'risiko' | 'dokumen' | 'feedback' | 'riwayat';
 export type ProjectProps = {
     section: Section | null;
-    project: Project & { description: string | null; managerId: number; budgetLimit: number; initialEnd: string; scheduleLimit: string };
+    project: Project & { description: string | null; managerId: number; unitId: number | null; initialEnd: string };
     /** null bila bukan manajernya. */
     closing: Closing | null;
     tasks: Task[];
@@ -46,6 +46,7 @@ export type ProjectProps = {
     template: { id: number; name: string } | null;
     templates: ProjectTemplate[];
     managers: Person[];
+    units: Unit[];
     proposal: { reason: string; note: string | null; decider: string | null } | null;
 };
 
@@ -137,8 +138,8 @@ export function NoTasks({ status, template, onTemplate }: { status: Project['sta
         <Empty icon={ListChecks} title="Belum ada tugas" action={onTemplate && <Button onClick={onTemplate}>Pakai template</Button>}>
             {status === 'diajukan'
                 ? template
-                    ? `Tugas dari template ${template} dibuat otomatis setelah Direksi menyetujui proyek ini.`
-                    : 'Tugas bisa ditambahkan setelah Direksi menyetujui proyek ini.'
+                    ? `Tugas dari template ${template} dibuat otomatis setelah Kepala ICT menyetujui proyek ini.`
+                    : 'Tugas bisa ditambahkan setelah Kepala ICT menyetujui proyek ini.'
                 : onTemplate
                   ? 'Tambahkan satu per satu, impor dari Excel, atau mulai dari template.'
                   : 'Tugas yang ditambahkan manajer proyek akan muncul di sini.'}

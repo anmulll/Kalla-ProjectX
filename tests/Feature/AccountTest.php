@@ -2,13 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Enums\ApprovalType;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
 use App\Models\AccountLog;
 use App\Models\Notice;
-use App\Models\ProjectTemplate;
 use App\Models\Unit;
 use App\Models\User;
 use App\Support\DemoData;
@@ -24,7 +22,7 @@ class AccountTest extends TestCase
     {
         parent::setUp();
         // Izinnya tidak tergantung peran.
-        $this->keeper = $this->user(Role::Anggota, $this->unit('Departemen ICT'));
+        $this->keeper = $this->user(Role::Anggota);
         $this->keeper->forceFill(['manages_accounts' => true])->save();
     }
 
@@ -55,7 +53,7 @@ class AccountTest extends TestCase
                 $this->get($url)->assertForbidden();
             }
             $this->post('/akun', $this->fields())->assertForbidden();
-            $this->patch("/akun/$other->id", $this->fieldsOf($other, ['role' => 'direksi']))->assertForbidden();
+            $this->patch("/akun/$other->id", $this->fieldsOf($other, ['role' => 'kepala_ict']))->assertForbidden();
             $this->post("/akun/$other->id/sandi")->assertForbidden();
             $this->post("/akun/$other->id/nonaktif")->assertForbidden();
             $this->post("/akun/$other->id/aktif")->assertForbidden();
@@ -73,7 +71,7 @@ class AccountTest extends TestCase
     {
         $issued = $this->actingAs($this->keeper)->postJson('/akun', $this->fields(['email' => ' Rina@Kalla.test ']))->assertOk();
         $rina = User::where('email', 'rina@kalla.test')->sole();
-        $this->assertSame([Role::Anggota, $this->unit()->id, false], [$rina->role, $rina->unit_id, $rina->manages_accounts]);
+        $this->assertSame([Role::Anggota, null, false], [$rina->role, $rina->unit_id, $rina->manages_accounts]);
         $this->assertSame('rina@kalla.test', $issued['email']);
         $this->assertTrue(Hash::check($issued['password'], $rina->password));
 
@@ -91,11 +89,14 @@ class AccountTest extends TestCase
     {
         $this->actingAs($this->keeper);
         $this->post('/akun', $this->fields(['email' => $this->keeper->email]))->assertSessionHasErrors('email');
-        $this->post('/akun', $this->fields(['unit_id' => null]))->assertSessionHasErrors('unit_id');
+        $this->post('/akun', $this->fields(['role' => 'pengguna', 'unit_id' => null]))->assertSessionHasErrors('unit_id');
         $this->post('/akun', $this->fields(['role' => 'raja']))->assertSessionHasErrors('role');
-        // Direksi dan Pemantau tidak terikat unit.
-        $this->post('/akun', $this->fields(['role' => 'direksi']))->assertSessionHasNoErrors();
-        $this->assertNull(User::where('email', 'rina@kalla.test')->sole()->unit_id);
+        // Hanya Pengguna yang terikat unit.
+        $this->post('/akun', $this->fields(['role' => 'pengguna']))->assertSessionHasNoErrors();
+        $rina = User::where('email', 'rina@kalla.test')->sole();
+        $this->assertSame($this->unit()->id, $rina->unit_id);
+        $this->patch("/akun/$rina->id", $this->fieldsOf($rina, ['role' => 'manajer']))->assertSessionHasNoErrors();
+        $this->assertNull($rina->fresh()->unit_id);
     }
 
     public function test_someone_who_still_holds_work_cannot_be_disabled_or_change_role(): void
@@ -112,11 +113,6 @@ class AccountTest extends TestCase
         $this->post("/akun/$member->id/nonaktif")->assertSessionHasErrors(['account' => "$member->name masih memegang 1 tugas dan 1 risiko. Alihkan lebih dulu."]);
         $this->patch("/akun/$member->id", $this->fieldsOf($member, ['role' => 'manajer']))->assertSessionHasErrors('role');
         $this->post("/akun/$project->manager_id/nonaktif")->assertSessionHasErrors(['account' => "{$project->manager->name} masih memegang proyek Gudang. Alihkan lebih dulu."]);
-        // Manajernya tidak bisa pindah unit, anggotanya bisa.
-        $aspal = $this->unit('Kalla Aspal')->id;
-        $this->patch("/akun/$project->manager_id", $this->fieldsOf($project->manager, ['unit_id' => $aspal]))->assertSessionHasErrors('unit_id');
-        $this->patch("/akun/$member->id", $this->fieldsOf($member, ['unit_id' => $aspal]))->assertSessionHasNoErrors();
-
         $task->update(['status' => TaskStatus::Selesai]);
         $risk->update(['status' => 'ditutup']);
         $this->post("/akun/$member->id/nonaktif")->assertSessionHasNoErrors();
@@ -150,7 +146,7 @@ class AccountTest extends TestCase
         $project = $this->project();
         $gone = $this->task($project, ['status' => TaskStatus::Selesai])->assignee;
         $idle = $this->user(Role::Manajer, $this->unit());
-        $head = $this->user(Role::KepalaUnit, $this->unit());
+        $head = $this->user(Role::KepalaIct, $this->unit());
         User::whereKey([$gone->id, $idle->id])->update(['disabled_at' => now()]);
         $lists = fn (string $key, int $id) => fn (Page $page) => $page->where($key, fn ($list) => ! collect($list)->contains('id', $id));
 
@@ -172,36 +168,25 @@ class AccountTest extends TestCase
         $this->get("/proyek/$project->id/tugas")->assertSee(e($gone->name), false);
     }
 
-    public function test_requests_skip_a_disabled_unit_head(): void
-    {
-        $project = $this->project();
-        $head = $this->user(Role::KepalaUnit, $this->unit());
-        $approval = $this->approval($project, ApprovalType::Jadwal, '2027-02-28');
-        $this->assertSame(Role::KepalaUnit, $approval->fresh()->decidingRole());
-        $head->forceFill(['disabled_at' => now()])->save();
-        $this->assertSame(Role::Direksi, $approval->fresh()->decidingRole());
-    }
-
     public function test_managers_cannot_lock_themselves_out(): void
     {
         $this->actingAs($this->keeper);
         $this->post("/akun/{$this->keeper->id}/nonaktif")->assertForbidden();
         $this->post("/akun/{$this->keeper->id}/sandi")->assertForbidden();
-        $this->patch("/akun/{$this->keeper->id}", $this->fieldsOf($this->keeper, ['name' => 'Nama Baru', 'role' => 'direksi', 'unit_id' => null, 'manages_accounts' => false]))->assertSessionHasNoErrors();
+        $this->patch("/akun/{$this->keeper->id}", $this->fieldsOf($this->keeper, ['name' => 'Nama Baru', 'role' => 'kepala_ict', 'manages_accounts' => false]))->assertSessionHasNoErrors();
         $this->keeper->refresh();
         $this->assertSame(['Nama Baru', Role::Anggota, true], [$this->keeper->name, $this->keeper->role, $this->keeper->manages_accounts]);
-        $this->assertNotNull($this->keeper->unit_id);
     }
 
-    public function test_one_active_director_always_remains(): void
+    public function test_one_active_head_always_remains(): void
     {
-        [$first, $second] = [$this->user(Role::Direksi), $this->user(Role::Direksi)];
+        [$first, $second] = [$this->user(Role::KepalaIct), $this->user(Role::KepalaIct)];
         $this->actingAs($this->keeper);
         $this->post("/akun/$first->id/nonaktif")->assertSessionHasNoErrors();
-        $this->post("/akun/$second->id/nonaktif")->assertSessionHasErrors(['account' => 'Harus ada minimal satu Direksi yang aktif.']);
-        $this->patch("/akun/$second->id", $this->fieldsOf($second, ['role' => 'pemantau']))->assertSessionHasErrors('role');
+        $this->post("/akun/$second->id/nonaktif")->assertSessionHasErrors(['account' => 'Harus ada minimal satu Kepala ICT yang aktif.']);
+        $this->patch("/akun/$second->id", $this->fieldsOf($second, ['role' => 'manajer']))->assertSessionHasErrors('role');
         $this->assertNull($second->fresh()->disabled_at);
-        $this->assertSame(Role::Direksi, $second->fresh()->role);
+        $this->assertSame(Role::KepalaIct, $second->fresh()->role);
     }
 
     public function test_leaving_project_roles_leaves_open_teams(): void
@@ -211,7 +196,7 @@ class AccountTest extends TestCase
         $open->members()->attach($member);
         $done->members()->attach($member);
 
-        $this->actingAs($this->keeper)->patch("/akun/$member->id", $this->fieldsOf($member, ['role' => 'kepala_unit']))->assertSessionHasNoErrors();
+        $this->actingAs($this->keeper)->patch("/akun/$member->id", $this->fieldsOf($member, ['role' => 'kepala_ict']))->assertSessionHasNoErrors();
 
         $this->assertSame([$done->id], $member->projects()->pluck('projects.id')->all());
         $this->assertDatabaseHas('project_logs', ['project_id' => $open->id, 'text' => "mengeluarkan $member->name dari tim"]);
@@ -243,7 +228,7 @@ class AccountTest extends TestCase
         $this->post("/akun/$rina->id/aktif");
 
         $this->assertSame([
-            ['menambahkan akun Rina Utami', 'rina@kalla.test, Anggota, Bumi Karsa'],
+            ['menambahkan akun Rina Utami', 'rina@kalla.test, Anggota'],
             ['mengubah akun Rina Utami', "Peran Anggota menjadi Manajer Proyek\nDijadikan pengelola akun"],
             ['membuat kata sandi sementara untuk Rina Utami', null],
             ['menonaktifkan akun Rina Utami', null],
@@ -262,12 +247,12 @@ class AccountTest extends TestCase
         $this->patch("/akun/unit/$unit->id", ['name' => 'Kalla Surya', 'sector' => 'Energi'])->assertSessionHasNoErrors();
         $this->assertSame('Kalla Surya', $unit->fresh()->name);
 
-        $member = $this->user(Role::Anggota, $unit);
+        $member = $this->user(Role::Pengguna, $unit);
         $this->delete("/akun/unit/$unit->id")->assertSessionHasErrors(['unit' => 'Kalla Surya masih dipakai 1 akun.']);
         $member->delete();
-        $template = ProjectTemplate::create(['name' => 'Contoh', 'unit_id' => $unit->id, 'content' => ['days' => 1, 'tasks' => [], 'costs' => [], 'risks' => []]]);
-        $this->delete("/akun/unit/$unit->id")->assertSessionHasErrors(['unit' => 'Kalla Surya masih dipakai 1 template.']);
-        $template->delete();
+        $project = $this->project(['unit_id' => $unit->id]);
+        $this->delete("/akun/unit/$unit->id")->assertSessionHasErrors(['unit' => 'Kalla Surya masih dipakai 1 proyek.']);
+        $project->delete();
         $this->delete("/akun/unit/$unit->id")->assertSessionHasNoErrors();
         $this->assertModelMissing($unit);
         $this->assertSame(['menambahkan unit Kalla Baru', 'mengubah unit Kalla Baru', 'menghapus unit Kalla Surya'], AccountLog::orderBy('id')->pluck('text')->all());
@@ -276,10 +261,10 @@ class AccountTest extends TestCase
     public function test_the_first_account_comes_from_a_command(): void
     {
         $this->artisan('akun:pengelola', ['email' => 'ict@kalla.test'])->assertFailed();
-        $this->artisan('akun:pengelola', ['email' => 'ICT@kalla.test', '--nama' => 'Tim ICT', '--peran' => 'anggota'])->assertFailed();
+        $this->artisan('akun:pengelola', ['email' => 'ICT@kalla.test', '--nama' => 'Tim ICT', '--peran' => 'pengguna'])->assertFailed();
         $this->artisan('akun:pengelola', ['email' => 'ICT@kalla.test', '--nama' => 'Tim ICT'])->expectsOutputToContain('Kata sandi sementara')->assertSuccessful();
         $first = User::where('email', 'ict@kalla.test')->sole();
-        $this->assertSame([Role::Pemantau, true, true], [$first->role, $first->manages_accounts, $first->must_change_password]);
+        $this->assertSame([Role::KepalaIct, true, true], [$first->role, $first->manages_accounts, $first->must_change_password]);
 
         // Akun yang sudah ada hanya diberi izin. Kata sandinya tetap, kecuali diminta.
         $member = $this->user(Role::Anggota, $this->unit());
@@ -298,17 +283,19 @@ class AccountTest extends TestCase
         $this->assertSame(['rendi@projectx.test'], User::where('manages_accounts', true)->whereKeyNot($this->keeper->id)->pluck('email')->all());
         $rahmat = User::where('email', 'rahmat@projectx.test')->sole();
         $password = $rahmat->password;
-        $rahmat->forceFill(['role' => Role::Pemantau, 'unit_id' => null, 'disabled_at' => now()])->save();
+        $rahmat->forceFill(['role' => Role::Pengguna, 'unit_id' => $this->unit()->id, 'disabled_at' => now()])->save();
         $this->post('/demo/masuk', ['email' => $rahmat->email])->assertNotFound();
         $this->get('/masuk')->assertInertia(fn (Page $page) => $page->where('accounts', fn ($list) => ! collect($list)->contains('email', $rahmat->email)));
 
         // Awalan emailnya sama dengan akun contoh, tetapi orangnya lain.
-        $namesake = User::factory()->create(['email' => 'rahmat@kalla.test', 'role' => Role::Pemantau]);
+        $namesake = User::factory()->create(['email' => 'rahmat@kalla.test', 'role' => Role::Pengguna]);
+        $former = User::factory()->create(['email' => 'nurhayati@projectx.test', 'role' => Role::Anggota]);
         DemoData::reset();
+        $this->assertModelMissing($former);
         $rahmat->refresh();
         $this->assertFalse($namesake->managed()->exists());
         $this->assertTrue($rahmat->managed()->exists());
-        $this->assertSame([Role::Manajer, 'Bumi Logistik Utama', null, $password], [$rahmat->role, $rahmat->unit->name, $rahmat->disabled_at, $rahmat->password]);
+        $this->assertSame([Role::Manajer, null, null, $password], [$rahmat->role, $rahmat->unit_id, $rahmat->disabled_at, $rahmat->password]);
         $this->assertModelExists($this->keeper);
     }
 }

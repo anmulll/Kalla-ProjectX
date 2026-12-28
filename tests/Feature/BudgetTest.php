@@ -112,7 +112,7 @@ class BudgetTest extends TestCase
 
         // Rinciannya bisa bertambah selama pengajuan menunggu.
         $this->put("/proyek/$project->id/anggaran", ['amounts' => ['Material' => 950_000]])->assertSessionHasNoErrors();
-        $this->actingAs($this->user(Role::KepalaUnit, $project->unit))->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHasErrors('approval');
+        $this->actingAs($this->user(Role::KepalaIct, $project->unit))->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHasErrors('approval');
         $this->assertSame(1_000_000, $project->fresh()->budget);
     }
 }

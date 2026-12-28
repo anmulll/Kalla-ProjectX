@@ -19,30 +19,30 @@ class PulseTest extends TestCase
     {
         $project = $this->project();
         $task = $this->task($project);
-        $direksi = $this->user(Role::Direksi);
+        $head = $this->user(Role::KepalaIct);
         $url = "/proyek/$project->id/tugas/$task->id/status";
 
-        $before = $this->pulse($direksi);
+        $before = $this->pulse($head);
         $this->assertSame($before, $this->get('/')->viewData('page')['props']['pulse']);
-        $this->assertSame($before, $this->pulse($direksi));
+        $this->assertSame($before, $this->pulse($head));
 
         // Isian yang ditolak tidak mengubah apa pun.
         $this->actingAs($project->manager)->patch($url, ['status' => 'terhambat'])->assertSessionHasErrors();
-        $this->assertSame($before, $this->pulse($direksi));
+        $this->assertSame($before, $this->pulse($head));
 
         $this->actingAs($project->manager)->patch($url, ['status' => TaskStatus::Selesai->value])->assertSessionHasNoErrors();
-        $after = $this->pulse($direksi);
+        $after = $this->pulse($head);
         $this->assertNotSame($before, $after);
 
         $this->travelTo('2026-12-24 00:00:05');
-        $this->assertNotSame($after, $this->pulse($direksi));
+        $this->assertNotSame($after, $this->pulse($head));
     }
 
     public function test_reading_notices_only_concerns_the_reader(): void
     {
         $project = $this->project();
         $task = $this->task($project, ['due_date' => '2026-12-20']);
-        [$reader, $other] = [$task->assignee, $this->user(Role::Direksi)];
+        [$reader, $other] = [$task->assignee, $this->user(Role::KepalaIct)];
         [$mine, $theirs] = [$this->pulse($reader), $this->pulse($other)];
 
         $this->actingAs($reader)->post('/notifikasi/dibaca')->assertRedirect();

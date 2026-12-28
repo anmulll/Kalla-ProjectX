@@ -26,7 +26,7 @@ class DashboardTest extends TestCase
         $this->task($project, ['due_date' => '2026-12-23']);
         $this->task($project, ['due_date' => '2026-12-24']);
 
-        $this->open($this->user(Role::Direksi), fn (Page $page) => $page
+        $this->open($this->user(Role::KepalaIct), fn (Page $page) => $page
             ->where('projects.0.planned', 2)->where('projects.0.done', 1)->where('projects.0.tasks', 3));
     }
 
@@ -44,7 +44,7 @@ class DashboardTest extends TestCase
             $this->task($project, ['title' => $title, 'start_date' => '2026-10-05', 'due_date' => $due, 'status' => $status]);
         }
 
-        $this->open($this->user(Role::Direksi), fn (Page $page) => $page
+        $this->open($this->user(Role::KepalaIct), fn (Page $page) => $page
             ->where('weeks.0', '2026-11-30')->where('weeks.3', '2026-12-21')->where('weeks.9', '2027-02-01')->has('weeks', 10)
             ->where('tasks', fn ($tasks) => $tasks->pluck('title')->all() === ['Terlambat lama', 'Hari pertama', 'Hari terakhir', 'Terhambat jauh']));
     }
@@ -58,24 +58,24 @@ class DashboardTest extends TestCase
         $this->task($hidden, ['assignee_id' => $task->assignee_id, 'title' => 'Rahasia']);
         $this->task($hidden);
 
-        $this->open($this->user(Role::KepalaUnit, $ours->unit), fn (Page $page) => $page
+        $this->open($this->user(Role::Pengguna, $ours->unit), fn (Page $page) => $page
             ->has('people', 1)->where('people.0.id', $task->assignee_id)->where('people.0.active', 2)->where('people.0.projectIds', [$ours->id])
             ->where('tasks', fn ($tasks) => $tasks->every(fn ($t) => $t['projectId'] === $ours->id)));
     }
 
     public function test_agenda_shows_unfinished_events_of_the_next_five_days(): void
     {
-        $direksi = $this->user(Role::Direksi);
+        $head = $this->user(Role::KepalaIct);
         foreach ([
             ['Sudah lewat', '2026-12-23 08:00', '2026-12-23 08:30'],
             ['Sedang berlangsung', '2026-12-23 08:30', '2026-12-23 09:30'],
             ['Hari kelima', '2026-12-27 23:00', '2026-12-27 23:30'],
             ['Hari keenam', '2026-12-28 00:00', '2026-12-28 01:00'],
         ] as [$title, $start, $end]) {
-            CalendarEvent::create(['created_by' => $direksi->id, 'type' => 'meeting', 'title' => $title, 'starts_at' => $start, 'ends_at' => $end]);
+            CalendarEvent::create(['created_by' => $head->id, 'type' => 'meeting', 'title' => $title, 'starts_at' => $start, 'ends_at' => $end]);
         }
 
-        $this->open($direksi, fn (Page $page) => $page
+        $this->open($head, fn (Page $page) => $page
             ->where('events', fn ($events) => $events->pluck('title')->all() === ['Sedang berlangsung', 'Hari kelima']));
     }
 
@@ -83,22 +83,13 @@ class DashboardTest extends TestCase
     {
         $change = $this->project();
         $this->approval($change, ApprovalType::Anggaran, '5');
-        $this->approval($change, ApprovalType::Anggaran, '1500000')->decide($this->user(Role::KepalaUnit, $change->unit), true, null);
         $this->approval($this->project(['status' => ProjectStatus::Diajukan, 'budget' => 7]), ApprovalType::ProyekBaru);
         $this->approval($change, ApprovalType::Status, 'ditunda');
 
-        $decides = fn (User $user) => function (Page $page) use ($user) {
-            $page->has('waiting', 4)->where('waiting', fn ($waiting) => $waiting->where('canDecide', true)->pluck('type')->all() === match ($user->role) {
-                Role::Direksi => ['anggaran', 'status'],
-                Role::KepalaUnit => ['anggaran', 'proyek_baru'],
-                default => [],
-            })->where('user.toDecide', match ($user->role) {
-                Role::Direksi, Role::KepalaUnit => 2,
-                default => 0,
-            });
-        };
-        foreach ([$this->user(Role::Direksi), $this->user(Role::KepalaUnit, $change->unit), $this->user(Role::Pemantau)] as $user) {
-            $this->open($user, $decides($user));
-        }
+        $this->open($this->user(Role::KepalaIct), fn (Page $page) => $page
+            ->where('waiting', fn ($waiting) => $waiting->where('canDecide', true)->pluck('type')->all() === ['anggaran', 'proyek_baru', 'status'])->where('user.toDecide', 3));
+        // Pengguna tidak melihat usulan proyek yang belum disetujui.
+        $this->open($this->user(Role::Pengguna), fn (Page $page) => $page
+            ->where('waiting', fn ($waiting) => $waiting->pluck('canDecide', 'type')->all() === ['anggaran' => false, 'status' => false])->where('user.toDecide', 0));
     }
 }

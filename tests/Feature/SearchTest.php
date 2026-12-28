@@ -29,7 +29,7 @@ class SearchTest extends TestCase
         $this->assertSame(['proyek' => ['Gudang granit'], 'tugas' => ['Pesan granit'], 'dokumen' => ['Kontrak Gudang granit']], $this->find($mine->manager, 'granit'));
         $this->assertSame([], $this->find($mine->manager, $hidden->assignee->name));
         $this->assertSame([$task->assignee->name], $this->find($mine->manager, $task->assignee->name)['orang']);
-        $this->assertCount(2, $this->find($this->user(Role::Direksi), 'granit')['proyek']);
+        $this->assertCount(2, $this->find($this->user(Role::KepalaIct), 'granit')['proyek']);
 
         // Orang yang ikut dua proyek hanya menampilkan proyek yang boleh dilihat pencarinya.
         $other->members()->attach($task->assignee_id);

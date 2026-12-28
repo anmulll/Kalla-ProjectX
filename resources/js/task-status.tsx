@@ -116,7 +116,7 @@ function BlockedModal({ url, task, onClose }: { url: string; task: Task; onClose
                     form.patch(url, { preserveScroll: true, onSuccess: onClose });
                 }}
             >
-                <Field label={`Alasan "${task.title}" terhambat`} error={form.errors.blocked_reason} hint="Tulis juga bantuan yang dibutuhkan. Bila lama belum teratasi, Kepala Unit lalu Direksi ikut dikabari.">
+                <Field label={`Alasan "${task.title}" terhambat`} error={form.errors.blocked_reason} hint="Tulis juga bantuan yang dibutuhkan. Bila lama belum teratasi, Kepala ICT ikut dikabari.">
                     {(p) => <textarea {...p} rows={3} required maxLength={500} value={form.data.blocked_reason} onChange={(e) => form.setData('blocked_reason', e.target.value)} />}
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing}>

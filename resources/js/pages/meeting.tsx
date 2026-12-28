@@ -72,7 +72,7 @@ export default function MeetingPage({ project, meeting, tasks, phases, others, p
                             {canWrite
                                 ? 'Catat pembahasan dan keputusannya. Peserta akan diberi tahu.'
                                 : meeting.past
-                                  ? 'Manajer proyek atau Kepala Unit bisa menulisnya selama proyek berjalan.'
+                                  ? 'Manajer proyek atau Kepala ICT bisa menulisnya selama proyek berjalan.'
                                   : 'Notulen bisa ditulis setelah meeting dimulai.'}
                         </Empty>
                     )}

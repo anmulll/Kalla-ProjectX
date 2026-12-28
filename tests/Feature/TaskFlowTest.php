@@ -98,7 +98,7 @@ class TaskFlowTest extends TestCase
         $this->actingAs($this->manager)->post($back, $reason)->assertForbidden(); // belum selesai
 
         $this->move($this->member, 'selesai');
-        foreach ([$this->member, $this->user(Role::Direksi), $this->user(Role::KepalaUnit, $this->project->unit)] as $other) {
+        foreach ([$this->member, $this->user(Role::KepalaIct), $this->user(Role::KepalaIct, $this->project->unit)] as $other) {
             $this->actingAs($other)->post($back, $reason)->assertForbidden();
         }
         $this->actingAs($this->manager)->post($back)->assertSessionHasErrors('reason');
@@ -158,15 +158,15 @@ class TaskFlowTest extends TestCase
 
     public function test_everyone_in_the_conversation_hears_a_reply(): void
     {
-        [$direksi, $gone] = [$this->user(Role::Direksi), $this->user(Role::Anggota, $this->project->unit)];
+        [$head, $gone] = [$this->user(Role::KepalaIct), $this->user(Role::Anggota, $this->project->unit)];
         $this->project->members()->attach($gone);
-        $this->actingAs($direksi)->post("$this->url/catatan", ['body' => 'Kapan selesai?']);
+        $this->actingAs($head)->post("$this->url/catatan", ['body' => 'Kapan selesai?']);
         $this->actingAs($gone)->post("$this->url/catatan", ['body' => 'Saya bantu']);
         $this->project->members()->detach($gone);
         Notice::query()->delete();
 
         $this->actingAs($this->member)->post("$this->url/catatan", ['body' => 'Jumat'])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertSame(['Catatan baru di Survei lokasi'], $this->titles($direksi));
+        $this->assertSame(['Catatan baru di Survei lokasi'], $this->titles($head));
         $this->assertSame(['Catatan baru di Survei lokasi'], $this->titles($this->manager));
         $this->assertSame([], $this->titles($gone)); // tidak lagi boleh melihat proyeknya
     }

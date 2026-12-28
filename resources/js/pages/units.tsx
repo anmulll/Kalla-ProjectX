@@ -27,12 +27,12 @@ export default function Units({ units }: { units: Unit[] }) {
                     </>
                 }
             >
-                Unit bisnis dan departemen, dikelompokkan per sektor
+                Unit yang memakai hasil proyek ICT, dikelompokkan per sektor
             </PageHeader>
             {!units.length ? (
                 <Card>
                     <Empty icon={Building2} title="Belum ada unit">
-                        Tambahkan unit lebih dulu, lalu akun untuk Kepala Unit, Manajer Proyek, dan Anggota.
+                        Tambahkan unit yang akan memakai hasil proyek ICT.
                     </Empty>
                 </Card>
             ) : (
@@ -51,7 +51,7 @@ export default function Units({ units }: { units: Unit[] }) {
                                                 </p>
                                             </div>
                                             {!u.uses && (
-                                                <ConfirmButton variant="ghost" icon aria-label={`Hapus ${u.name}`} url={`/akun/unit/${u.id}`} errorKey="unit" title="Hapus unit?" body={`${u.name} belum dipakai akun, proyek, atau template apa pun.`} confirm="Hapus unit">
+                                                <ConfirmButton variant="ghost" icon aria-label={`Hapus ${u.name}`} url={`/akun/unit/${u.id}`} errorKey="unit" title="Hapus unit?" body={`${u.name} belum dipakai akun atau proyek apa pun.`} confirm="Hapus unit">
                                                     <Trash2 />
                                                 </ConfirmButton>
                                             )}

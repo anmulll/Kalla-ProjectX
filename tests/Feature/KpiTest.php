@@ -32,7 +32,7 @@ class KpiTest extends TestCase
 
     private function decided(Project $project, string $status, string $from, ?string $to): void
     {
-        Approval::whereKey($this->approval($project, ApprovalType::Jadwal, '2027-03-01')->id)->update(['status' => $status, 'created_at' => $from, 'decided_at' => $to]);
+        Approval::whereKey($this->approval($project, ApprovalType::Jadwal, '2027-03-01')->id)->update(['status' => $status, 'created_at' => $from, 'decided_at' => $to, 'decided_by' => $to ? $this->user(Role::KepalaIct)->id : null]);
     }
 
     public function test_on_time_counts_tasks_by_the_month_they_were_due(): void
@@ -47,7 +47,7 @@ class KpiTest extends TestCase
         $this->due($project, '2026-12-23', ['2026-12-23']);
         $this->due($project, '2026-12-30', ['2026-12-20']); // belum jatuh tempo
 
-        $this->open($this->user(Role::Direksi), fn (Page $page) => $page
+        $this->open($this->user(Role::KepalaIct), fn (Page $page) => $page
             ->where('months', ['2026-07-01', '2026-08-01', '2026-09-01', '2026-10-01', '2026-11-01', '2026-12-01'])
             ->where('projects.0.due', [2, 0, 0, 0, 1, 2])
             ->where('projects.0.onTime', [1, 0, 0, 0, 0, 1]));
@@ -59,7 +59,7 @@ class KpiTest extends TestCase
             $this->project(['name' => $status->value, 'status' => $status]);
         }
 
-        $this->open($this->user(Role::Direksi), fn (Page $page) => $page
+        $this->open($this->user(Role::KepalaIct), fn (Page $page) => $page
             ->where('projects', fn ($projects) => $projects->pluck('name')->all() === ['berjalan', 'selesai']));
     }
 
@@ -69,7 +69,7 @@ class KpiTest extends TestCase
         $this->due($project, '2026-12-22', ['2026-12-20']);
         $this->due($project, '2026-12-22', status: TaskStatus::Berjalan);
 
-        $this->open($this->user(Role::Direksi), fn (Page $page) => $page
+        $this->open($this->user(Role::KepalaIct), fn (Page $page) => $page
             ->where('projects.0.done', 1)->where('projects.0.planned', 2)->where('projects.0.overBudget', true)
             ->where('projects.0.condition', 'terlambat')->where('projects.0.daysLate', 1));
     }
@@ -83,7 +83,7 @@ class KpiTest extends TestCase
         $this->decided($project, 'ditarik', '2026-12-01 09:00', '2026-12-02 09:00');
         $this->decided($project, 'menunggu', '2026-12-19 09:00', null);
 
-        $this->open($this->user(Role::Direksi), fn (Page $page) => $page
+        $this->open($this->user(Role::KepalaIct), fn (Page $page) => $page
             ->where('decisions', fn ($list) => $list->pluck('days')->map(fn ($d) => (float) $d)->sort()->values()->all() === [1.0, 2.5])
             ->has('waiting', 1)->where('waiting.0.days', 4)->where('waiting.0.unit', 'Bumi Karsa'));
     }
@@ -97,7 +97,7 @@ class KpiTest extends TestCase
             $this->decided($project, 'menunggu', '2026-12-19 09:00', null);
         }
 
-        foreach ([[Role::Direksi, 2], [Role::Pemantau, 2], [Role::KepalaUnit, 1], [Role::Anggota, 0]] as [$role, $n]) {
+        foreach ([[Role::KepalaIct, 2], [Role::Pengguna, 1], [Role::Anggota, 0]] as [$role, $n]) {
             $this->open($this->user($role, $ours->unit), fn (Page $page) => $page->has('projects', $n)->has('decisions', $n)->has('waiting', $n));
         }
         $this->open($ours->manager, fn (Page $page) => $page->has('projects', 1)->where('projects.0.id', $ours->id)->has('decisions', 1));
@@ -106,7 +106,7 @@ class KpiTest extends TestCase
     public function test_targets_come_from_the_configuration(): void
     {
         config(['projectx.kpi.on_time' => 80]);
-        $this->open($this->user(Role::Direksi), fn (Page $page) => $page->where('targets', ['on_time' => 80, 'plan' => 95, 'budget' => 95, 'approval_days' => 3]));
+        $this->open($this->user(Role::KepalaIct), fn (Page $page) => $page->where('targets', ['on_time' => 80, 'plan' => 95, 'budget' => 95, 'approval_days' => 3]));
     }
 
     public function test_guests_are_sent_to_login(): void

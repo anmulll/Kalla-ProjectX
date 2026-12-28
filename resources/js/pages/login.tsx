@@ -16,7 +16,7 @@ export default function Login() {
             <div className="w-full max-w-md rounded-xl border bg-card p-6 sm:p-8">
                 <Brand />
                 <h1 className="mt-8 text-xl font-semibold tracking-tight">Masuk ke ProjectX</h1>
-                <p className="mt-1 text-caption-foreground">Pantau proyek, tugas, dan persetujuan semua unit bisnis dan departemen.</p>
+                <p className="mt-1 text-caption-foreground">Pantau proyek Departemen ICT untuk semua unit Kalla.</p>
 
                 <form
                     className="mt-6 space-y-4"
@@ -59,10 +59,10 @@ export default function Login() {
                             ))}
                         </ul>
                         <label className="mt-4 block text-xs font-medium text-caption-foreground">
-                            Dari unit lain
+                            Akun lain
                             <select required className="control mt-1.5" value="" onChange={(e) => router.post('/demo/masuk', { email: e.target.value })}>
                                 <option value="" disabled>
-                                    Pilih unit dan peran
+                                    Pilih orang
                                 </option>
                                 <AccountOptions accounts={accounts.filter((a) => !a.story)} />
                             </select>

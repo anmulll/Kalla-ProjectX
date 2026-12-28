@@ -4,26 +4,25 @@ namespace App\Enums;
 
 enum Role: string
 {
-    case Direksi = 'direksi';
-    case KepalaUnit = 'kepala_unit';
+    case KepalaIct = 'kepala_ict';
     case Manajer = 'manajer';
     case Anggota = 'anggota';
-    case Pemantau = 'pemantau';
+    /** Wakil unit bisnis yang memakai hasil proyek. Hanya melihat dan memberi feedback. */
+    case Pengguna = 'pengguna';
 
     public function label(): string
     {
         return match ($this) {
-            self::Direksi => 'Direksi',
-            self::KepalaUnit => 'Kepala Unit',
+            self::KepalaIct => 'Kepala ICT',
             self::Manajer => 'Manajer Proyek',
             self::Anggota => 'Anggota',
-            self::Pemantau => 'Pemantau',
+            self::Pengguna => 'Pengguna',
         };
     }
 
     public function needsUnit(): bool
     {
-        return ! in_array($this, [self::Direksi, self::Pemantau], true);
+        return $this === self::Pengguna;
     }
 
     /** Peran yang bisa menjadi anggota tim proyek. */

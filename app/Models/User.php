@@ -60,6 +60,12 @@ class User extends Authenticatable
         $query->whereNull('disabled_at');
     }
 
+    /** Kepala ICT, yang memutuskan semua pengajuan. */
+    public function scopeHeads(Builder $query): void
+    {
+        $query->active()->where('role', Role::KepalaIct);
+    }
+
     /** Memuat yang masih dipegang di proyek yang belum selesai, untuk held(). */
     public function scopeWithHeld(Builder $query): void
     {

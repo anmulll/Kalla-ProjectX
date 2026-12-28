@@ -4,11 +4,11 @@ import { Field, FormActions, Modal } from './ui';
 
 export const templateNote = (t: ProjectTemplate) => `${t.tasks} tugas dalam ${t.phases.length} tahap: ${t.phases.map((p) => p.name).join(', ')}.`;
 
-/** Pilihan template, milik unit sendiri lebih dulu. */
+/** Pilihan template, yang disimpan dari proyek lebih dulu. */
 export function TemplateOptions({ templates }: { templates: ProjectTemplate[] }) {
     return [
-        ['Unit Anda', templates.filter((t) => t.unit)] as const,
-        ['Semua unit', templates.filter((t) => !t.unit)] as const,
+        ['Dari proyek', templates.filter((t) => t.creator)] as const,
+        ['Bawaan', templates.filter((t) => !t.creator)] as const,
     ].map(
         ([label, list]) =>
             list.length > 0 && (
@@ -65,7 +65,7 @@ export function SaveTemplateModal({ project, onClose }: { project: Project; onCl
                 }}
             >
                 <p className="text-secondary-foreground">
-                    Yang disimpan: {project.tasks} tugas beserta tahap, lama, dan urutannya, pembagian anggaran, serta risiko. Orang, status, dan nilai rupiahnya tidak ikut. Template bisa dipakai semua manajer di {project.unit}.
+                    Yang disimpan: {project.tasks} tugas beserta tahap, lama, dan urutannya, pembagian anggaran, serta risiko. Orang, status, dan nilai rupiahnya tidak ikut. Template bisa dipakai semua manajer.
                 </p>
                 <Field label="Nama template" error={form.errors.name}>
                     {(p) => <input {...p} required maxLength={255} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />}

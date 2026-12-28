@@ -23,16 +23,17 @@ class TemplateController extends Controller
         return Inertia::render('templates', [
             'templates' => Present::templates($request->user()),
             'managers' => ProjectController::managersOf($request->user()),
+            'units' => ProjectController::units(),
         ]);
     }
 
-    /** Menyimpan susunan proyek ini sebagai template unitnya. */
+    /** Menyimpan susunan proyek ini sebagai template. */
     public function store(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('saveTemplate', $project);
         $data = $request->validate(['name' => 'required|string|max:255', 'description' => 'nullable|string|max:500']);
-        if (ProjectTemplate::where('unit_id', $project->unit_id)->where('name', $data['name'])->exists()) {
-            throw ValidationException::withMessages(['name' => 'Unit Anda sudah punya template dengan nama ini.']);
+        if (ProjectTemplate::where('name', $data['name'])->exists()) {
+            throw ValidationException::withMessages(['name' => 'Sudah ada template dengan nama ini.']);
         }
         ProjectTemplate::fromProject($project, $request->user(), $data['name'], $data['description'] ?? null);
 

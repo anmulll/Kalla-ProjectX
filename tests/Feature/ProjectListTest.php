@@ -30,7 +30,7 @@ class ProjectListTest extends TestCase
             ->where('projects.0.steps.1', ['title' => 'Lewat', 'phase' => $project->tasks()->value('phase'), 'due' => '2026-12-22', 'state' => 'terlambat'])
             ->where('projects.0.next', fn ($next) => $next->pluck('title')->all() === ['Lewat', 'Hari ini', 'Terhambat'])
             ->where('projects.0.next.0.canUpdate', true));
-        $this->actingAs($this->user(Role::Direksi))->get('/proyek')
+        $this->actingAs($this->user(Role::KepalaIct))->get('/proyek')
             ->assertInertia(fn (Page $page) => $page->where('projects.0.next.0.canUpdate', false));
     }
 

@@ -22,8 +22,6 @@ class PreparationTest extends TestCase
 
     private User $head;
 
-    private User $direksi;
-
     private string $url;
 
     protected function setUp(): void
@@ -31,8 +29,7 @@ class PreparationTest extends TestCase
         parent::setUp();
         $this->project = $this->project(['status' => ProjectStatus::Persiapan]);
         $this->manager = $this->project->manager;
-        $this->head = $this->user(Role::KepalaUnit, $this->project->unit);
-        $this->direksi = $this->user(Role::Direksi);
+        $this->head = $this->user(Role::KepalaIct, $this->project->unit);
         $this->url = "/proyek/{$this->project->id}";
     }
 
@@ -49,8 +46,7 @@ class PreparationTest extends TestCase
     public function test_an_approved_proposal_starts_with_preparation(): void
     {
         $project = $this->project(['status' => ProjectStatus::Diajukan]);
-        $this->approve($this->head, $proposal = $this->approval($project, ApprovalType::ProyekBaru))->assertSessionHasNoErrors();
-        $this->approve($this->direksi, $proposal->fresh())->assertSessionHasNoErrors();
+        $this->approve($this->head, $this->approval($project, ApprovalType::ProyekBaru))->assertSessionHasNoErrors();
         $this->assertSame(ProjectStatus::Persiapan, $project->fresh()->status);
         $this->assertNull($this->fresh($project)->condition());
     }
@@ -81,7 +77,7 @@ class PreparationTest extends TestCase
         $this->actingAs($member)->get('/tugas')->assertInertia(fn (Page $page) => $page->has('people', 0));
     }
 
-    public function test_the_unit_head_starts_the_project(): void
+    public function test_the_head_starts_the_project(): void
     {
         $this->actingAs($this->manager)->post("$this->url/mulai", ['reason' => 'Siap'])->assertSessionHasErrors('project');
         $member = $this->task($this->project, ['status' => TaskStatus::Belum, 'title' => 'Ukur'])->assignee;
@@ -114,7 +110,7 @@ class PreparationTest extends TestCase
         $this->post("$this->url/pengajuan", $resume + ['new_end_date' => '2027-02-10'])->assertSessionHasNoErrors();
         $this->assertStringContainsString('tenggat baru 10 Feb 2027', Approval::sole()->change());
 
-        $this->approve($this->direksi, Approval::sole())->assertSessionHasNoErrors();
+        $this->approve($this->head, Approval::sole())->assertSessionHasNoErrors();
         $project = $this->fresh($this->project);
         $this->assertSame(['2027-02-10', 'sesuai'], [$project->end_date->toDateString(), $project->condition()]);
         $this->assertSame('2026-12-30', $task->fresh()->due_date->toDateString());

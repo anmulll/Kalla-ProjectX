@@ -15,6 +15,7 @@ use App\Models\Notice;
 use App\Models\Project;
 use App\Models\ProjectTemplate;
 use App\Models\Task;
+use App\Models\Unit;
 use App\Models\User;
 use App\Support\Curve;
 use App\Support\Forecast;
@@ -54,6 +55,7 @@ class ProjectController extends Controller
                 'openFeedback' => $p->open_feedback_count,
             ]),
             'managers' => self::managersOf($user),
+            'units' => self::units(),
             'templates' => Present::templates($user),
         ]);
     }
@@ -66,7 +68,7 @@ class ProjectController extends Controller
         $user = $request->user();
         $manage = $user->can('manage', $project);
         $schedule = $user->can('addEvent', $project);
-        $project = Project::withHealth()->with(['unit', 'manager', 'members', 'documents.adder', 'feedback.author', 'feedback.handler'])->findOrFail($project->id);
+        $project = Project::withHealth()->with(['unit', 'manager', 'members', 'documents.adder', 'feedback.author.unit', 'feedback.handler'])->findOrFail($project->id);
 
         $answers = $user->can('answerFeedback', $project);
         $proposal = $project->approvals()->where('type', ApprovalType::ProyekBaru)->with('decider')->latest('id')->first();
@@ -78,14 +80,14 @@ class ProjectController extends Controller
 
         return Inertia::render($section ? 'project-section' : 'project', [
             'section' => $section,
-            'project' => Present::project($project) + ['description' => $project->description, 'managerId' => $project->manager_id, 'budgetLimit' => $project->budgetLimit(),
-                'initialEnd' => $project->initial_end_date->toDateString(), 'scheduleLimit' => $project->scheduleLimit()->toDateString()],
+            'project' => Present::project($project) + ['description' => $project->description, 'managerId' => $project->manager_id, 'unitId' => $project->unit_id,
+                'initialEnd' => $project->initial_end_date->toDateString()],
             'closing' => $user->can('run', $project) ? $project->closing() : null,
             'tasks' => $tasks->map(fn (Task $t) => Present::task($t, $user)),
             'documents' => $project->documents->sortByDesc('id')->values()->map(Present::document(...)),
             'feedback' => $project->feedback->sortByDesc('id')->values()->map(fn ($f) => [
                 'id' => $f->id, 'body' => $f->body, 'author' => $f->author->name,
-                'role' => $f->author->role->label(), 'at' => $f->created_at->format('Y-m-d H:i'),
+                'role' => implode(', ', array_filter([$f->author->role->label(), $f->author->unit?->name])), 'at' => $f->created_at->format('Y-m-d H:i'),
                 'reply' => $f->reply, 'handler' => $f->handler?->name, 'handledAt' => $f->handled_at?->format('Y-m-d H:i'),
                 // Tulisan manajer proyek sendiri tidak perlu ditindaklanjuti.
                 'open' => ! $f->handled_at && $f->author_id !== $project->manager_id,
@@ -132,6 +134,7 @@ class ProjectController extends Controller
             'templates' => $tasks->isEmpty() && ($manage || $user->can('resubmit', $project)) ? Present::templates($user) : [],
             'canAssignManager' => $user->can('assignManager', $project),
             'managers' => self::managersOf($user),
+            'units' => self::units(),
             // Pengajuan proyek yang terakhir, untuk menampilkan catatan penolakan dan mengisi ulang formulirnya.
             'proposal' => $proposal ? ['reason' => $proposal->reason, 'note' => $proposal->note, 'decider' => $proposal->decider?->name] : null,
         ]);
@@ -143,14 +146,15 @@ class ProjectController extends Controller
         $user = $request->user();
         [$data, $reason] = $this->proposal($request);
 
-        [$project, $approval] = DB::transaction(function () use ($data, $reason, $user) {
-            $project = Project::create($data + ['manager_id' => $user->id, 'unit_id' => $user->unit_id, 'status' => ProjectStatus::Diajukan]);
+        $project = DB::transaction(function () use ($data, $reason, $user) {
+            $project = Project::create($data + ['manager_id' => $user->id, 'status' => ProjectStatus::Diajukan]);
             $project->members()->attach($project->manager_id);
+            $this->propose($project, $user, $reason);
 
-            return [$project, $this->propose($project, $user, $reason)];
+            return $project;
         });
 
-        return redirect("/proyek/{$project->id}")->with('message', 'Proyek diajukan ke '.$approval->decidingRole()->label().'.');
+        return redirect("/proyek/{$project->id}")->with('message', $user->role === Role::KepalaIct ? 'Proyek dibuat dan masuk masa persiapan.' : 'Proyek diajukan ke Kepala ICT.');
     }
 
     /** Memperbaiki proyek yang ditolak atau ditarik, lalu mengajukannya lagi. */
@@ -159,22 +163,22 @@ class ProjectController extends Controller
         Gate::authorize('resubmit', $project);
         [$data, $reason] = $this->proposal($request);
 
-        $approval = DB::transaction(function () use ($project, $data, $reason, $request) {
+        DB::transaction(function () use ($project, $data, $reason, $request) {
             $current = Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
             if ($current->status !== $project->status) {
                 throw ValidationException::withMessages(['reason' => 'Proyek ini sudah diajukan lagi.']);
             }
-            // Belum pernah berjalan, jadi anggaran dan tenggat awalnya ikut angka yang baru.
-            $current->update($data + ['initial_budget' => $data['budget'], 'initial_end_date' => $data['end_date'], 'status' => ProjectStatus::Diajukan]);
+            // Belum pernah berjalan, jadi tenggat awalnya ikut angka yang baru.
+            $current->update($data + ['initial_end_date' => $data['end_date'], 'status' => ProjectStatus::Diajukan]);
             $current->assignManager($current->manager_id);
 
-            return $this->propose($current, $request->user(), $reason);
+            $this->propose($current, $request->user(), $reason);
         });
 
-        return back()->with('message', 'Proyek diajukan lagi ke '.$approval->decidingRole()->label().'.');
+        return back()->with('message', $request->user()->role === Role::KepalaIct ? 'Proyek disetujui dan masuk masa persiapan.' : 'Proyek diajukan lagi ke Kepala ICT.');
     }
 
-    /** @return array{array<string, mixed>, string} Isian proyek dan alasannya. Hanya Kepala Unit yang memilih manajer. */
+    /** @return array{array<string, mixed>, string} Isian proyek dan alasannya. Hanya Kepala ICT yang memilih manajer. */
     private function proposal(Request $request): array
     {
         $user = $request->user();
@@ -186,13 +190,16 @@ class ProjectController extends Controller
             'budget' => 'required|integer|min:1|max:1000000000000000',
             'reason' => 'required|string|max:1000',
             'template_id' => ['nullable', Rule::in(ProjectTemplate::visibleTo($user)->pluck('id'))],
-            'manager_id' => $user->role === Role::KepalaUnit ? self::managerRule($user) : 'exclude',
+            'manager_id' => $user->role === Role::KepalaIct ? self::managerRule() : 'exclude',
+            // 0 berarti semua unit. Harus dipilih, karena menentukan siapa yang bisa melihat proyek ini.
+            'unit_id' => ['required', 'integer', Rule::in([0, ...Unit::pluck('id')])],
         ], ['end_date.after_or_equal' => 'Tenggat proyek tidak boleh sudah lewat.']);
 
-        return [Arr::except($data, 'reason'), $data['reason']];
+        return [['unit_id' => $data['unit_id'] ?: null] + Arr::except($data, 'reason'), $data['reason']];
     }
 
-    private function propose(Project $project, User $by, string $reason): Approval
+    /** Kepala ICT yang memutuskan, jadi proyek yang diajukannya sendiri langsung disetujui. */
+    private function propose(Project $project, User $by, string $reason): void
     {
         $approval = $project->approvals()->create([
             'requested_by' => $by->id, 'type' => ApprovalType::ProyekBaru,
@@ -200,28 +207,34 @@ class ProjectController extends Controller
             'new_value' => $project->budget, 'reason' => $reason, 'status' => ApprovalStatus::Menunggu,
         ]);
         $approval->record('ajukan', $by);
-        Notice::send([$project->manager_id], $by, 'tim', "Proyek yang Anda kelola diajukan: $project->name", null, "/proyek/$project->id", $project);
-
-        return $approval;
+        if ($by->role === Role::KepalaIct) {
+            $approval->decide($by, true, null);
+        }
     }
 
-    private static function managerRule(User $head): array
+    private static function managerRule(): array
     {
-        return ['required', Rule::exists('users', 'id')->where('role', Role::Manajer->value)->where('unit_id', $head->unit_id)->whereNull('disabled_at')];
+        return ['required', Rule::exists('users', 'id')->where('role', Role::Manajer->value)->whereNull('disabled_at')];
     }
 
-    /** Manajer di unit Kepala Unit ini, untuk pilihan di formulir. */
+    /** Unit yang bisa menjadi pengguna hasil proyek. */
+    public static function units(): Collection
+    {
+        return Unit::orderBy('name')->get(['id', 'name']);
+    }
+
+    /** Manajer yang bisa dipilih Kepala ICT di formulir. */
     public static function managersOf(User $user): Collection
     {
-        return $user->role === Role::KepalaUnit
-            ? User::active()->where('role', Role::Manajer)->where('unit_id', $user->unit_id)->orderBy('name')->get()->map(Present::person(...))
+        return $user->role === Role::KepalaIct
+            ? User::active()->where('role', Role::Manajer)->orderBy('name')->get()->map(Present::person(...))
             : collect();
     }
 
     public function changeManager(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('assignManager', $project);
-        $data = $request->validate(['manager_id' => self::managerRule($request->user())]);
+        $data = $request->validate(['manager_id' => self::managerRule()]);
         $id = (int) $data['manager_id'];
         if ($id !== $project->manager_id) {
             DB::transaction(function () use ($project, $id, $request) {
@@ -236,7 +249,7 @@ class ProjectController extends Controller
         return back()->with('message', 'Manajer proyek diganti.');
     }
 
-    /** Masa persiapan selesai: manajer mengajukan rencananya, lalu Kepala Unit memulai proyeknya. */
+    /** Masa persiapan selesai: manajer mengajukan rencananya, lalu Kepala ICT memulai proyeknya. */
     public function start(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('manage', $project);
@@ -245,12 +258,12 @@ class ProjectController extends Controller
             throw ValidationException::withMessages(['project' => $problem]);
         }
         $data = $request->validate(['reason' => 'required|string|max:1000'], attributes: ['reason' => 'catatan']);
-        $approval = Approval::submit($project, $request->user(), ApprovalType::Status, ProjectStatus::Berjalan->value, $data['reason']);
+        Approval::submit($project, $request->user(), ApprovalType::Status, ProjectStatus::Berjalan->value, $data['reason']);
 
-        return back()->with('message', 'Rencana diajukan ke '.$approval->decidingRole()->label().'.');
+        return back()->with('message', 'Rencana diajukan ke Kepala ICT.');
     }
 
-    /** Serah terima: manajer mengajukan proyeknya selesai, lalu Kepala Unit memeriksanya. */
+    /** Serah terima: manajer mengajukan proyeknya selesai, lalu Kepala ICT memeriksanya. */
     public function complete(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('run', $project);
@@ -258,8 +271,8 @@ class ProjectController extends Controller
             throw ValidationException::withMessages(['project' => $problem]);
         }
         $data = $request->validate(['reason' => 'required|string|max:1000'], attributes: ['reason' => 'hasil proyek']);
-        $approval = Approval::submit($project, $request->user(), ApprovalType::Status, ProjectStatus::Selesai->value, $data['reason']);
+        Approval::submit($project, $request->user(), ApprovalType::Status, ProjectStatus::Selesai->value, $data['reason']);
 
-        return back()->with('message', 'Serah terima diajukan ke '.$approval->decidingRole()->label().'.');
+        return back()->with('message', 'Serah terima diajukan ke Kepala ICT.');
     }
 }

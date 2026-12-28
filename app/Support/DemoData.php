@@ -29,12 +29,10 @@ use Illuminate\Support\Str;
  */
 class DemoData
 {
-    /** Satu akun per peran untuk alur demo, semuanya terlibat di proyek Gudang Distribusi Kariango. */
-    public const QUICK_LOGIN = [
-        'nurhayati@projectx.test', 'syamsul@projectx.test', 'rahmat@projectx.test', 'irfan@projectx.test', 'ridwan@projectx.test',
-    ];
+    /** Satu akun per peran untuk alur demo, semuanya terlibat di proyek Sistem Gudang Terpadu. */
+    public const QUICK_LOGIN = ['anwar@projectx.test', 'rahmat@projectx.test', 'irfan@projectx.test', 'syamsul@projectx.test'];
 
-    /** Contoh staf ICT yang mengelola akun tanpa peran khusus di proyek. */
+    /** Contoh staf yang juga mengelola akun. */
     private const ACCOUNT_MANAGER = 'rendi';
 
     /** Nama dan sektor mengikuti bagan grup di kalla.co.id, ditambah Departemen ICT. */
@@ -62,93 +60,51 @@ class DemoData
         'ict' => ['Departemen ICT', 'Korporat'],
     ];
 
+    /** Orang ICT tidak punya unit. Unit hanya untuk wakil unit pengguna. */
     private const PEOPLE = [
-        'nurhayati' => ['Nurhayati Latief', Role::Direksi, null],
-        'ridwan' => ['Ridwan Baso', Role::Pemantau, null],
-        'syamsul' => ['Syamsul Bahri', Role::KepalaUnit, 'logistik'],
-        'hasnah' => ['Hasnah Daeng', Role::KepalaUnit, 'karsa'],
-        'amir' => ['Amir Patunru', Role::KepalaUnit, 'aspal'],
-        'fitriani' => ['Fitriani Saleh', Role::KepalaUnit, 'toyota'],
-        'yusran' => ['Yusran Halim', Role::KepalaUnit, 'properti'],
-        'marwah' => ['Marwah Idrus', Role::KepalaUnit, 'energi'],
-        'rahmat' => ['Rahmat Hidayat', Role::Manajer, 'logistik'],
-        'andi' => ['Andi Tenri', Role::Manajer, 'karsa'],
-        'suriani' => ['Suriani Mappa', Role::Manajer, 'aspal'],
-        'dedi' => ['Dedi Kurniawan', Role::Manajer, 'toyota'],
-        'nadia' => ['Nadia Rusdi', Role::Manajer, 'properti'],
-        'taufik' => ['Taufik Hamid', Role::Manajer, 'energi'],
-        'irfan' => ['Irfan Maulana', Role::Anggota, 'logistik'],
-        'wulan' => ['Wulan Sari', Role::Anggota, 'logistik'],
-        'asrul' => ['Asrul Nasir', Role::Anggota, 'karsa'],
-        'mira' => ['Mira Anggraini', Role::Anggota, 'karsa'],
-        'jufri' => ['Jufri Rahman', Role::Anggota, 'aspal'],
-        'lina' => ['Lina Marlina', Role::Anggota, 'toyota'],
-        'bayu' => ['Bayu Pratama', Role::Anggota, 'properti'],
-        'salma' => ['Salma Idris', Role::Anggota, 'energi'],
-        'haris' => ['Haris Munandar', Role::KepalaUnit, 'kars'],
-        'vina' => ['Vina Oktaviani', Role::Manajer, 'kars'],
-        'reza' => ['Reza Firmansyah', Role::Anggota, 'kars'],
-        'ilham' => ['Ilham Syahputra', Role::KepalaUnit, 'otoxpert'],
-        'sari' => ['Sari Rahmawati', Role::Manajer, 'otoxpert'],
-        'dani' => ['Dani Saputra', Role::Anggota, 'otoxpert'],
-        'basri' => ['Basri Mustafa', Role::KepalaUnit, 'transport'],
-        'ratna' => ['Ratna Dewi', Role::Manajer, 'transport'],
-        'fajar' => ['Fajar Nugroho', Role::Anggota, 'transport'],
-        'zainal' => ['Zainal Mappiasse', Role::KepalaUnit, 'lines'],
-        'nurul' => ['Nurul Hikmah', Role::Manajer, 'lines'],
-        'hendra' => ['Hendra Wijaya', Role::Anggota, 'lines'],
-        'sudirman' => ['Sudirman Rauf', Role::KepalaUnit, 'beton'],
-        'indah' => ['Indah Puspita', Role::Manajer, 'beton'],
-        'akbar' => ['Akbar Ramadhan', Role::Anggota, 'beton'],
-        'mulyadi' => ['Mulyadi Karim', Role::KepalaUnit, 'baruga'],
-        'citra' => ['Citra Lestari', Role::Manajer, 'baruga'],
-        'yusuf' => ['Yusuf Hakim', Role::Anggota, 'baruga'],
-        'darmawati' => ['Darmawati Yunus', Role::KepalaUnit, 'persada'],
-        'galih' => ['Galih Prasetyo', Role::Manajer, 'persada'],
-        'putri' => ['Putri Amelia', Role::Anggota, 'persada'],
-        'burhan' => ['Burhan Lantara', Role::KepalaUnit, 'mineral'],
-        'rina' => ['Rina Kartika', Role::Manajer, 'mineral'],
-        'arman' => ['Arman Jaya', Role::Anggota, 'mineral'],
-        'hamzah' => ['Hamzah Tadjuddin', Role::KepalaUnit, 'poso'],
-        'yuni' => ['Yuni Astuti', Role::Manajer, 'poso'],
-        'farid' => ['Farid Anwar', Role::Anggota, 'poso'],
-        'salmiah' => ['Salmiah Arsyad', Role::KepalaUnit, 'mamuju'],
-        'edi' => ['Edi Santoso', Role::Manajer, 'mamuju'],
-        'nisa' => ['Nisa Fadilah', Role::Anggota, 'mamuju'],
-        'irwan' => ['Irwan Siregar', Role::KepalaUnit, 'kerinci'],
-        'dewi' => ['Dewi Anggreni', Role::Manajer, 'kerinci'],
-        'bagus' => ['Bagus Setiawan', Role::Anggota, 'kerinci'],
-        'rosmini' => ['Rosmini Hafid', Role::KepalaUnit, 'athirah'],
-        'fauzan' => ['Ahmad Fauzan', Role::Manajer, 'athirah'],
-        'laila' => ['Laila Nurdin', Role::Anggota, 'athirah'],
-        'muhlis' => ['Muhlis Abbas', Role::KepalaUnit, 'institute'],
-        'tiara' => ['Tiara Maharani', Role::Manajer, 'institute'],
-        'rizky' => ['Rizky Aditya', Role::Anggota, 'institute'],
-        'khadijah' => ['Khadijah Rahim', Role::KepalaUnit, 'yayasan'],
-        'iqbal' => ['Iqbal Tanjung', Role::Manajer, 'yayasan'],
-        'wahyuni' => ['Wahyuni Ramli', Role::Anggota, 'yayasan'],
-        'anwar' => ['Anwar Sadikin', Role::KepalaUnit, 'ict'],
-        'fikri' => ['Fikri Alamsyah', Role::Manajer, 'ict'],
-        'dian' => ['Dian Safitri', Role::Manajer, 'ict'],
-        'rendi' => ['Rendi Gunawan', Role::Anggota, 'ict'],
-        'sinta' => ['Sinta Maulida', Role::Anggota, 'ict'],
-        'yoga' => ['Yoga Permana', Role::Anggota, 'ict'],
+        'anwar' => ['Anwar Sadikin', Role::KepalaIct, null],
+        'rahmat' => ['Rahmat Hidayat', Role::Manajer, null],
+        'fikri' => ['Fikri Alamsyah', Role::Manajer, null],
+        'dian' => ['Dian Safitri', Role::Manajer, null],
+        'dedi' => ['Dedi Kurniawan', Role::Manajer, null],
+        'nadia' => ['Nadia Rusdi', Role::Manajer, null],
+        'irfan' => ['Irfan Maulana', Role::Anggota, null],
+        'wulan' => ['Wulan Sari', Role::Anggota, null],
+        'rendi' => ['Rendi Gunawan', Role::Anggota, null],
+        'sinta' => ['Sinta Maulida', Role::Anggota, null],
+        'yoga' => ['Yoga Permana', Role::Anggota, null],
+        'lina' => ['Lina Marlina', Role::Anggota, null],
+        'bayu' => ['Bayu Pratama', Role::Anggota, null],
+        'hendra' => ['Hendra Wijaya', Role::Anggota, null],
+        'farid' => ['Farid Anwar', Role::Anggota, null],
+        'rizky' => ['Rizky Aditya', Role::Anggota, null],
+        'syamsul' => ['Syamsul Bahri', Role::Pengguna, 'logistik'],
+        'fitriani' => ['Fitriani Saleh', Role::Pengguna, 'toyota'],
+        'haris' => ['Haris Munandar', Role::Pengguna, 'kars'],
+        'zainal' => ['Zainal Mappiasse', Role::Pengguna, 'lines'],
+        'hasnah' => ['Hasnah Daeng', Role::Pengguna, 'karsa'],
+        'sudirman' => ['Sudirman Rauf', Role::Pengguna, 'beton'],
+        'yusran' => ['Yusran Halim', Role::Pengguna, 'properti'],
+        'mulyadi' => ['Mulyadi Karim', Role::Pengguna, 'baruga'],
+        'hamzah' => ['Hamzah Tadjuddin', Role::Pengguna, 'poso'],
+        'rosmini' => ['Rosmini Hafid', Role::Pengguna, 'athirah'],
+        'muhlis' => ['Muhlis Abbas', Role::Pengguna, 'institute'],
     ];
 
     /**
-     * nama => [unit, manajer, status, mulai, tenggat, anggaran juta, realisasi juta, deskripsi, tugas].
+     * nama => [unit pengguna, manajer, status, mulai, tenggat, anggaran juta, realisasi juta, deskripsi, tugas]. Unit null: semua unit.
      * Tugas: [tahap, judul, orang, mulai, tenggat, status, alasan]. Angka mulai dan tenggat = selisih hari dari hari ini.
      */
     private const PROJECTS = [
-        'Gudang Distribusi Kariango' => ['logistik', 'rahmat', 'berjalan', -120, 35, 8400, 5210, 'Gudang transit seluas 2.400 m² untuk mempercepat pengiriman antarkabupaten.', [
-            ['Persiapan', 'Survei lokasi dan pengukuran', 'wulan', -120, -106, 'selesai'],
-            ['Persiapan', 'Pengurusan izin bangunan', 'rahmat', -108, -80, 'selesai'],
-            ['Konstruksi', 'Pekerjaan pondasi', 'asrul', -80, -48, 'selesai'],
-            ['Konstruksi', 'Pemasangan rangka baja', 'irfan', -47, -12, 'terhambat', 'Baja WF 300 tertahan di pelabuhan, pemasok baru bisa mengirim minggu depan.'],
-            ['Konstruksi', 'Pemasangan atap dan dinding', 'irfan', -10, 8, 'belum'],
-            ['Instalasi', 'Instalasi listrik dan penerangan', 'wulan', 4, 20, 'belum'],
-            ['Instalasi', 'Pemasangan rak dan dok muat', 'irfan', 14, 28, 'belum'],
-            ['Serah terima', 'Uji fungsi dan serah terima', 'rahmat', 27, 35, 'belum'],
+        'Sistem Gudang Terpadu' => ['logistik', 'rahmat', 'berjalan', -120, 35, 1850, 1190, 'Penerimaan, stok, dan pengiriman barang di tiga gudang dalam satu sistem.', [
+            ['Analisis', 'Wawancara kebutuhan gudang', 'wulan', -120, -106, 'selesai'],
+            ['Analisis', 'Daftar kebutuhan disepakati', 'rahmat', -108, -80, 'selesai'],
+            ['Pengembangan', 'Penerimaan dan stok barang', 'irfan', -80, -48, 'selesai'],
+            ['Pengembangan', 'Sambungan ke pemindai barcode', 'irfan', -47, -12, 'terhambat', 'Pemindai barcode tertahan di pengiriman, pemasok baru bisa mengirim minggu depan.'],
+            ['Pengembangan', 'Surat jalan dan pengiriman', 'irfan', -10, 8, 'belum'],
+            ['Uji coba', 'Pemasangan perangkat di tiga gudang', 'wulan', 4, 20, 'belum'],
+            ['Uji coba', 'Uji coba di gudang Kariango', 'irfan', 14, 28, 'belum'],
+            ['Peluncuran', 'Pelatihan petugas dan serah terima', 'rahmat', 27, 35, 'belum'],
         ]],
         'Sistem Pelacakan Armada' => ['logistik', 'rahmat', 'berjalan', -60, 70, 950, 410, 'Pelacakan posisi dan jadwal servis truk dari satu layar.', [
             ['Analisis', 'Wawancara kebutuhan pengemudi', 'wulan', -60, -48, 'selesai'],
@@ -160,39 +116,6 @@ class DemoData
             ['Uji coba', 'Pelatihan petugas gudang', 'wulan', 46, 58, 'belum'],
             ['Peluncuran', 'Peluncuran ke semua armada', 'rahmat', 59, 70, 'belum'],
         ]],
-        'Pelebaran Jalan Akses Pelabuhan' => ['karsa', 'andi', 'berjalan', -75, 90, 14200, 6350, 'Pelebaran jalan sepanjang 3,2 km dari dua menjadi empat lajur.', [
-            ['Persiapan', 'Pemetaan utilitas bawah tanah', 'mira', -75, -60, 'selesai'],
-            ['Persiapan', 'Rekayasa lalu lintas', 'andi', -62, -50, 'selesai'],
-            ['Konstruksi', 'Galian dan timbunan segmen 1', 'asrul', -49, -15, 'selesai'],
-            ['Konstruksi', 'Galian dan timbunan segmen 2', 'asrul', -14, 18, 'terhambat', 'Pipa air di KM 1,8 belum dipindahkan oleh pemiliknya.'],
-            ['Konstruksi', 'Lapis pondasi agregat', 'asrul', -5, 34, 'berjalan'],
-            ['Konstruksi', 'Pengaspalan', 'jufri', 35, 62, 'belum'],
-            ['Penyelesaian', 'Marka dan rambu', 'mira', 63, 78, 'belum'],
-            ['Penyelesaian', 'Pemeriksaan akhir', 'andi', 79, 90, 'belum'],
-        ]],
-        'Perumahan Karyawan Tahap 1' => ['karsa', 'andi', 'selesai', -260, -30, 6800, 6540, 'Pembangunan 24 unit rumah tipe 45.', [
-            ['Persiapan', 'Pematangan lahan', 'asrul', -260, -225, 'selesai'],
-            ['Konstruksi', 'Struktur 24 unit', 'asrul', -224, -120, 'selesai'],
-            ['Konstruksi', 'Atap dan dinding', 'mira', -119, -75, 'selesai'],
-            ['Penyelesaian', 'Instalasi air dan listrik', 'mira', -74, -48, 'selesai'],
-            ['Penyelesaian', 'Serah terima unit', 'andi', -47, -30, 'selesai'],
-        ]],
-        'Pabrik Campuran Aspal Maros' => ['aspal', 'suriani', 'berjalan', -95, 48, 11500, 9020, 'Pabrik berkapasitas 60 ton per jam untuk wilayah utara.', [
-            ['Persiapan', 'Izin lingkungan', 'suriani', -95, -62, 'selesai'],
-            ['Konstruksi', 'Pondasi mesin', 'jufri', -61, -32, 'selesai'],
-            ['Konstruksi', 'Perakitan pengering agregat', 'jufri', -31, -5, 'berjalan'],
-            ['Konstruksi', 'Pemasangan tangki aspal', 'jufri', -12, 10, 'berjalan'],
-            ['Instalasi', 'Panel kontrol dan kelistrikan', 'salma', 6, 24, 'belum'],
-            ['Uji coba', 'Uji produksi pertama', 'suriani', 25, 38, 'belum'],
-            ['Uji coba', 'Sertifikasi mutu campuran', 'suriani', 36, 48, 'belum'],
-        ]],
-        'Jembatan Timbang Digital' => ['aspal', 'suriani', 'berjalan', -40, 42, 780, 690, 'Penimbangan truk otomatis yang langsung tercatat.', [
-            ['Persiapan', 'Pengadaan load cell', 'jufri', -40, -22, 'selesai'],
-            ['Konstruksi', 'Pondasi platform timbang', 'asrul', -21, -3, 'selesai'],
-            ['Konstruksi', 'Pemasangan platform', 'jufri', -2, 9, 'terhambat', 'Menunggu jadwal alat angkat 25 ton.'],
-            ['Instalasi', 'Sambungan ke komputer gudang', 'suriani', 10, 24, 'belum'],
-            ['Uji coba', 'Kalibrasi dan sertifikasi', 'suriani', 25, 42, 'belum'],
-        ]],
         'Aplikasi Booking Servis' => ['toyota', 'dedi', 'berjalan', -50, 60, 640, 280, 'Pelanggan memesan jadwal servis dari ponsel.', [
             ['Analisis', 'Riset alur bengkel', 'lina', -50, -40, 'selesai'],
             ['Desain', 'Desain layar pemesanan', 'lina', -39, -24, 'selesai'],
@@ -202,37 +125,56 @@ class DemoData
             ['Uji coba', 'Uji coba di satu bengkel', 'dedi', 31, 48, 'belum'],
             ['Peluncuran', 'Peluncuran ke semua bengkel', 'dedi', 49, 60, 'belum'],
         ]],
-        'Dealer Baru Palopo' => ['toyota', 'dedi', 'diajukan', 21, 260, 18500, 0, 'Dealer dan bengkel baru untuk melayani wilayah Luwu Raya.', []],
-        'Kantor Cabang Parepare' => ['logistik', 'rahmat', 'ditolak', 14, 150, 2400, 0, 'Kantor dan gudang transit untuk pengiriman ke wilayah Ajatappareng.', []],
-        'Taman Rekreasi Karyawan' => ['karsa', 'andi', 'ditunda', -45, 100, 1500, 310, 'Taman dan lapangan olahraga di lahan bekas gudang.', [
-            ['Persiapan', 'Pembersihan lahan', 'andi', -45, -25, 'selesai'],
-            ['Persiapan', 'Gambar kerja taman', 'andi', -24, 10, 'berjalan'],
-            ['Konstruksi', 'Pekerjaan lapangan olahraga', 'andi', 11, 100, 'belum'],
+        'Layar Informasi Ruang Pamer' => ['kars', 'nadia', 'berjalan', -70, 22, 420, 453, 'Harga dan stok kendaraan terbaru di layar enam ruang pamer.', [
+            ['Desain', 'Rancangan isi layar', 'lina', -70, -52, 'selesai'],
+            ['Pengadaan', 'Pembelian layar dan pemutar', 'nadia', -51, -40, 'selesai'],
+            ['Pemasangan', 'Pemasangan di enam ruang pamer', 'bayu', -39, -14, 'selesai'],
+            ['Pemasangan', 'Sambungan ke data stok', 'bayu', -20, 4, 'berjalan'],
+            ['Uji coba', 'Uji tampilan harga dan stok', 'lina', 1, 14, 'belum'],
+            ['Peluncuran', 'Pelatihan petugas ruang pamer', 'nadia', 15, 22, 'belum'],
         ]],
-        'Renovasi Lobi Gedung Kantor' => ['properti', 'nadia', 'berjalan', -70, 22, 1250, 1348, 'Pembaruan lobi, area tunggu, dan akses kursi roda.', [
-            ['Desain', 'Desain interior', 'bayu', -70, -52, 'selesai'],
-            ['Konstruksi', 'Pembongkaran lantai lama', 'bayu', -51, -40, 'selesai'],
-            ['Konstruksi', 'Pemasangan lantai granit', 'bayu', -39, -14, 'selesai'],
-            ['Konstruksi', 'Jalur dan lift kursi roda', 'nadia', -20, 4, 'berjalan'],
-            ['Penyelesaian', 'Pencahayaan dan papan petunjuk', 'bayu', 1, 14, 'belum'],
-            ['Penyelesaian', 'Serah terima area', 'nadia', 15, 22, 'belum'],
+        'Laporan Lapangan Digital' => ['karsa', 'dedi', 'berjalan', -28, 62, 460, 150, 'Laporan harian proyek konstruksi diisi mandor dari ponsel.', [
+            ['Analisis', 'Pemetaan formulir lapangan', 'sinta', -28, -18, 'selesai'],
+            ['Pengembangan', 'Formulir harian di ponsel', 'yoga', -17, 8, 'berjalan'],
+            ['Pengembangan', 'Pengiriman saat tanpa sinyal', 'yoga', -6, 14, 'terhambat', 'Contoh laporan lama dari Bumi Karsa belum lengkap.'],
+            ['Uji coba', 'Uji coba di satu proyek jalan', 'sinta', 15, 38, 'belum'],
+            ['Peluncuran', 'Pelatihan mandor', 'dedi', 39, 62, 'belum'],
         ]],
-        'Pemeliharaan Turbin Unit 2' => ['energi', 'taufik', 'berjalan', -28, 32, 3900, 1480, 'Pemeliharaan besar tahunan agar unit siap di musim hujan.', [
-            ['Persiapan', 'Pemesanan suku cadang', 'taufik', -28, -10, 'selesai'],
-            ['Persiapan', 'Rencana keselamatan kerja', 'salma', -26, -16, 'selesai'],
-            ['Pekerjaan', 'Pembongkaran rotor', 'salma', -8, 3, 'berjalan'],
-            ['Pekerjaan', 'Penggantian bantalan', 'salma', 4, 13, 'belum'],
-            ['Pekerjaan', 'Perakitan dan penyelarasan', 'taufik', 14, 24, 'belum'],
-            ['Uji coba', 'Uji putar dan sinkronisasi', 'taufik', 25, 32, 'belum'],
+        'Penjadwalan Kapal Terpadu' => ['lines', 'nadia', 'berjalan', -30, 60, 540, 150, 'Jadwal kapal, muatan, dan bongkar muat dalam satu tampilan.', [
+            ['Analisis', 'Pemetaan alur bongkar muat', 'hendra', -30, -16, 'selesai'],
+            ['Pengembangan', 'Papan jadwal kapal', 'hendra', -15, 14, 'berjalan'],
+            ['Pengembangan', 'Laporan muatan harian', 'nadia', 10, 34, 'belum'],
+            ['Uji coba', 'Uji coba satu rute', 'hendra', 35, 48, 'belum'],
+            ['Peluncuran', 'Pemakaian di semua rute', 'nadia', 49, 60, 'belum'],
         ]],
-        'Pembaruan Jaringan Kantor Cabang' => ['ict', 'fikri', 'berjalan', -65, 55, 2100, 1240, 'Penggantian perangkat jaringan di 18 kantor cabang semua unit.', [
+        'Pemantauan Debit Air Otomatis' => ['poso', 'fikri', 'berjalan', -45, 45, 1450, 720, 'Sensor debit di lima titik sungai yang terkirim ke ruang kendali.', [
+            ['Persiapan', 'Penentuan titik sensor', 'farid', -45, -32, 'selesai'],
+            ['Pengadaan', 'Pembelian sensor', 'fikri', -31, -12, 'selesai'],
+            ['Instalasi', 'Pemasangan lima sensor', 'farid', -11, 12, 'berjalan'],
+            ['Instalasi', 'Sambungan ke ruang kendali', 'farid', 13, 30, 'belum'],
+            ['Serah terima', 'Kalibrasi', 'fikri', 31, 45, 'belum'],
+        ]],
+        'Sistem Akademik Kampus' => ['institute', 'dian', 'berjalan', -33, 66, 720, 190, 'Rencana studi, nilai, dan kehadiran mahasiswa dalam satu sistem.', [
+            ['Analisis', 'Wawancara dosen dan mahasiswa', 'rizky', -33, -20, 'selesai'],
+            ['Pengembangan', 'Rencana studi daring', 'rizky', -19, 15, 'berjalan'],
+            ['Pengembangan', 'Nilai dan kehadiran', 'rizky', 16, 42, 'belum'],
+            ['Uji coba', 'Uji coba satu program studi', 'dian', 43, 56, 'belum'],
+            ['Peluncuran', 'Peluncuran semester baru', 'dian', 57, 66, 'belum'],
+        ]],
+        'Penerimaan Siswa Baru Daring' => ['athirah', 'dian', 'persiapan', 3, 95, 380, 0, 'Pendaftaran, berkas, dan pengumuman siswa baru tanpa datang ke sekolah.', [
+            ['Analisis', 'Pemetaan alur pendaftaran', 'sinta', 3, 16, 'belum'],
+            ['Pengembangan', 'Formulir dan unggah berkas', 'rizky', 17, 48, 'belum'],
+            ['Uji coba', 'Uji coba bersama panitia', 'sinta', 49, 74, 'belum'],
+            ['Peluncuran', 'Pembukaan pendaftaran', 'dian', 75, 95, 'belum'],
+        ]],
+        'Pembaruan Jaringan Kantor Cabang' => [null, 'fikri', 'berjalan', -65, 55, 2100, 1240, 'Penggantian perangkat jaringan di 18 kantor cabang semua unit.', [
             ['Persiapan', 'Survei jaringan 18 cabang', 'rendi', -65, -45, 'selesai'],
             ['Pengadaan', 'Pembelian perangkat jaringan', 'fikri', -44, -18, 'selesai'],
             ['Pemasangan', 'Pemasangan di cabang Makassar', 'rendi', -17, -7, 'berjalan'],
             ['Pemasangan', 'Pemasangan di cabang luar kota', 'yoga', -4, 32, 'berjalan'],
             ['Serah terima', 'Uji beban dan serah terima', 'fikri', 33, 55, 'belum'],
         ]],
-        'Portal Layanan Karyawan' => ['ict', 'dian', 'berjalan', -40, 75, 680, 240, 'Satu pintu untuk cuti, klaim, dan permintaan bantuan ICT dari semua unit.', [
+        'Portal Layanan Karyawan' => [null, 'dian', 'berjalan', -40, 75, 680, 240, 'Satu pintu untuk cuti, klaim, dan permintaan bantuan ICT dari semua unit.', [
             ['Analisis', 'Pemetaan layanan SDM tiap unit', 'sinta', -40, -26, 'selesai'],
             ['Desain', 'Desain layar portal', 'sinta', -25, -8, 'selesai'],
             ['Pengembangan', 'Masuk dengan akun perusahaan', 'yoga', -7, 10, 'berjalan'],
@@ -240,157 +182,58 @@ class DemoData
             ['Uji coba', 'Uji coba bersama Kalla Toyota', 'lina', 31, 52, 'belum'],
             ['Peluncuran', 'Peluncuran bertahap ke semua unit', 'dian', 53, 75, 'belum'],
         ]],
-        'Penguatan Keamanan Email' => ['ict', 'dian', 'selesai', -150, -20, 320, 298, 'Verifikasi dua langkah dan penyaring email palsu untuk semua akun.', [
+        'Penguatan Keamanan Email' => [null, 'dian', 'selesai', -150, -20, 320, 298, 'Verifikasi dua langkah dan penyaring email palsu untuk semua akun.', [
             ['Persiapan', 'Pendataan akun aktif', 'sinta', -150, -125, 'selesai'],
             ['Penerapan', 'Verifikasi dua langkah', 'yoga', -124, -70, 'selesai'],
             ['Penerapan', 'Penyaring email palsu', 'yoga', -69, -40, 'selesai'],
             ['Serah terima', 'Pelatihan pengguna', 'dian', -39, -20, 'selesai'],
         ]],
-        'Pusat Data Cadangan' => ['ict', 'fikri', 'diajukan', 30, 210, 5400, 0, 'Salinan sistem utama di lokasi kedua agar layanan tetap jalan saat terjadi gangguan.', []],
-        'Ruang Pamer Kendaraan Listrik' => ['kars', 'vina', 'berjalan', -35, 50, 2300, 900, 'Area pamer dan pengisian daya untuk kendaraan listrik.', [
-            ['Desain', 'Tata letak ruang pamer', 'vina', -35, -22, 'selesai'],
-            ['Konstruksi', 'Pekerjaan interior', 'reza', -21, 8, 'berjalan'],
-            ['Instalasi', 'Pemasangan pengisi daya', 'reza', 9, 28, 'belum'],
-            ['Peluncuran', 'Pelatihan tenaga penjual', 'vina', 29, 40, 'belum'],
-            ['Peluncuran', 'Pembukaan ruang pamer', 'vina', 41, 50, 'belum'],
+        'Situs Penjualan Bukit Baruga' => ['baruga', 'nadia', 'selesai', -210, -30, 290, 281, 'Katalog rumah dan pemesanan kunjungan untuk calon pembeli.', [
+            ['Desain', 'Desain halaman rumah', 'lina', -210, -180, 'selesai'],
+            ['Pengembangan', 'Pembuatan situs', 'bayu', -179, -95, 'selesai'],
+            ['Uji coba', 'Pengisian data rumah', 'lina', -94, -60, 'selesai'],
+            ['Peluncuran', 'Peluncuran dan pelatihan admin', 'nadia', -59, -30, 'selesai'],
         ]],
-        'Cabang OtoXpert Gowa' => ['otoxpert', 'sari', 'berjalan', -55, 28, 1700, 1320, 'Bengkel servis semua merek dengan enam jalur kerja.', [
-            ['Persiapan', 'Sewa dan renovasi bangunan', 'sari', -55, -20, 'selesai'],
-            ['Instalasi', 'Pemasangan lift mobil', 'dani', -19, -4, 'selesai'],
-            ['Instalasi', 'Izin pembuangan oli bekas', 'dani', -12, 6, 'terhambat', 'Menunggu jadwal pemeriksaan lokasi dari dinas.'],
-            ['Peluncuran', 'Perekrutan mekanik', 'sari', -2, 16, 'berjalan'],
-            ['Peluncuran', 'Pembukaan cabang', 'sari', 17, 28, 'belum'],
+        'Kartu Akses Gedung' => ['properti', 'fikri', 'ditunda', -45, 100, 540, 110, 'Satu kartu untuk pintu, lift, dan parkir gedung kantor.', [
+            ['Persiapan', 'Pendataan pintu dan pemegang kartu', 'rendi', -45, -25, 'selesai'],
+            ['Pemasangan', 'Pemasangan pembaca kartu', 'rendi', 10, 60, 'belum'],
+            ['Serah terima', 'Pembagian kartu', 'fikri', 61, 100, 'belum'],
         ]],
-        'Peremajaan Bus Cahaya Bone' => ['transport', 'ratna', 'berjalan', -80, 40, 9600, 7100, 'Pembaruan kabin dan mesin 12 bus antarkota.', [
-            ['Persiapan', 'Pemeriksaan kondisi 12 bus', 'fajar', -80, -62, 'selesai'],
-            ['Pengerjaan', 'Pembaruan enam bus pertama', 'fajar', -61, -15, 'selesai'],
-            ['Pengerjaan', 'Pembaruan enam bus kedua', 'fajar', -14, 22, 'berjalan'],
-            ['Serah terima', 'Uji jalan', 'ratna', 23, 32, 'belum'],
-            ['Serah terima', 'Kembali beroperasi', 'ratna', 33, 40, 'belum'],
-        ]],
-        'Penjadwalan Kapal Terpadu' => ['lines', 'nurul', 'berjalan', -30, 60, 540, 150, 'Jadwal kapal, muatan, dan bongkar muat dalam satu tampilan.', [
-            ['Analisis', 'Pemetaan alur bongkar muat', 'hendra', -30, -16, 'selesai'],
-            ['Pengembangan', 'Papan jadwal kapal', 'hendra', -15, 14, 'berjalan'],
-            ['Pengembangan', 'Laporan muatan harian', 'nurul', 10, 34, 'belum'],
-            ['Uji coba', 'Uji coba satu rute', 'hendra', 35, 48, 'belum'],
-            ['Peluncuran', 'Pemakaian di semua rute', 'nurul', 49, 60, 'belum'],
-        ]],
-        'Lini Produksi U-Ditch' => ['beton', 'indah', 'berjalan', -60, 30, 4200, 4460, 'Lini cetak saluran beton untuk memenuhi pesanan proyek jalan.', [
-            ['Persiapan', 'Pengadaan cetakan baja', 'indah', -60, -32, 'selesai'],
-            ['Konstruksi', 'Pondasi dan rel produksi', 'akbar', -31, -10, 'selesai'],
-            ['Instalasi', 'Pemasangan alat angkat', 'akbar', -9, 7, 'berjalan'],
-            ['Uji coba', 'Produksi percobaan', 'akbar', 8, 20, 'belum'],
-            ['Uji coba', 'Uji mutu beton', 'indah', 21, 30, 'belum'],
-        ]],
-        'Klaster Hunian Baru Tahap 2' => ['baruga', 'citra', 'berjalan', -90, 150, 21000, 7400, 'Empat puluh rumah dan taman lingkungan.', [
-            ['Persiapan', 'Pematangan lahan', 'yusuf', -90, -55, 'selesai'],
-            ['Konstruksi', 'Jalan dan saluran lingkungan', 'yusuf', -54, 12, 'berjalan'],
-            ['Konstruksi', 'Pembangunan 40 rumah', 'yusuf', 13, 110, 'belum'],
-            ['Pemasaran', 'Rumah contoh', 'citra', -20, 25, 'berjalan'],
-            ['Serah terima', 'Serah terima unit pertama', 'citra', 111, 150, 'belum'],
-        ]],
-        'Pembaruan Dapur Ballroom' => ['persada', 'galih', 'berjalan', -25, 35, 870, 310, 'Dapur berkapasitas 1.500 porsi untuk acara besar.', [
-            ['Desain', 'Alur kerja dapur', 'galih', -25, -14, 'selesai'],
-            ['Konstruksi', 'Pembongkaran dan saluran air', 'putri', -13, 5, 'berjalan'],
-            ['Instalasi', 'Pemasangan peralatan masak', 'putri', 6, 22, 'belum'],
-            ['Serah terima', 'Pemeriksaan kebersihan', 'galih', 23, 29, 'belum'],
-            ['Serah terima', 'Uji layanan 500 porsi', 'putri', 30, 35, 'belum'],
-        ]],
-        'Gudang Bahan Baku Smelter' => ['mineral', 'rina', 'berjalan', -70, 65, 12800, 5900, 'Gudang tertutup untuk menjaga kadar air bahan baku.', [
-            ['Persiapan', 'Penyelidikan tanah', 'arman', -70, -52, 'selesai'],
-            ['Konstruksi', 'Pondasi tiang pancang', 'arman', -51, -4, 'berjalan'],
-            ['Konstruksi', 'Rangka dan atap', 'arman', 5, 38, 'belum'],
-            ['Instalasi', 'Ban berjalan', 'rina', 30, 54, 'belum'],
-            ['Serah terima', 'Uji fungsi', 'rina', 55, 65, 'belum'],
-        ]],
-        'Pemantauan Debit Air Otomatis' => ['poso', 'yuni', 'berjalan', -45, 45, 1450, 720, 'Sensor debit di lima titik sungai yang terkirim ke ruang kendali.', [
-            ['Persiapan', 'Penentuan titik sensor', 'farid', -45, -32, 'selesai'],
-            ['Pengadaan', 'Pembelian sensor', 'yuni', -31, -12, 'selesai'],
-            ['Instalasi', 'Pemasangan lima sensor', 'farid', -11, 12, 'berjalan'],
-            ['Instalasi', 'Sambungan ke ruang kendali', 'farid', 13, 30, 'belum'],
-            ['Serah terima', 'Kalibrasi', 'yuni', 31, 45, 'belum'],
-        ]],
-        'Kajian Lingkungan Lokasi Bendungan' => ['mamuju', 'edi', 'berjalan', -50, 70, 1900, 640, 'Kajian dampak lingkungan sebelum pembangunan dimulai.', [
-            ['Persiapan', 'Pengumpulan data awal', 'nisa', -50, -30, 'selesai'],
-            ['Kajian', 'Pengambilan contoh air', 'nisa', -29, -9, 'selesai'],
-            ['Kajian', 'Pertemuan warga', 'edi', -8, 9, 'terhambat', 'Jadwal balai desa bergeser karena musim panen.'],
-            ['Kajian', 'Penyusunan laporan', 'nisa', 10, 48, 'belum'],
-            ['Serah terima', 'Sidang hasil kajian', 'edi', 49, 70, 'belum'],
-        ]],
-        'Jalan Akses Lokasi Pembangkit' => ['kerinci', 'dewi', 'berjalan', -85, 95, 16700, 8200, 'Jalan 9 km untuk membawa alat berat ke lokasi.', [
-            ['Persiapan', 'Pengukuran jalur', 'bagus', -85, -66, 'selesai'],
-            ['Konstruksi', 'Pembukaan jalur km 0–5', 'bagus', -65, -12, 'selesai'],
-            ['Konstruksi', 'Pembukaan jalur km 5–9', 'bagus', -11, 36, 'berjalan'],
-            ['Konstruksi', 'Jembatan sementara', 'dewi', 20, 62, 'belum'],
-            ['Penyelesaian', 'Pengerasan jalan', 'bagus', 63, 95, 'belum'],
-        ]],
-        'Laboratorium Sains Baru' => ['athirah', 'fauzan', 'berjalan', -38, 44, 1350, 520, 'Tiga ruang praktik untuk siswa SMP dan SMA.', [
-            ['Desain', 'Kebutuhan alat per mata pelajaran', 'laila', -38, -24, 'selesai'],
-            ['Konstruksi', 'Renovasi tiga ruang', 'fauzan', -23, 10, 'berjalan'],
-            ['Pengadaan', 'Pembelian alat praktik', 'laila', -6, 18, 'berjalan'],
-            ['Instalasi', 'Meja dan saluran gas', 'fauzan', 19, 34, 'belum'],
-            ['Serah terima', 'Pelatihan guru', 'laila', 35, 44, 'belum'],
-        ]],
-        'Sistem Akademik Kampus' => ['institute', 'tiara', 'berjalan', -33, 66, 720, 190, 'Rencana studi, nilai, dan kehadiran mahasiswa dalam satu sistem.', [
-            ['Analisis', 'Wawancara dosen dan mahasiswa', 'rizky', -33, -20, 'selesai'],
-            ['Pengembangan', 'Rencana studi daring', 'rizky', -19, 15, 'berjalan'],
-            ['Pengembangan', 'Nilai dan kehadiran', 'rizky', 16, 42, 'belum'],
-            ['Uji coba', 'Uji coba satu program studi', 'tiara', 43, 56, 'belum'],
-            ['Peluncuran', 'Peluncuran semester baru', 'tiara', 57, 66, 'belum'],
-        ]],
-        'Sumur Bersih 20 Desa' => ['yayasan', 'iqbal', 'berjalan', -58, 52, 2600, 1180, 'Sumur bor dan penampung air untuk 20 desa.', [
-            ['Persiapan', 'Pemilihan desa penerima', 'wahyuni', -58, -42, 'selesai'],
-            ['Pengerjaan', 'Sepuluh desa pertama', 'wahyuni', -41, -5, 'selesai'],
-            ['Pengerjaan', 'Sepuluh desa kedua', 'wahyuni', -4, 34, 'berjalan'],
-            ['Serah terima', 'Uji mutu air', 'iqbal', 35, 45, 'belum'],
-            ['Serah terima', 'Pelatihan pengelola desa', 'iqbal', 46, 52, 'belum'],
-        ]],
+        'Pusat Data Cadangan' => [null, 'fikri', 'diajukan', 30, 210, 5400, 0, 'Salinan sistem utama di lokasi kedua agar layanan tetap jalan saat terjadi gangguan.', []],
+        'Pelacakan Produksi Beton' => ['beton', 'dedi', 'diajukan', 21, 140, 620, 0, 'Status setiap pesanan beton dari pencetakan sampai pengiriman.', []],
+        'Aplikasi Absensi Lapangan' => ['aspal', 'rahmat', 'ditolak', 14, 100, 350, 0, 'Absensi pekerja lapangan dengan lokasi dan foto.', []],
     ];
 
     /** Peran anggota di tiap proyek. Manajer tidak perlu ditulis. */
     private const DUTIES = [
-        'Gudang Distribusi Kariango' => ['wulan' => 'Teknisi lapangan', 'asrul' => 'Pelaksana sipil', 'irfan' => 'Pengawas lapangan'],
+        'Sistem Gudang Terpadu' => ['wulan' => 'Analis kebutuhan', 'irfan' => 'Pengembang sistem'],
         'Sistem Pelacakan Armada' => ['wulan' => 'Analis kebutuhan', 'irfan' => 'Pengembang sistem'],
-        'Pelebaran Jalan Akses Pelabuhan' => ['mira' => 'Juru ukur', 'asrul' => 'Pelaksana sipil', 'jufri' => 'Pelaksana aspal'],
-        'Perumahan Karyawan Tahap 1' => ['asrul' => 'Pelaksana sipil', 'mira' => 'Pengawas mutu'],
-        'Pabrik Campuran Aspal Maros' => ['jufri' => 'Teknisi mesin', 'salma' => 'Teknisi listrik'],
-        'Jembatan Timbang Digital' => ['jufri' => 'Teknisi mesin', 'asrul' => 'Pelaksana sipil'],
         'Aplikasi Booking Servis' => ['lina' => 'Desainer aplikasi'],
-        'Renovasi Lobi Gedung Kantor' => ['bayu' => 'Desainer interior'],
-        'Pemeliharaan Turbin Unit 2' => ['salma' => 'Teknisi turbin'],
-        'Pembaruan Jaringan Kantor Cabang' => ['rendi' => 'Teknisi jaringan', 'yoga' => 'Teknisi jaringan'],
-        'Portal Layanan Karyawan' => ['sinta' => 'Analis dan desainer', 'yoga' => 'Pengembang', 'lina' => 'Perwakilan Kalla Toyota'],
-        'Penguatan Keamanan Email' => ['sinta' => 'Administrasi akun', 'yoga' => 'Teknisi keamanan'],
-        'Ruang Pamer Kendaraan Listrik' => ['reza' => 'Pelaksana interior'],
-        'Cabang OtoXpert Gowa' => ['dani' => 'Teknisi bengkel'],
-        'Peremajaan Bus Cahaya Bone' => ['fajar' => 'Kepala mekanik'],
+        'Layar Informasi Ruang Pamer' => ['lina' => 'Desainer tampilan', 'bayu' => 'Teknisi perangkat'],
+        'Laporan Lapangan Digital' => ['sinta' => 'Analis kebutuhan', 'yoga' => 'Pengembang'],
         'Penjadwalan Kapal Terpadu' => ['hendra' => 'Analis dan pengembang'],
-        'Lini Produksi U-Ditch' => ['akbar' => 'Teknisi produksi'],
-        'Klaster Hunian Baru Tahap 2' => ['yusuf' => 'Pelaksana sipil'],
-        'Pembaruan Dapur Ballroom' => ['putri' => 'Pengawas lapangan'],
-        'Gudang Bahan Baku Smelter' => ['arman' => 'Pelaksana sipil'],
         'Pemantauan Debit Air Otomatis' => ['farid' => 'Teknisi sensor'],
-        'Kajian Lingkungan Lokasi Bendungan' => ['nisa' => 'Peneliti lingkungan'],
-        'Jalan Akses Lokasi Pembangkit' => ['bagus' => 'Pengawas lapangan'],
-        'Laboratorium Sains Baru' => ['laila' => 'Pengadaan alat'],
         'Sistem Akademik Kampus' => ['rizky' => 'Pengembang'],
-        'Sumur Bersih 20 Desa' => ['wahyuni' => 'Pendamping desa'],
+        'Penerimaan Siswa Baru Daring' => ['sinta' => 'Analis kebutuhan', 'rizky' => 'Pengembang'],
+        'Pembaruan Jaringan Kantor Cabang' => ['rendi' => 'Teknisi jaringan', 'yoga' => 'Teknisi jaringan'],
+        'Portal Layanan Karyawan' => ['sinta' => 'Analis dan desainer', 'yoga' => 'Pengembang', 'lina' => 'Penguji'],
+        'Penguatan Keamanan Email' => ['sinta' => 'Administrasi akun', 'yoga' => 'Teknisi keamanan'],
+        'Situs Penjualan Bukit Baruga' => ['lina' => 'Desainer situs', 'bayu' => 'Pengembang'],
+        'Kartu Akses Gedung' => ['rendi' => 'Teknisi perangkat'],
     ];
 
     /** judul tugas => deskripsi, untuk proyek yang dipakai di alur demo. */
     private const DESCRIPTIONS = [
-        'Survei lokasi dan pengukuran' => "Ukur batas lahan dan kontur tanah sebagai dasar gambar kerja.\n\nHasil yang diharapkan: peta kontur dan titik batas lahan.",
-        'Pengurusan izin bangunan' => "Siapkan berkas dan urus izin bangunan sampai terbit.\n\nHasil yang diharapkan: salinan izin yang sudah ditandatangani.",
-        'Pekerjaan pondasi' => "Galian, pembesian, dan pengecoran pondasi seluruh bangunan.\n\nHasil yang diharapkan: laporan uji beton dan foto setiap titik pondasi.",
-        'Pemasangan rangka baja' => "Pasang kolom, balok, dan rangka atap baja sesuai gambar kerja.\n\nHasil yang diharapkan: foto setiap bentang yang terpasang dan berita acara pemeriksaan sambungan.",
-        'Pemasangan atap dan dinding' => "Pasang penutup atap dan panel dinding setelah rangka baja dinyatakan selesai.\n\nHasil yang diharapkan: foto hasil pemasangan dan catatan uji kebocoran.",
-        'Instalasi listrik dan penerangan' => "Tarik kabel, pasang panel, dan pasang lampu di area gudang dan kantor.\n\nHasil yang diharapkan: hasil uji instalasi.",
-        'Pemasangan rak dan dok muat' => "Pasang rak penyimpanan dan dok muat sesuai denah.\n\nHasil yang diharapkan: foto hasil dan catatan uji beban rak.",
-        'Uji fungsi dan serah terima' => "Periksa semua fungsi gudang bersama unit pengguna, lalu serahkan.\n\nHasil yang diharapkan: berita acara serah terima yang ditandatangani.",
+        'Wawancara kebutuhan gudang' => "Catat cara kerja petugas di tiga gudang sebagai dasar rancangan.\n\nHasil yang diharapkan: alur kerja setiap gudang.",
+        'Daftar kebutuhan disepakati' => "Susun daftar kebutuhan dan sepakati dengan Bumi Logistik Utama.\n\nHasil yang diharapkan: daftar kebutuhan yang sudah ditandatangani.",
+        'Penerimaan dan stok barang' => "Catat barang masuk dan hitung stok setiap gudang.\n\nHasil yang diharapkan: layar penerimaan dan stok yang sudah diuji.",
+        'Sambungan ke pemindai barcode' => "Sambungkan pemindai barcode supaya barang tidak dicatat dengan tangan.\n\nHasil yang diharapkan: rekaman pemindaian dan catatan uji baca label.",
+        'Surat jalan dan pengiriman' => "Buat surat jalan dari stok yang sudah dipindai.\n\nHasil yang diharapkan: contoh surat jalan dan catatan uji.",
+        'Pemasangan perangkat di tiga gudang' => "Pasang pemindai, printer label, dan jaringan di setiap gudang.\n\nHasil yang diharapkan: foto dan hasil uji perangkat.",
+        'Uji coba di gudang Kariango' => "Jalankan sistem bersama petugas gudang Kariango selama dua minggu.\n\nHasil yang diharapkan: daftar temuan dan perbaikannya.",
+        'Pelatihan petugas dan serah terima' => "Latih petugas setiap gudang, lalu serahkan sistemnya.\n\nHasil yang diharapkan: berita acara serah terima yang ditandatangani.",
         'Pemasangan GPS di 20 truk' => "Pasang dan uji perangkat GPS di 20 truk pertama.\n\nHasil yang diharapkan: daftar truk beserta foto perangkat yang terpasang.",
         'Peta posisi armada' => "Tampilkan posisi semua truk di satu peta.\n\nHasil yang diharapkan: tangkapan layar peta dengan data truk yang sudah terpasang GPS.",
-        'Galian dan timbunan segmen 2' => "Galian dan timbunan badan jalan segmen 2.\n\nHasil yang diharapkan: foto progres dan hasil uji kepadatan.",
-        'Lapis pondasi agregat' => "Hampar dan padatkan lapis pondasi agregat.\n\nHasil yang diharapkan: hasil uji kepadatan setiap segmen.",
     ];
 
     /** Alamat email semua akun contoh, yang bisa dimasuki tanpa kata sandi saat mode demo. */
@@ -438,7 +281,9 @@ class DemoData
             Notice::query()->delete();
             CalendarEvent::query()->delete();
             Project::query()->delete();
-            ProjectTemplate::whereNotNull('unit_id')->delete();
+            ProjectTemplate::whereNotNull('created_by')->delete();
+            // Orang yang tidak lagi menjadi contoh. Akun yang ditambahkan sendiri memakai alamat lain.
+            User::where('email', 'like', '%@projectx.test')->whereNotIn('email', self::emails())->delete();
             self::accounts(renew: false);
             self::fill();
         });
@@ -456,7 +301,7 @@ class DemoData
         foreach (self::PROJECTS as $name => [$unit, $manager, $status, $start, $end, $budget, $spent, $description, $tasks]) {
             $project = $projects[$name] = Project::create([
                 'name' => $name, 'description' => $description,
-                'unit_id' => $units[self::UNITS[$unit][0]], 'manager_id' => $people[$manager], 'status' => $status,
+                'unit_id' => $unit ? $units[self::UNITS[$unit][0]] : null, 'manager_id' => $people[$manager], 'status' => $status,
                 'start_date' => $day($start), 'end_date' => $day($end),
                 'budget' => $budget * 1_000_000, 'spent' => $spent * 1_000_000,
             ]);
@@ -481,76 +326,44 @@ class DemoData
         self::costs($projects);
         History::rebuild();
         self::risks($projects, $people);
-        // Contoh template milik unit, disimpan dari proyek yang sudah pernah dijalankan.
-        ProjectTemplate::fromProject($projects['Gudang Distribusi Kariango'], $projects['Gudang Distribusi Kariango']->manager, 'Gudang transit', 'Disusun dari Gudang Distribusi Kariango, termasuk pemesanan rangka baja.');
+        // Contoh template yang disimpan dari proyek yang sudah pernah dijalankan.
+        ProjectTemplate::fromProject($projects['Sistem Gudang Terpadu'], $projects['Sistem Gudang Terpadu']->manager, 'Sistem operasional unit', 'Disusun dari Sistem Gudang Terpadu, termasuk pemasangan perangkat di lokasi.');
         self::recentChanges();
     }
 
     private static function approvals(array $projects, $people, callable $day): void
     {
-        $scale = $projects['Jembatan Timbang Digital'];
-        $scale->approvals()->create([
-            'requested_by' => $people['suriani'], 'type' => ApprovalType::Anggaran, 'status' => ApprovalStatus::Menunggu,
-            'old_value' => $scale->budget, 'new_value' => 860_000_000,
-            'reason' => 'Sewa alat angkat 25 ton belum masuk anggaran awal.',
+        $add = fn (string $project, string $by, ApprovalType $type, ApprovalStatus $status, int $daysAgo, string $reason, array $more = []) => $projects[$project]->approvals()->forceCreate($more + [
+            'requested_by' => $people[$by], 'type' => $type, 'status' => $status, 'reason' => $reason, 'created_at' => now()->subDays($daysAgo),
         ]);
-        // Diajukan manajer, jadi melewati Kepala Unit lebih dulu.
-        $projects['Dealer Baru Palopo']->approvals()->forceCreate([
-            'endorsed_by' => $people['fitriani'], 'endorsed_at' => now()->subDays(2), 'created_at' => now()->subDays(4),
-            'requested_by' => $people['dedi'], 'type' => ApprovalType::ProyekBaru, 'status' => ApprovalStatus::Menunggu,
-            'reason' => 'Pelanggan di Luwu Raya harus menempuh lebih dari 5 jam ke bengkel terdekat.',
-        ]);
+        $decided = fn (int $daysAgo, ?string $note = null) => ['decided_by' => $people['anwar'], 'decided_at' => now()->subDays($daysAgo), 'note' => $note];
 
-        $projects['Pusat Data Cadangan']->approvals()->create([
-            'requested_by' => $people['anwar'], 'type' => ApprovalType::ProyekBaru, 'status' => ApprovalStatus::Menunggu,
-            'reason' => 'Semua unit bergantung pada satu lokasi server. Gangguan di sana menghentikan layanan seluruh grup.',
-        ]);
+        $add('Aplikasi Absensi Lapangan', 'rahmat', ApprovalType::ProyekBaru, ApprovalStatus::Ditolak, 12, 'Kehadiran pekerja lapangan masih dicatat di kertas dan sering terlambat direkap.',
+            ['new_value' => $projects['Aplikasi Absensi Lapangan']->budget] + $decided(4, 'Bandingkan dulu dengan aplikasi absensi yang sudah dipakai kantor pusat.'));
+        $add('Pembaruan Jaringan Kantor Cabang', 'fikri', ApprovalType::Jadwal, ApprovalStatus::Disetujui, 11, 'Perangkat untuk cabang luar kota tiba dua minggu lebih lambat.',
+            ['old_value' => $day(41)->toDateString(), 'new_value' => $projects['Pembaruan Jaringan Kantor Cabang']->end_date->toDateString()] + $decided(9));
+        $screen = $projects['Layar Informasi Ruang Pamer'];
+        $add($screen->name, 'nadia', ApprovalType::Anggaran, ApprovalStatus::Ditolak, 8, 'Harga layar naik dan ada tambahan satu ruang pamer.',
+            ['old_value' => $screen->budget, 'new_value' => 520_000_000] + $decided(6, 'Sertakan dulu perbandingan harga dari tiga pemasok.'));
+        $add('Kartu Akses Gedung', 'fikri', ApprovalType::Status, ApprovalStatus::Disetujui, 5, 'Gedung sedang direnovasi, jadi pembaca kartu belum bisa dipasang.',
+            ['old_value' => 'berjalan', 'new_value' => 'ditunda'] + $decided(3));
 
-        $projects['Kantor Cabang Parepare']->approvals()->forceCreate([
-            'requested_by' => $people['rahmat'], 'type' => ApprovalType::ProyekBaru, 'status' => ApprovalStatus::Ditolak,
-            'new_value' => $projects['Kantor Cabang Parepare']->budget,
-            'reason' => 'Kiriman ke Parepare dan sekitarnya masih bergantung pada gudang sewaan.',
-            'endorsed_by' => $people['syamsul'], 'endorsed_at' => now()->subDays(9), 'created_at' => now()->subDays(12),
-            'decided_by' => $people['nurhayati'], 'decided_at' => now()->subDays(4),
-            'note' => 'Bandingkan dulu biaya membangun dengan biaya sewa selama lima tahun.',
-        ]);
-        $projects['Taman Rekreasi Karyawan']->approvals()->forceCreate([
-            'requested_by' => $people['andi'], 'type' => ApprovalType::Status, 'status' => ApprovalStatus::Disetujui,
-            'old_value' => 'berjalan', 'new_value' => 'ditunda',
-            'reason' => 'Lahan dipakai sementara untuk material proyek pelabuhan.',
-            'decided_by' => $people['nurhayati'], 'decided_at' => now()->subDays(3), 'created_at' => now()->subDays(5),
-        ]);
-
-        $road = $projects['Pelebaran Jalan Akses Pelabuhan'];
-        $road->approvals()->forceCreate([
-            'requested_by' => $people['andi'], 'type' => ApprovalType::Jadwal, 'status' => ApprovalStatus::Disetujui,
-            'old_value' => $day(76)->toDateString(), 'new_value' => $road->end_date->toDateString(),
-            'reason' => 'Curah hujan tinggi menghentikan galian selama dua minggu.',
-            'decided_by' => $people['hasnah'], 'decided_at' => now()->subDays(9), 'created_at' => now()->subDays(11),
-        ]);
-        $lobby = $projects['Renovasi Lobi Gedung Kantor'];
-        $lobby->approvals()->forceCreate([
-            'requested_by' => $people['nadia'], 'type' => ApprovalType::Anggaran, 'status' => ApprovalStatus::Ditolak,
-            'old_value' => $lobby->budget, 'new_value' => 1_500_000_000,
-            'reason' => 'Harga granit naik dan ada tambahan lift kursi roda.',
-            'decided_by' => $people['yusran'], 'decided_at' => now()->subDays(6), 'created_at' => now()->subDays(8),
-            'note' => 'Sertakan dulu perbandingan harga dari tiga pemasok.',
-        ]);
-        // Diajukan ulang dan sudah disetujui Kepala Unit, sekarang menunggu Direksi.
-        $lobby->approvals()->forceCreate([
-            'requested_by' => $people['nadia'], 'type' => ApprovalType::Anggaran, 'status' => ApprovalStatus::Menunggu,
-            'old_value' => $lobby->budget, 'new_value' => 1_450_000_000,
-            'reason' => 'Harga granit naik dan ada tambahan lift kursi roda. Angka ini memakai penawaran terendah dari tiga pemasok.',
-            'endorsed_by' => $people['yusran'], 'endorsed_at' => now()->subDay(), 'created_at' => now()->subDays(3),
-        ]);
+        // Menunggu keputusan Kepala ICT.
+        $add('Pelacakan Produksi Beton', 'dedi', ApprovalType::ProyekBaru, ApprovalStatus::Menunggu, 4, 'Kalla Beton menjawab status pesanan lewat telepon karena datanya tersebar di beberapa buku.');
+        $add($screen->name, 'nadia', ApprovalType::Anggaran, ApprovalStatus::Menunggu, 3, 'Harga layar naik dan ada tambahan satu ruang pamer. Angka ini memakai penawaran terendah dari tiga pemasok.',
+            ['old_value' => $screen->budget, 'new_value' => 490_000_000]);
+        $sensor = $projects['Pemantauan Debit Air Otomatis'];
+        $add($sensor->name, 'fikri', ApprovalType::Anggaran, ApprovalStatus::Menunggu, 1, 'Dua titik sensor perlu tiang yang lebih tinggi dari rencana awal.',
+            ['old_value' => $sensor->budget, 'new_value' => 1_560_000_000]);
+        $add('Pusat Data Cadangan', 'fikri', ApprovalType::ProyekBaru, ApprovalStatus::Menunggu, 0, 'Semua unit bergantung pada satu lokasi server. Gangguan di sana menghentikan layanan seluruh grup.');
     }
 
     private static function conversation(array $projects, $people): void
     {
         $notes = [
-            ['Pelebaran Jalan Akses Pelabuhan', 'ridwan', 'Mohon foto kondisi KM 1,8 ditambahkan di dokumen.', 'Foto sudah saya tambahkan di Laporan bulan terakhir.'],
-            ['Pelebaran Jalan Akses Pelabuhan', 'hasnah', 'Kapan pemindahan pipa di KM 1,8 dimulai?', 'Sudah dijadwalkan bersama pemilik pipa pekan ini.'],
-            ['Renovasi Lobi Gedung Kantor', 'nurhayati', 'Realisasi sudah di atas anggaran. Apa rencana penutupannya?'],
+            ['Pembaruan Jaringan Kantor Cabang', 'syamsul', 'Kapan jaringan di kantor Kariango diganti?', 'Dijadwalkan pekan depan, di luar jam kerja.'],
+            ['Laporan Lapangan Digital', 'hasnah', 'Apakah mandor bisa mengirim foto dari lokasi?', 'Bisa. Foto ikut terkirim begitu ada sinyal.'],
+            ['Layar Informasi Ruang Pamer', 'anwar', 'Realisasi sudah di atas anggaran. Apa rencana penutupannya?'],
             ['Aplikasi Booking Servis', 'fitriani', 'Layar pemesanannya mudah dipahami. Lanjutkan ke uji coba.'],
         ];
         foreach ($notes as $i => $note) {
@@ -564,7 +377,7 @@ class DemoData
 
         foreach ($projects as $project) {
             $slug = Str::slug($project->name);
-            $content = self::pdf(['Kerangka acuan kerja (data contoh)', '', "Proyek: $project->name", "Unit: {$project->unit->name}", "Manajer: {$project->manager->name}", "Jadwal: {$project->start_date->translatedFormat('j M Y')} sampai {$project->end_date->translatedFormat('j M Y')}", 'Anggaran: '.Present::rupiah($project->budget), '', ...explode("\n", wordwrap($project->description, 70))]);
+            $content = self::pdf(['Kerangka acuan kerja (data contoh)', '', "Proyek: $project->name", "Unit pengguna: {$project->unit->name}", "Manajer: {$project->manager->name}", "Jadwal: {$project->start_date->translatedFormat('j M Y')} sampai {$project->end_date->translatedFormat('j M Y')}", 'Anggaran: '.Present::rupiah($project->budget), '', ...explode("\n", wordwrap($project->description, 70))]);
             $path = "dokumen/$project->id/kerangka-acuan-kerja.pdf";
             Storage::put($path, $content);
             $project->documents()->createMany([
@@ -577,17 +390,15 @@ class DemoData
     private static function events(array $projects, $people, callable $day): void
     {
         $events = [
-            [null, 'nurhayati', 'meeting', 'Tinjauan proyek bulanan', 5, '09:00', 120, 'Ruang Rapat Utama', ['syamsul', 'hasnah', 'amir', 'fitriani', 'yusran', 'marwah']],
-            [null, 'nurhayati', 'event', 'Hari keselamatan kerja', 12, '08:00', 240, 'Aula', ['ridwan']],
-            ['Gudang Distribusi Kariango', 'rahmat', 'meeting', 'Rapat pengiriman baja', 1, '10:00', 60, 'Kantor proyek Kariango', ['irfan', 'wulan', 'syamsul']],
-            ['Gudang Distribusi Kariango', 'rahmat', 'meeting', 'Rapat mingguan gudang', -6, '10:00', 60, 'Kantor proyek Kariango', ['irfan', 'wulan']],
+            [null, 'anwar', 'meeting', 'Tinjauan proyek bulanan', 5, '09:00', 120, 'Ruang Rapat ICT', ['rahmat', 'fikri', 'dian', 'dedi', 'nadia']],
+            [null, 'anwar', 'event', 'Pemeliharaan server utama', 12, '20:00', 240, 'Pusat Data', ['rendi', 'yoga']],
+            ['Sistem Gudang Terpadu', 'rahmat', 'meeting', 'Rapat pengiriman pemindai barcode', 1, '10:00', 60, 'Daring', ['irfan', 'wulan', 'syamsul']],
+            ['Sistem Gudang Terpadu', 'rahmat', 'meeting', 'Rapat mingguan sistem gudang', -6, '10:00', 60, 'Ruang Rapat ICT', ['irfan', 'wulan']],
             ['Sistem Pelacakan Armada', 'rahmat', 'meeting', 'Demo peta posisi armada', 7, '14:00', 60, 'Daring', ['irfan', 'wulan', 'syamsul']],
-            ['Pelebaran Jalan Akses Pelabuhan', 'andi', 'meeting', 'Koordinasi pemindahan pipa', 2, '13:30', 90, 'Lokasi KM 1,8', ['asrul', 'mira', 'hasnah']],
-            ['Pabrik Campuran Aspal Maros', 'suriani', 'event', 'Kunjungan lapangan pabrik', 4, '08:30', 180, 'Maros', ['jufri', 'amir']],
+            ['Laporan Lapangan Digital', 'dedi', 'meeting', 'Pembahasan contoh laporan lama', 2, '13:30', 90, 'Kantor Bumi Karsa', ['sinta', 'yoga', 'hasnah']],
+            ['Pemantauan Debit Air Otomatis', 'fikri', 'event', 'Pemasangan sensor ketiga', 4, '08:30', 180, 'Sungai Poso', ['farid', 'hamzah']],
             ['Pembaruan Jaringan Kantor Cabang', 'fikri', 'meeting', 'Rapat pemasangan jaringan cabang', 1, '13:00', 60, 'Daring', ['rendi', 'yoga', 'anwar']],
             ['Portal Layanan Karyawan', 'dian', 'meeting', 'Tinjauan desain portal karyawan', 6, '10:00', 90, 'Daring', ['sinta', 'yoga', 'lina', 'anwar']],
-            ['Klaster Hunian Baru Tahap 2', 'citra', 'event', 'Pembukaan rumah contoh', 9, '09:00', 180, 'Bukit Baruga', ['yusuf', 'mulyadi']],
-            ['Sumur Bersih 20 Desa', 'iqbal', 'event', 'Serah terima sumur desa ke-10', 3, '10:00', 120, 'Kabupaten Bone', ['wahyuni', 'khadijah']],
             ['Aplikasi Booking Servis', 'dedi', 'meeting', 'Tinjauan layar pemesanan', 0, '15:00', 60, 'Daring', ['lina', 'fitriani']],
         ];
         foreach ($events as [$project, $creator, $type, $title, $offset, $time, $minutes, $location, $attendees]) {
@@ -670,17 +481,17 @@ class DemoData
 
     /** Notulen meeting terakhir yang sudah lewat. Nilai setiap keputusan adalah tugas tindak lanjutnya, bila sudah dibuat. */
     private const MINUTES = [
-        'Gudang Distribusi Kariango' => ['Baja WF 300 masih tertahan di pelabuhan. Pondasi sudah siap, sehingga regu rangka menunggu material. Pemasok menjanjikan pengiriman minggu depan.', [
-            'Siapkan regu atap supaya langsung mulai setelah rangka berdiri' => 'Pemasangan atap dan dinding',
-            'Minta jadwal kirim tertulis dari pemasok baja' => null,
-            'Cari pemasok cadangan untuk sisa baja WF 300' => null,
+        'Sistem Gudang Terpadu' => ['Pemindai barcode masih tertahan di pengiriman. Layar stok sudah siap, sehingga pengujian menunggu perangkat. Pemasok menjanjikan pengiriman minggu depan.', [
+            'Kerjakan surat jalan dengan data contoh selama menunggu pemindai' => 'Surat jalan dan pengiriman',
+            'Minta jadwal kirim tertulis dari pemasok' => null,
+            'Cari pemindai pinjaman untuk satu gudang' => null,
         ]],
-        'Pelebaran Jalan Akses Pelabuhan' => ['Segmen 2 terhenti di KM 1,8 karena pipa air belum dipindahkan. Pekerjaan agregat di segmen 1 tetap berjalan.', [
-            'Kerjakan lapis agregat segmen 1 lebih dulu' => 'Lapis pondasi agregat',
-            'Tetapkan tanggal pemindahan pipa bersama pemiliknya' => null,
+        'Laporan Lapangan Digital' => ['Contoh laporan lama belum lengkap, jadi pengiriman tanpa sinyal belum bisa diuji. Formulir harian tetap dikerjakan.', [
+            'Selesaikan formulir harian lebih dulu' => 'Formulir harian di ponsel',
+            'Tetapkan orang di Bumi Karsa yang mengirim contoh laporan' => null,
         ]],
-        'Renovasi Lobi Gedung Kantor' => ['Biaya granit dan lift kursi roda melewati anggaran. Tambahan anggaran diajukan dengan tiga penawaran sebagai pembanding.', [
-            'Pasang papan petunjuk setelah lift selesai diuji' => 'Pencahayaan dan papan petunjuk',
+        'Layar Informasi Ruang Pamer' => ['Harga layar dan tambahan satu ruang pamer melewati anggaran. Tambahan anggaran diajukan dengan tiga penawaran sebagai pembanding.', [
+            'Uji tampilan harga setelah data stok tersambung' => 'Uji tampilan harga dan stok',
         ]],
     ];
 
@@ -710,35 +521,19 @@ class DemoData
                 $task->dependencies()->attach($before);
             }
         }
-        // Serah terima gudang juga menunggu rak, sehingga baja yang terlambat terasa sampai ke tenggat proyek.
-        $task = fn (string $title) => $projects['Gudang Distribusi Kariango']->tasks()->firstWhere('title', $title);
-        $task('Uji fungsi dan serah terima')->dependencies()->attach($task('Pemasangan rak dan dok muat'));
+        // Serah terima juga menunggu uji coba, sehingga pemindai yang terlambat terasa sampai ke tenggat proyek.
+        $task = fn (string $title) => $projects['Sistem Gudang Terpadu']->tasks()->firstWhere('title', $title);
+        $task('Pelatihan petugas dan serah terima')->dependencies()->attach($task('Uji coba di gudang Kariango'));
     }
 
     /** Bagian tiap kategori dari anggaran, dalam persen. Sisa pembulatannya masuk kategori terakhir. */
-    private const COST_PLAN = [
-        'fisik' => ['Material' => 46, 'Tenaga kerja' => 22, 'Peralatan' => 14, 'Jasa dan vendor' => 8, 'Perizinan' => 4, 'Operasional' => 6],
-        'sistem' => ['Tenaga kerja' => 42, 'Jasa dan vendor' => 28, 'Peralatan' => 20, 'Operasional' => 10],
-    ];
+    private const COST_PLAN = ['Tenaga kerja' => 42, 'Jasa dan vendor' => 28, 'Peralatan' => 20, 'Operasional' => 10];
 
     /** [kategori, keterangan, bagian dari realisasi, letak di antara awal proyek dan pengeluaran terakhir]. */
     private const COSTS = [
-        'fisik' => [
-            ['Perizinan', 'Pengurusan izin dan retribusi', 5, 0.04], ['Jasa dan vendor', 'Gambar kerja dan konsultan pengawas', 7, 0.1],
-            ['Material', 'Uang muka material', 17, 0.18], ['Tenaga kerja', 'Upah kerja termin 1', 6, 0.28], ['Peralatan', 'Sewa alat berat', 8, 0.36],
-            ['Operasional', 'Operasional kantor proyek', 3, 0.42], ['Material', 'Pembelian material tahap 1', 21, 0.52], ['Tenaga kerja', 'Upah kerja termin 2', 7, 0.63],
-            ['Peralatan', 'Sewa alat angkat', 5, 0.72], ['Material', 'Pembelian material tahap 2', 12, 0.82], ['Tenaga kerja', 'Upah kerja termin 3', 6, 0.92], ['Operasional', 'Operasional dan transportasi', 3, 1],
-        ],
-        'sistem' => [
-            ['Operasional', 'Rapat kerja dan perjalanan survei', 4, 0.08], ['Tenaga kerja', 'Tim pelaksana bulan 1', 15, 0.3], ['Peralatan', 'Pembelian perangkat', 24, 0.42],
-            ['Jasa dan vendor', 'Lisensi dan langganan layanan', 14, 0.55], ['Tenaga kerja', 'Tim pelaksana bulan 2', 18, 0.7], ['Jasa dan vendor', 'Jasa pemasangan', 10, 0.85],
-            ['Operasional', 'Operasional tim', 4, 0.93], ['Tenaga kerja', 'Tim pelaksana bulan ini', 11, 1],
-        ],
-    ];
-
-    private const SYSTEM_PROJECTS = [
-        'Sistem Pelacakan Armada', 'Aplikasi Booking Servis', 'Pembaruan Jaringan Kantor Cabang', 'Portal Layanan Karyawan', 'Penguatan Keamanan Email', 'Penjadwalan Kapal Terpadu',
-        'Pemantauan Debit Air Otomatis', 'Kajian Lingkungan Lokasi Bendungan', 'Sistem Akademik Kampus',
+        ['Operasional', 'Rapat kerja dan perjalanan survei', 4, 0.08], ['Tenaga kerja', 'Tim pelaksana bulan 1', 15, 0.3], ['Peralatan', 'Pembelian perangkat', 24, 0.42],
+        ['Jasa dan vendor', 'Lisensi dan langganan layanan', 14, 0.55], ['Tenaga kerja', 'Tim pelaksana bulan 2', 18, 0.7], ['Jasa dan vendor', 'Jasa pemasangan', 10, 0.85],
+        ['Operasional', 'Operasional tim', 4, 0.93], ['Tenaga kerja', 'Tim pelaksana bulan ini', 11, 1],
     ];
 
     /** Rincian anggaran dan pengeluaran. Jumlah pengeluarannya selalu sama dengan realisasi proyek. */
@@ -748,7 +543,6 @@ class DemoData
             if (! $project->spent) {
                 continue;
             }
-            $kind = in_array($project->name, self::SYSTEM_PROJECTS, true) ? 'sistem' : 'fisik';
             $stamp = ['project_id' => $project->id, 'updated_at' => now()];
             $split = function (int $total, array $shares): array {
                 $parts = array_map(fn (int $share) => intdiv($total * $share, 100_000_000) * 1_000_000, $shares);
@@ -757,57 +551,38 @@ class DemoData
                 return $parts;
             };
 
-            $plan = $split($project->budget, self::COST_PLAN[$kind]);
+            $plan = $split($project->budget, self::COST_PLAN);
             BudgetItem::insert(array_map(fn (string $category, int $amount) => $stamp + ['category' => $category, 'amount' => $amount, 'created_at' => $project->start_date], array_keys($plan), $plan));
 
             $last = $project->end_date->min(today()->subDays(1 + $i % 7));
             $days = (int) $project->start_date->diffInDays($last);
-            $amounts = $split($project->spent, array_column(self::COSTS[$kind], 2));
+            $amounts = $split($project->spent, array_column(self::COSTS, 2));
             Expense::insert(array_map(function (array $cost, int $amount) use ($stamp, $project, $days, $i) {
                 $day = $project->start_date->copy()->addDays((int) round($days * $cost[3]));
 
                 return $stamp + ['user_id' => $project->manager_id, 'category' => $cost[0], 'note' => $cost[1], 'amount' => $amount, 'spent_on' => $day->toDateString(), 'created_at' => $day->setTime(16, 5 + $i)];
-            }, self::COSTS[$kind], $amounts));
+            }, self::COSTS, $amounts));
         }
     }
 
     /** proyek => [judul, kemungkinan, dampak, pemegang, status, penanganan]. Kemungkinan dan dampak: 1 rendah, 2 sedang, 3 tinggi. */
     private const RISKS = [
-        'Gudang Distribusi Kariango' => [
-            ['Baja WF 300 terlambat tiba', 3, 3, 'rahmat', 'terjadi', 'Minta jadwal kirim tertulis dan siapkan pemasok cadangan untuk sisa kebutuhan.'],
-            ['Hujan menghentikan pemasangan atap', 2, 3, 'irfan', 'terbuka', 'Mulai dari bentang yang berdekatan supaya bisa cepat ditutup terpal.'],
-            ['Daya listrik PLN belum cukup saat serah terima', 2, 2, 'wulan', 'terbuka', 'Ajukan tambah daya sekarang dan siapkan genset sewaan.'],
-            ['Sengketa batas lahan sisi timur', 1, 3, 'rahmat', 'ditutup', 'Batas sudah diukur ulang bersama pemilik lahan sebelah.'],
+        'Sistem Gudang Terpadu' => [
+            ['Pemindai barcode terlambat tiba', 3, 3, 'rahmat', 'terjadi', 'Minta jadwal kirim tertulis dan pinjam pemindai untuk satu gudang.'],
+            ['Stok awal tidak sama dengan catatan', 2, 3, 'irfan', 'terbuka', 'Hitung ulang stok setiap gudang sebelum uji coba.'],
+            ['Jaringan gudang sering terputus', 2, 2, 'wulan', 'terbuka', 'Pasang jaringan cadangan dan simpan data di perangkat sementara.'],
+            ['Kebutuhan ketiga gudang berbeda', 1, 3, 'rahmat', 'ditutup', 'Daftar kebutuhan sudah disepakati bersama ketiga gudang.'],
         ],
         'Sistem Pelacakan Armada' => [['Sinyal hilang di rute pegunungan', 3, 2, 'irfan', 'terbuka', 'Pilih perangkat yang menyimpan data saat tidak ada sinyal.'], ['Pengemudi mencabut perangkat', 2, 2, 'wulan', 'terbuka', 'Pasang di tempat tertutup dan jelaskan tujuannya saat pelatihan.']],
-        'Pelebaran Jalan Akses Pelabuhan' => [
-            ['Pemindahan pipa air mundur lagi', 3, 3, 'andi', 'terjadi', 'Sepakati tanggal tertulis dengan pemilik pipa dan kerjakan segmen 1 lebih dulu.'],
-            ['Harga aspal naik', 2, 3, 'andi', 'terbuka', 'Kunci harga dengan pemasok sebelum pengaspalan dimulai.'],
-            ['Kemacetan memicu keluhan warga', 2, 2, 'mira', 'terbuka', 'Pasang jadwal pengalihan arus seminggu sebelumnya.'],
-        ],
-        'Perumahan Karyawan Tahap 1' => [['Sambungan listrik rumah terlambat', 2, 2, 'mira', 'ditutup', 'Permohonan diajukan sebelum atap selesai.']],
-        'Pabrik Campuran Aspal Maros' => [['Uji emisi pertama tidak lolos', 2, 3, 'suriani', 'terbuka', 'Lakukan uji awal bersama pemasok sebelum pemeriksaan resmi.'], ['Biaya kelistrikan melebihi rencana', 3, 2, 'suriani', 'terbuka', 'Minta tiga penawaran dan pakai kabel dari proyek lama.']],
-        'Jembatan Timbang Digital' => [['Alat angkat 25 ton tidak tersedia', 3, 3, 'jufri', 'terjadi', 'Sewa dari luar kota begitu tambahan anggaran disetujui.']],
         'Aplikasi Booking Servis' => [['Bengkel tetap mencatat di buku', 2, 3, 'dedi', 'terbuka', 'Dampingi bengkel pertama selama dua minggu.']],
-        'Taman Rekreasi Karyawan' => [['Lahan dipakai lebih lama dari rencana', 2, 2, 'andi', 'terbuka', 'Tinjau tanggal pengosongan lahan setiap bulan.']],
-        'Renovasi Lobi Gedung Kantor' => [['Harga granit naik', 3, 3, 'nadia', 'terjadi', 'Ajukan tambahan anggaran dengan penawaran terendah dari tiga pemasok.'], ['Debu mengganggu kerja karyawan', 2, 1, 'bayu', 'terbuka', 'Kerjakan pemotongan di luar jam kantor.']],
-        'Pemeliharaan Turbin Unit 2' => [['Bantalan pengganti tidak pas', 1, 3, 'taufik', 'terbuka', 'Ukur poros sebelum bantalan lama dilepas.'], ['Debit air naik sebelum selesai', 2, 3, 'salma', 'terbuka', 'Pantau prakiraan hujan mingguan dan siapkan regu malam.']],
+        'Layar Informasi Ruang Pamer' => [['Harga layar naik', 3, 3, 'nadia', 'terjadi', 'Ajukan tambahan anggaran dengan penawaran terendah dari tiga pemasok.'], ['Data stok terlambat diperbarui', 2, 2, 'bayu', 'terbuka', 'Ambil data langsung dari sistem stok setiap jam.']],
+        'Laporan Lapangan Digital' => [['Mandor tetap memakai kertas', 2, 3, 'dedi', 'terbuka', 'Libatkan tiga mandor sejak uji coba pertama.'], ['Ponsel lama tidak mendukung aplikasi', 2, 2, 'yoga', 'terbuka', 'Uji di tiga jenis ponsel yang paling banyak dipakai.']],
+        'Kartu Akses Gedung' => [['Renovasi gedung lebih lama dari rencana', 2, 2, 'fikri', 'terbuka', 'Tinjau jadwal renovasi setiap bulan.']],
+        'Penjadwalan Kapal Terpadu' => [['Data muatan terlambat diisi', 2, 2, 'hendra', 'terbuka', 'Sediakan pengisian dari ponsel di dermaga.']],
+        'Pemantauan Debit Air Otomatis' => [['Sensor hanyut saat banjir', 2, 3, 'farid', 'terbuka', 'Pasang pelindung baja dan simpan satu sensor cadangan.']],
+        'Sistem Akademik Kampus' => [['Nilai lama tidak bisa dipindahkan', 2, 3, 'rizky', 'terbuka', 'Uji pemindahan dengan satu angkatan lebih dulu.']],
         'Pembaruan Jaringan Kantor Cabang' => [['Layanan cabang terputus saat penggantian', 3, 2, 'rendi', 'terbuka', 'Pasang di luar jam layanan dan siapkan jaringan cadangan.'], ['Perangkat tertahan di pengiriman', 2, 2, 'fikri', 'terbuka', 'Kirim perangkat cabang jauh lebih dulu.']],
         'Portal Layanan Karyawan' => [['Data karyawan antarunit tidak seragam', 3, 2, 'sinta', 'terbuka', 'Samakan format data dengan SDM tiap unit sebelum uji coba.']],
-        'Ruang Pamer Kendaraan Listrik' => [['Daya listrik kurang untuk pengisi cepat', 2, 3, 'vina', 'terbuka', 'Ajukan tambah daya sebelum pemasangan dimulai.']],
-        'Cabang OtoXpert Gowa' => [['Izin limbah oli terbit setelah pembukaan', 3, 3, 'sari', 'terbuka', 'Titipkan oli bekas ke pengelola berizin selama menunggu.']],
-        'Peremajaan Bus Cahaya Bone' => [['Suku cadang bus lama sulit didapat', 2, 3, 'fajar', 'terbuka', 'Pesan untuk enam bus sekaligus dan simpan cadangan.']],
-        'Penjadwalan Kapal Terpadu' => [['Data muatan terlambat diisi', 2, 2, 'hendra', 'terbuka', 'Sediakan pengisian dari ponsel di dermaga.']],
-        'Lini Produksi U-Ditch' => [['Biaya terus naik di atas anggaran', 3, 3, 'indah', 'terjadi', 'Hentikan pembelian yang belum mendesak dan ajukan perubahan anggaran.']],
-        'Klaster Hunian Baru Tahap 2' => [['Penjualan lebih lambat dari rencana', 2, 3, 'citra', 'terbuka', 'Bangun bertahap per sepuluh rumah sesuai pesanan.']],
-        'Pembaruan Dapur Ballroom' => [['Acara besar bertabrakan dengan pekerjaan', 2, 3, 'galih', 'terbuka', 'Kunci kalender acara sampai dapur selesai.']],
-        'Gudang Bahan Baku Smelter' => [['Tanah lunak di sisi selatan', 2, 3, 'arman', 'terbuka', 'Tambah titik uji tanah sebelum tiang dipancang.']],
-        'Pemantauan Debit Air Otomatis' => [['Sensor hanyut saat banjir', 2, 3, 'farid', 'terbuka', 'Pasang pelindung baja dan simpan satu sensor cadangan.']],
-        'Kajian Lingkungan Lokasi Bendungan' => [['Warga menolak lokasi', 2, 3, 'edi', 'terbuka', 'Libatkan tokoh desa sejak pertemuan pertama.']],
-        'Jalan Akses Lokasi Pembangkit' => [['Longsor di km 6', 2, 3, 'bagus', 'terbuka', 'Buat saluran air sebelum tebing dipotong.']],
-        'Laboratorium Sains Baru' => [['Alat praktik impor terlambat', 2, 2, 'laila', 'terbuka', 'Pakai alat pinjaman untuk semester pertama.']],
-        'Sistem Akademik Kampus' => [['Nilai lama tidak bisa dipindahkan', 2, 3, 'rizky', 'terbuka', 'Uji pemindahan dengan satu angkatan lebih dulu.']],
-        'Sumur Bersih 20 Desa' => [['Air tidak layak minum di beberapa desa', 2, 3, 'wahyuni', 'terbuka', 'Uji contoh air sebelum pengeboran dilanjutkan.']],
     ];
 
     private static function risks(array $projects, $people): void

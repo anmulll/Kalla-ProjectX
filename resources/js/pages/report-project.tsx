@@ -30,7 +30,7 @@ export default function ReportProject({ at, project, tasks, forecastEnd, risks, 
     return (
         <Report title={project.name} kind="Laporan proyek" at={at} back={`/proyek/${project.id}`} badge={<Badge tone={state.tone}>{state.label}</Badge>}>
             <p className="max-w-[75ch]">
-                {project.unit}, dikelola {project.manager}. {project.description}
+                Pengguna: {project.unit}. Manajer: {project.manager}. {project.description}
             </p>
             <Facts
                 items={[

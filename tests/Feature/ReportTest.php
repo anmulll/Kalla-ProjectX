@@ -18,10 +18,10 @@ class ReportTest extends TestCase
         $this->project(['unit_id' => $mine->id, 'status' => ProjectStatus::Selesai]);
         $this->approval($project, ApprovalType::Jadwal, '2027-06-01');
 
-        $this->actingAs($this->user(Role::KepalaUnit, $mine))->get('/laporan')->assertInertia(fn (Page $page) => $page
+        $this->actingAs($this->user(Role::Pengguna, $mine))->get('/laporan')->assertInertia(fn (Page $page) => $page
             ->component('report-units')->has('projects', 1)->where('projects.0.name', $project->name)->has('waiting', 1));
-        $this->actingAs($this->user(Role::KepalaUnit, $other))->get('/laporan')->assertInertia(fn (Page $page) => $page->has('projects', 1)->has('waiting', 0));
-        $this->actingAs($this->user(Role::Direksi))->get('/laporan')->assertInertia(fn (Page $page) => $page->has('projects', 2));
+        $this->actingAs($this->user(Role::Pengguna, $other))->get('/laporan')->assertInertia(fn (Page $page) => $page->has('projects', 1)->has('waiting', 0));
+        $this->actingAs($this->user(Role::KepalaIct))->get('/laporan')->assertInertia(fn (Page $page) => $page->has('projects', 2));
     }
 
     public function test_a_project_report_needs_access_to_the_project(): void

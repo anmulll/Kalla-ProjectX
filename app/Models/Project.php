@@ -25,7 +25,6 @@ class Project extends Model
     protected static function booted(): void
     {
         static::creating(function (Project $p) {
-            $p->initial_budget ??= $p->budget;
             $p->initial_end_date ??= $p->end_date;
         });
     }
@@ -38,14 +37,14 @@ class Project extends Model
             'end_date' => 'date',
             'initial_end_date' => 'date',
             'budget' => 'integer',
-            'initial_budget' => 'integer',
             'spent' => 'integer',
         ];
     }
 
+    /** Unit yang memakai hasil proyek. Kosong berarti semua unit. */
     public function unit(): BelongsTo
     {
-        return $this->belongsTo(Unit::class);
+        return $this->belongsTo(Unit::class)->withDefault(['name' => 'Semua unit', 'sector' => 'Seluruh grup']);
     }
 
     public function manager(): BelongsTo
@@ -153,9 +152,8 @@ class Project extends Model
         if (! $over && ! ($this->spent >= $near && $before < $near)) {
             return;
         }
-        $to = [$this->manager_id, ...$this->unit->heads->modelKeys(), ...($over ? User::where('role', Role::Direksi)->pluck('id') : [])];
         $title = $over ? 'Melebihi anggaran' : 'Anggaran terpakai '.intdiv($this->spent * 100, $this->budget).'%';
-        Notice::send($to, $by, 'anggaran', "$title: $this->name", Present::rupiah($this->spent).' dari '.Present::rupiah($this->budget), "/proyek/$this->id/anggaran", $this);
+        Notice::send([$this->manager_id, ...User::heads()->pluck('id')], $by, 'anggaran', "$title: $this->name", Present::rupiah($this->spent).' dari '.Present::rupiah($this->budget), "/proyek/$this->id/anggaran", $this);
     }
 
     public function risks(): HasMany
@@ -173,8 +171,10 @@ class Project extends Model
     public function scopeVisibleTo(Builder $query, User $user): void
     {
         match ($user->role) {
-            Role::Direksi, Role::Pemantau => null,
-            Role::KepalaUnit => $query->where('projects.unit_id', $user->unit_id),
+            Role::KepalaIct => null,
+            // Yang belum disetujui masih urusan ICT.
+            Role::Pengguna => $query->whereNotIn('projects.status', [ProjectStatus::Diajukan, ProjectStatus::Ditolak, ProjectStatus::Ditarik])
+                ->where(fn (Builder $q) => $q->whereNull('projects.unit_id')->orWhere('projects.unit_id', $user->unit_id)),
             Role::Manajer, Role::Anggota => $query->where(fn (Builder $q) => $q
                 ->where('projects.manager_id', $user->id)
                 ->orWhereHas('members', fn (Builder $m) => $m->whereKey($user->id))),
@@ -220,20 +220,6 @@ class Project extends Model
         $share = fn ($tasks) => intdiv($tasks->sum('weight') * 100, $total);
 
         return ['done' => $share($this->tasks->where('status', TaskStatus::Selesai)), 'plan' => $share($this->tasks->filter(fn (Task $t) => $t->planned_due_date->lte(today())))];
-    }
-
-    /** Anggaran tertinggi yang cukup disetujui Kepala Unit. Dihitung dari anggaran awal, supaya kenaikan besar tidak bisa dipecah. */
-    public function budgetLimit(): int
-    {
-        return max($this->budget, intdiv($this->initial_budget * (100 + config('projectx.budget_limit_percent')), 100));
-    }
-
-    /** Tenggat terjauh yang cukup disetujui Kepala Unit. Dihitung dari tenggat awal, supaya mundur sedikit berkali-kali tetap terjumlah. */
-    public function scheduleLimit(): Carbon
-    {
-        $days = intdiv((int) $this->start_date->diffInDays($this->initial_end_date) * config('projectx.schedule_limit_percent'), 100);
-
-        return $this->initial_end_date->copy()->addDays($days)->max($this->end_date);
     }
 
     /**

@@ -123,7 +123,7 @@ export default function Accounts({ people, units, roles }: { people: Person[]; u
                                         {p.manages && <Badge tone="info">Pengelola akun</Badge>}
                                         {!p.active && <Badge>Nonaktif</Badge>}
                                     </p>
-                                    <p className="text-xs text-caption-foreground">{p.unit ?? 'Seluruh unit'}</p>
+                                    <p className="text-xs text-caption-foreground">{p.unit ?? 'Departemen ICT'}</p>
                                 </div>
                                 <p className={clsx('col-span-2 text-xs tabular-nums max-lg:order-1 lg:col-span-1', heldList(p.held) ? 'text-secondary-foreground' : 'text-caption-foreground')}>
                                     {heldList(p.held) || 'Tidak memegang pekerjaan'}
@@ -210,9 +210,9 @@ function AccountModal({ person, units, roles, onIssued, onClose }: ModalProps) {
                             )}
                         </Field>
                         {needsUnit && (
-                            <Field label="Unit" error={errors.unit_id} hint={person?.held.projects.length ? 'Unitnya tetap selama masih mengelola proyek.' : undefined}>
+                            <Field label="Unit" error={errors.unit_id} hint="Orang ini melihat proyek untuk unitnya dan proyek untuk semua unit.">
                                 {(p) => (
-                                    <select {...p} required disabled={!!person?.held.projects.length} value={data.unit_id} onChange={(e) => setData('unit_id', e.target.value)}>
+                                    <select {...p} required value={data.unit_id} onChange={(e) => setData('unit_id', e.target.value)}>
                                         <option value="">Pilih unit</option>
                                         {sectors.map((sector) => (
                                             <optgroup key={sector} label={sector}>
@@ -233,7 +233,7 @@ function AccountModal({ person, units, roles, onIssued, onClose }: ModalProps) {
                             <input type="checkbox" className="checkbox mt-0.5" checked={data.manages_accounts} onChange={(e) => setData('manages_accounts', e.target.checked)} />
                             <span>
                                 <span className="font-medium">Pengelola akun</span>
-                                <span className="block text-xs text-caption-foreground">Bisa menambah dan mengubah semua akun dan unit, termasuk membuat kata sandi sementara untuk Direksi.</span>
+                                <span className="block text-xs text-caption-foreground">Bisa menambah dan mengubah semua akun dan unit, termasuk membuat kata sandi sementara untuk Kepala ICT.</span>
                             </span>
                         </label>
                     </>

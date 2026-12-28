@@ -29,26 +29,19 @@ class HistoryTest extends TestCase
 
     public function test_a_budget_request_is_followed_from_start_to_decision(): void
     {
-        $unit = $this->unit();
-        $head = $this->user(Role::KepalaUnit, $unit);
-        $board = $this->user(Role::Direksi);
-        $project = $this->project(['unit_id' => $unit->id, 'manager_id' => $this->user(Role::Manajer, $unit)->id, 'budget' => 1_000_000]);
+        $head = $this->user(Role::KepalaIct);
+        $project = $this->project(['budget' => 1_000_000]);
         $manager = $project->manager;
 
         $this->actingAs($manager)->post("/proyek/$project->id/pengajuan", ['type' => 'anggaran', 'new_value' => 2_000_000, 'reason' => 'Harga naik'])->assertSessionHasNoErrors();
         $this->assertSame(['Perubahan anggaran menunggu keputusan Anda'], $this->titles($head));
-        $this->assertSame([], $this->titles($board));
         $this->assertSame([], $this->titles($manager));
 
-        $approval = $project->approvals()->sole();
-        $this->actingAs($head)->post("/persetujuan/$approval->id", ['approve' => true]);
-        $this->assertSame(['Perubahan anggaran menunggu keputusan Anda'], $this->titles($board));
-        // Tahap Kepala Unit sudah lewat, jadi pemberitahuannya tidak lagi terhitung baru.
+        $this->actingAs($head)->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => false, 'note' => 'Terlalu besar']);
+        // Sudah diputuskan, jadi pemberitahuannya tidak lagi terhitung baru.
         $this->assertSame(0, Notice::where('user_id', $head->id)->whereNull('read_at')->count());
-
-        $this->actingAs($board)->post("/persetujuan/$approval->id", ['approve' => false, 'note' => 'Terlalu besar']);
-        $this->assertSame(['Perubahan anggaran disetujui Kepala Unit, menunggu Direksi', 'Perubahan anggaran ditolak'], $this->titles($manager));
-        $this->assertSame(['mengajukan perubahan anggaran', 'menyetujui perubahan anggaran dan meneruskannya ke Direksi', 'menolak perubahan anggaran'], $this->texts($project));
+        $this->assertSame(['Perubahan anggaran ditolak'], $this->titles($manager));
+        $this->assertSame(['mengajukan perubahan anggaran', 'menolak perubahan anggaran'], $this->texts($project));
         $this->assertSame("Rp 1.000.000 menjadi Rp 2.000.000\nCatatan: Terlalu besar", $project->logs()->latest('id')->value('detail'));
     }
 
@@ -91,17 +84,15 @@ class HistoryTest extends TestCase
     public function test_new_managers_and_finished_projects_are_announced(): void
     {
         $unit = $this->unit();
-        $head = $this->user(Role::KepalaUnit, $unit);
+        $head = $this->user(Role::KepalaIct, $unit);
         $project = $this->project(['unit_id' => $unit->id, 'manager_id' => $this->user(Role::Manajer, $unit)->id]);
         $new = $this->user(Role::Manajer, $unit);
         $this->actingAs($head)->patch("/proyek/$project->id/manajer", ['manager_id' => $new->id])->assertSessionHasNoErrors();
         $this->assertSame(["Anda sekarang mengelola $project->name"], $this->titles($new));
 
         $this->task($project->fresh(), ['status' => TaskStatus::Selesai, 'checked_at' => now()]);
-        $board = $this->user(Role::Direksi);
         $this->actingAs($new)->post("/proyek/$project->id/selesai", ['reason' => 'Siap dipakai'])->assertSessionHasNoErrors();
         $this->actingAs($head)->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHasNoErrors();
-        $this->assertSame(["Proyek selesai: $project->name"], $this->titles($board));
         $this->assertContains('Serah terima proyek disetujui', $this->titles($new));
         $this->assertSame(['mengganti manajer proyek', 'mengajukan serah terima proyek', 'menyetujui serah terima proyek'], $this->texts($project));
     }
@@ -109,7 +100,7 @@ class HistoryTest extends TestCase
     public function test_feedback_reaches_the_manager_and_the_answer_reaches_the_author(): void
     {
         $project = $this->project();
-        $board = $this->user(Role::Direksi);
+        $board = $this->user(Role::KepalaIct);
         $this->actingAs($board)->post("/proyek/$project->id/feedback", ['body' => 'Apa rencananya?']);
         $this->assertSame(["Feedback baru dari $board->name"], $this->titles($project->manager));
         $this->actingAs($project->manager)->patch("/proyek/$project->id/feedback/".$project->feedback()->sole()->id, ['reply' => 'Minggu depan.']);
@@ -147,7 +138,7 @@ class HistoryTest extends TestCase
     public function test_notices_are_private_and_can_be_read(): void
     {
         $project = $this->project();
-        $board = $this->user(Role::Direksi);
+        $board = $this->user(Role::KepalaIct);
         foreach (['Satu', 'Dua'] as $body) {
             $this->actingAs($board)->post("/proyek/$project->id/feedback", ['body' => $body]);
         }
@@ -165,7 +156,7 @@ class HistoryTest extends TestCase
     public function test_history_is_rebuilt_from_what_is_already_there(): void
     {
         $project = $this->project();
-        $board = $this->user(Role::Direksi);
+        $board = $this->user(Role::KepalaIct);
         $project->feedback()->create(['author_id' => $board->id, 'body' => 'Apa rencananya?']);
         $this->approval($project, ApprovalType::Jadwal, $project->end_date->addDays(5)->toDateString());
         $this->task($project)->log($project->manager, 'status', 'Material belum datang', TaskStatus::Terhambat);

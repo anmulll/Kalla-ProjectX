@@ -6,14 +6,14 @@ use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 
-Artisan::command('akun:pengelola {email} {--nama= : Wajib untuk akun baru} {--peran=pemantau : pemantau atau direksi, untuk akun baru} {--sandi : Buat kata sandi sementara baru}', function () {
+Artisan::command('akun:pengelola {email} {--nama= : Wajib untuk akun baru} {--peran=kepala_ict : kepala_ict, manajer, atau anggota, untuk akun baru} {--sandi : Buat kata sandi sementara baru}', function () {
     $email = Str::lower($this->argument('email'));
     $user = User::firstOrNew(['email' => $email]);
     $new = ! $user->exists;
     if ($new) {
         $role = Role::tryFrom($this->option('peran'));
         if (! filter_var($email, FILTER_VALIDATE_EMAIL) || ! $this->option('nama') || ! $role || $role->needsUnit()) {
-            $this->error('Akun baru perlu email yang valid, --nama, dan --peran=pemantau atau --peran=direksi.');
+            $this->error('Akun baru perlu email yang valid, --nama, dan --peran=kepala_ict, manajer, atau anggota.');
 
             return 1;
         }

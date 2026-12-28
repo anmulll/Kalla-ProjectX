@@ -15,7 +15,7 @@ use Inertia\Response;
 /** Hanya untuk yang diberi izin mengelola akun, lihat rute /akun/unit. */
 class UnitController extends Controller
 {
-    private const USES = ['users' => 'akun', 'projects' => 'proyek', 'templates' => 'template'];
+    private const USES = ['users' => 'akun', 'projects' => 'proyek'];
 
     public function index(): Response
     {

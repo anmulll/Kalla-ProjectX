@@ -65,12 +65,12 @@ class MeetingTest extends TestCase
         $meeting = $this->meeting($project);
         $url = "/proyek/$project->id/meeting/$meeting->id";
 
-        foreach ([$member, $this->user(Role::Direksi), $this->user(Role::Pemantau)] as $reader) {
+        foreach ([$member, $this->user(Role::Pengguna)] as $reader) {
             $this->actingAs($reader)->get($url)->assertInertia(fn (Page $page) => $page->where('canWrite', false)->where('canManage', false));
             $this->patch("$url/notulen", $form)->assertForbidden();
         }
         $this->actingAs($this->user(Role::Anggota))->get($url)->assertForbidden();
-        $this->actingAs($this->user(Role::KepalaUnit, $unit))->patch("$url/notulen", $form)->assertSessionHasNoErrors();
+        $this->actingAs($this->user(Role::KepalaIct, $unit))->patch("$url/notulen", $form)->assertSessionHasNoErrors();
 
         $this->actingAs($project->manager);
         $this->patch("$url/notulen", ['minutes' => ''])->assertSessionHasErrors('minutes');
@@ -121,10 +121,10 @@ class MeetingTest extends TestCase
         $project = $this->project();
         $meeting = $this->meeting($project);
         $url = "/proyek/$project->id/meeting/$meeting->id";
-        $head = $this->user(Role::KepalaUnit, $project->unit);
+        $head = $this->user(Role::KepalaIct, $project->unit);
         $this->actingAs($project->manager)->patch("$url/notulen", ['minutes' => 'Tulisan manajer', 'revision' => null])->assertSessionHasNoErrors();
 
-        // Kepala Unit membuka formulirnya sebelum manajer menyimpan.
+        // Kepala ICT membuka formulirnya sebelum manajer menyimpan.
         $this->actingAs($head)->patch("$url/notulen", ['minutes' => 'Tulisan kepala unit', 'revision' => null])->assertSessionHasErrors('minutes');
         $this->assertSame('Tulisan manajer', $meeting->fresh()->minutes);
 

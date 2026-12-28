@@ -12,7 +12,7 @@ import { useUnitFilter } from '../unit-filter';
 
 type DueTask = Pick<Task, 'id' | 'projectId' | 'title' | 'assigneeId' | 'assignee' | 'due' | 'status' | 'reason'>;
 type Worker = { id: number; name: string; unit: string | null; active: number; projectIds: number[] };
-type Waiting = Pick<Approval, 'type' | 'unit' | 'sector' | 'budget' | 'waitingFor' | 'canDecide'>;
+type Waiting = Pick<Approval, 'type' | 'unit' | 'sector' | 'budget' | 'canDecide'>;
 type Props = { projects: Project[]; weeks: string[]; tasks: DueTask[]; overload: number; people: Worker[]; events: CalendarEvent[]; waiting: Waiting[] };
 
 const CONDITIONS: Record<Condition, { label: string; full: string; fill: string; dot: string; icon?: LucideIcon }> = {
@@ -77,7 +77,7 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
                 <ConditionCard projects={inUnit} value={condition} onChange={setCondition} />
                 <TaskCard projects={projects} />
                 <BudgetCard projects={projects} query={query} />
-                <WaitingCard waiting={waiting.filter(filter.matches)} decides={user!.role === 'direksi' || user!.role === 'kepala_unit'} query={query} />
+                <WaitingCard waiting={waiting.filter(filter.matches)} decides={user!.role === 'kepala_ict'} query={query} />
 
                 {projects.length ? (
                     <>
@@ -97,7 +97,7 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
                             </Empty>
                         ) : (
                             <Empty icon={FolderKanban} title="Belum ada proyek berjalan">
-                                Proyek muncul di sini setelah disetujui Direksi.
+                                Proyek muncul di sini setelah disetujui Kepala ICT.
                             </Empty>
                         )}
                     </Card>
@@ -179,13 +179,10 @@ function WaitingCard({ waiting, decides, query }: { waiting: Waiting[]; decides:
         const n = mine.filter((w) => w.type === type).length;
         return n ? `${n} ${label}` : '';
     };
-    const others = waiting.filter((w) => !w.canDecide);
-    const atDireksi = others.filter((w) => w.waitingFor === 'Direksi').length;
-    const elsewhere = [atDireksi && `${atDireksi} di Direksi`, others.length - atDireksi && `${others.length - atDireksi} di kepala unit`].filter(Boolean).join(', ');
     const text = mine.length
         ? [fresh.length && `${fresh.length} proyek baru senilai ${rupiahShort(sum(fresh, (w) => w.budget))}`, count('jadwal', 'perubahan jadwal'), count('anggaran', 'perubahan anggaran'), count('status', 'perubahan status')].filter(Boolean).join(', ')
-        : elsewhere
-          ? `${decides ? 'Pengajuan lain: ' : ''}${elsewhere}`
+        : waiting.length
+          ? 'Diputuskan Kepala ICT'
           : 'Tidak ada pengajuan yang menunggu';
     return (
         <Figure label={decides ? 'Menunggu Anda' : 'Menunggu keputusan'} value={decides ? mine.length : waiting.length} className={clsx('col-span-2 xl:col-span-1', mine.length > 0 && 'timer-glow border-accent-border')}>

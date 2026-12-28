@@ -194,9 +194,9 @@ class ExcelTest extends TestCase
         $this->post("/proyek/$other->id/impor/tugas")->assertForbidden();
         $this->post("/proyek/$other->id/impor/pengeluaran")->assertForbidden();
 
-        // Pemantau boleh mengekspor, tidak boleh mengimpor.
-        $this->actingAs($this->user(Role::Pemantau));
-        $this->assertSame(['Milik saya', 'Unit lain'], $names('/proyek/ekspor'));
+        // Pengguna boleh mengekspor, tidak boleh mengimpor.
+        $this->actingAs($this->user(Role::Pengguna));
+        $this->assertSame(['Milik saya'], $names('/proyek/ekspor'));
         $this->post("/proyek/$mine->id/impor/tugas")->assertForbidden();
     }
 

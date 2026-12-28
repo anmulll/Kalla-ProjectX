@@ -36,9 +36,9 @@ export default function ReportUnits({ at, projects: all, waiting }: Props) {
             />
 
             {units.length > 1 && (
-                <ReportSection title="Kondisi per unit">
+                <ReportSection title="Kondisi per unit pengguna">
                     <ReportTable
-                        head={['Unit', 'Proyek', 'Sesuai', 'Berisiko', 'Terlambat', 'Anggaran', 'Realisasi', 'Terpakai']}
+                        head={['Unit pengguna', 'Proyek', 'Sesuai', 'Berisiko', 'Terlambat', 'Anggaran', 'Realisasi', 'Terpakai']}
                         right={[1, 2, 3, 4, 5, 6, 7]}
                         rows={units.map((unit) => ({ key: unit, cells: [<span className="font-medium">{unit}</span>, ...figures(projects.filter((p) => p.unit === unit))] }))}
                         foot={['Total', ...figures(projects)]}

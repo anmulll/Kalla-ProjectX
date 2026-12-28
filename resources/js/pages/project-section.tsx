@@ -46,7 +46,7 @@ export default function ProjectSection({ section, project, tasks, documents, fee
         <>
             <Head title={`${sections[section][0]} ${project.name}`} />
             <PageHeader title={project.name} scope={sections[section][0]}>
-                {project.unit}, dikelola {project.manager}
+                Pengguna: {project.unit}. Manajer: {project.manager}
             </PageHeader>
             <nav aria-label="Bagian proyek" className="mb-4 flex flex-wrap gap-2">
                 <NavPill href={`/proyek/${project.id}`}>

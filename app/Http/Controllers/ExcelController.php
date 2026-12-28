@@ -39,7 +39,7 @@ class ExcelController extends Controller
             ->when($only, fn ($q) => $q->whereKey($only))->orderBy('name')->get();
 
         return Excel::download('Daftar proyek '.today()->toDateString(), ['Proyek' => [
-            ['Proyek' => 38, 'Unit' => 26, 'Sektor' => 24, 'Manajer' => 22, 'Status' => 13, 'Kondisi' => 16, 'Hari terlambat' => 15, 'Mulai' => 13, 'Tenggat' => 13, 'Tugas' => 9, 'Selesai' => 9, 'Terhambat' => 11, 'Progres (%)' => 12, 'Anggaran (Rp)' => 20, 'Realisasi (Rp)' => 20, 'Sisa anggaran (Rp)' => 20],
+            ['Proyek' => 38, 'Unit pengguna' => 26, 'Sektor' => 24, 'Manajer' => 22, 'Status' => 13, 'Kondisi' => 16, 'Hari terlambat' => 15, 'Mulai' => 13, 'Tenggat' => 13, 'Tugas' => 9, 'Selesai' => 9, 'Terhambat' => 11, 'Progres (%)' => 12, 'Anggaran (Rp)' => 20, 'Realisasi (Rp)' => 20, 'Sisa anggaran (Rp)' => 20],
             $projects->map(fn (Project $p) => [
                 $p->name, $p->unit->name, $p->unit->sector, $p->manager->name, ucfirst($p->status->value), self::condition($p), $p->daysLate(),
                 $p->start_date, $p->end_date, $p->tasks_count, $p->done_count, $p->blocked_count, $p->progress(), $p->budget, $p->spent, $p->budget - $p->spent,
@@ -57,7 +57,7 @@ class ExcelController extends Controller
 
         return Excel::download(str_replace(['/', '\\', '%'], '-', $project->name).' '.today()->toDateString(), [
             'Ringkasan' => [['Bagian' => 22, 'Isi' => 60], [
-                ['Proyek', $project->name], ['Deskripsi', $project->description], ['Unit', $project->unit->name], ['Manajer', $project->manager->name],
+                ['Proyek', $project->name], ['Deskripsi', $project->description], ['Unit pengguna', $project->unit->name], ['Manajer', $project->manager->name],
                 ['Status', ucfirst($project->status->value)], ['Kondisi', self::condition($project)], ['Mulai', $project->start_date], ['Tenggat', $project->end_date],
                 ['Tugas selesai', "$project->done_count dari $project->tasks_count"], ['Anggaran (Rp)', $project->budget], ['Realisasi (Rp)', $project->spent],
             ]],

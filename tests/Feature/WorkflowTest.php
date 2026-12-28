@@ -9,6 +9,7 @@ use App\Enums\Role;
 use App\Enums\TaskStatus;
 use App\Models\Approval;
 use App\Models\CalendarEvent;
+use App\Models\Notice;
 use App\Models\Project;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\TestCase;
@@ -17,7 +18,7 @@ class WorkflowTest extends TestCase
 {
     public function test_login_logout_and_throttle(): void
     {
-        $user = $this->user(Role::Direksi);
+        $user = $this->user(Role::KepalaIct);
         $this->post('/masuk', ['email' => $user->email, 'password' => 'salah'])->assertSessionHasErrors('email');
         $this->assertGuest();
         $this->post('/masuk', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/');
@@ -32,29 +33,36 @@ class WorkflowTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_manager_proposes_a_project_for_their_own_unit(): void
+    public function test_manager_proposes_a_project_for_a_unit(): void
     {
-        $manager = $this->user(Role::Manajer, $this->unit());
-        $this->actingAs($manager)->post('/proyek', [
-            'name' => 'Jembatan', 'start_date' => '2027-01-01', 'end_date' => '2027-06-01', 'budget' => 500, 'reason' => 'Perlu',
-            'manager_id' => $this->user(Role::Manajer)->id, 'unit_id' => 999, 'status' => 'berjalan',
-        ])->assertRedirect()->assertSessionHasNoErrors();
+        $manager = $this->user(Role::Manajer);
+        $form = ['name' => 'Jembatan', 'start_date' => '2027-01-01', 'end_date' => '2027-06-01', 'budget' => 500, 'reason' => 'Perlu',
+            'manager_id' => $this->user(Role::Manajer)->id, 'status' => 'berjalan'];
+        $this->actingAs($manager)->post('/proyek', $form)->assertSessionHasErrors('unit_id');
+        $this->post('/proyek', $form + ['unit_id' => 999])->assertSessionHasErrors('unit_id');
+        $this->post('/proyek', $form + ['unit_id' => $this->unit()->id])->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('message', 'Proyek diajukan ke Kepala ICT.');
 
         $project = Project::sole();
-        $this->assertSame([$manager->id, $manager->unit_id, ProjectStatus::Diajukan], [$project->manager_id, $project->unit_id, $project->status]);
+        $this->assertSame([$manager->id, $this->unit()->id, ProjectStatus::Diajukan], [$project->manager_id, $project->unit_id, $project->status]);
         $this->assertTrue($project->members->contains($manager));
         $this->assertSame(ApprovalType::ProyekBaru, Approval::sole()->type);
     }
 
-    public function test_unit_head_picks_a_manager_from_their_unit(): void
+    public function test_a_project_by_the_head_is_approved_at_once(): void
     {
-        $head = $this->user(Role::KepalaUnit, $this->unit());
-        $form = ['name' => 'Jembatan', 'start_date' => '2027-01-01', 'end_date' => '2027-06-01', 'budget' => 500, 'reason' => 'Perlu'];
-        $outsider = $this->user(Role::Manajer, $this->unit('Kalla Aspal'));
+        $head = $this->user(Role::KepalaIct);
+        $manager = $this->user(Role::Manajer);
+        // unit_id 0: untuk semua unit.
+        $form = ['name' => 'Jembatan', 'unit_id' => 0, 'start_date' => '2027-01-01', 'end_date' => '2027-06-01', 'budget' => 500, 'reason' => 'Perlu'];
 
         $this->actingAs($head)->post('/proyek', $form)->assertSessionHasErrors('manager_id');
-        $this->post('/proyek', $form + ['manager_id' => $outsider->id])->assertSessionHasErrors('manager_id');
-        $this->post('/proyek', $form + ['manager_id' => $this->user(Role::Manajer, $this->unit())->id])->assertSessionHasNoErrors();
+        $this->post('/proyek', $form + ['manager_id' => $this->user(Role::Anggota)->id])->assertSessionHasErrors('manager_id');
+        $this->post('/proyek', $form + ['manager_id' => $manager->id])->assertSessionHasNoErrors();
+
+        $project = Project::sole();
+        $this->assertSame([null, $manager->id, ProjectStatus::Persiapan], [$project->unit_id, $project->manager_id, $project->status]);
+        $this->assertSame([ApprovalStatus::Disetujui, $head->id], [Approval::sole()->status, Approval::sole()->decided_by]);
+        $this->assertSame(['Anda sekarang mengelola Jembatan'], Notice::where('user_id', $manager->id)->pluck('title')->all());
     }
 
     public function test_task_dates_stay_inside_the_project(): void
@@ -94,7 +102,7 @@ class WorkflowTest extends TestCase
     {
         $project = $this->project();
         $this->actingAs($project->manager);
-        $this->post("/proyek/{$project->id}/tim", ['user_id' => $this->user(Role::Direksi)->id])->assertSessionHasErrors('user_id');
+        $this->post("/proyek/{$project->id}/tim", ['user_id' => $this->user(Role::KepalaIct)->id])->assertSessionHasErrors('user_id');
         $this->post("/proyek/{$project->id}/tim", ['user_id' => $this->user(Role::Anggota)->id])->assertSessionHasNoErrors();
     }
 
@@ -124,8 +132,7 @@ class WorkflowTest extends TestCase
         $this->post("/proyek/{$project->id}/selesai")->assertSessionHasErrors('project');
         $task->update(['status' => TaskStatus::Selesai, 'checked_at' => now()]);
         $this->post("/proyek/{$project->id}/selesai", ['reason' => 'Siap dipakai'])->assertSessionHasNoErrors();
-        // Tanpa Kepala Unit di unitnya, Direksi yang memutuskan.
-        $this->actingAs($this->user(Role::Direksi))->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHasNoErrors();
+        $this->actingAs($this->user(Role::KepalaIct))->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHasNoErrors();
         $this->assertSame(ProjectStatus::Selesai, $project->fresh()->status);
     }
 
@@ -149,7 +156,7 @@ class WorkflowTest extends TestCase
     {
         $project = $this->project();
         $approval = $this->approval($project, ApprovalType::Jadwal, '2027-02-05');
-        $this->actingAs($this->user(Role::KepalaUnit, $project->unit));
+        $this->actingAs($this->user(Role::KepalaIct, $project->unit));
         $this->post("/persetujuan/{$approval->id}", ['approve' => false])->assertSessionHasErrors('note');
         $this->post("/persetujuan/{$approval->id}", ['approve' => true])->assertSessionHasNoErrors();
         $this->assertSame(ApprovalStatus::Disetujui, $approval->fresh()->status);
@@ -169,7 +176,7 @@ class WorkflowTest extends TestCase
 
     public function test_events(): void
     {
-        $head = $this->user(Role::KepalaUnit, $this->unit());
+        $head = $this->user(Role::KepalaIct, $this->unit());
         $form = ['type' => 'meeting', 'title' => 'Rapat', 'starts_at' => '2026-12-24T09:00', 'ends_at' => '2026-12-24T08:00', 'attendees' => [$head->id]];
         $this->actingAs($head)->post('/kalender', $form)->assertSessionHasErrors('ends_at');
         $this->post('/kalender', ['ends_at' => '2026-12-24T10:00'] + $form)->assertSessionHasNoErrors();
@@ -183,7 +190,7 @@ class WorkflowTest extends TestCase
     {
         $project = $this->project();
         $manager = $project->manager;
-        $guest = $this->user(Role::Direksi);
+        $guest = $this->user(Role::KepalaIct);
         $form = ['title' => 'Rapat', 'starts_at' => '2026-12-28T09:00', 'ends_at' => '2026-12-28T10:00', 'location' => 'Lantai 2'];
         $this->actingAs($manager)->post('/kalender', ['type' => 'meeting', 'project_id' => $project->id, 'attendees' => [$manager->id]] + $form);
         $url = '/kalender/'.CalendarEvent::sole()->id;
@@ -222,7 +229,7 @@ class WorkflowTest extends TestCase
                 ->where('meetings.0.attendees', [$manager->name])->where('meetings.0.canDelete', true)
                 ->where('canSchedule', true)->has('people.0'));
         }
-        $this->actingAs($this->user(Role::Pemantau))->get("/proyek/{$project->id}/meeting")
+        $this->actingAs($this->user(Role::Pengguna))->get("/proyek/{$project->id}/meeting")
             ->assertInertia(fn (Page $page) => $page->has('meetings', 2)->where('meetings.0.canDelete', false)->where('canSchedule', false)->has('people', 0));
     }
 
@@ -244,7 +251,7 @@ class WorkflowTest extends TestCase
     public function test_a_proposal_needs_a_deadline_that_has_not_passed(): void
     {
         $this->actingAs($this->user(Role::Manajer, $this->unit()));
-        $form = ['name' => 'Gudang', 'start_date' => '2026-12-01', 'budget' => 1000, 'reason' => 'Perlu'];
+        $form = ['name' => 'Gudang', 'unit_id' => 0, 'start_date' => '2026-12-01', 'budget' => 1000, 'reason' => 'Perlu'];
         $this->post('/proyek', $form + ['end_date' => '2026-12-22'])->assertSessionHasErrors(['end_date' => 'Tenggat proyek tidak boleh sudah lewat.']);
         $this->assertSame(0, Project::count());
         $this->post('/proyek', $form + ['end_date' => '2026-12-23'])->assertSessionHasNoErrors();

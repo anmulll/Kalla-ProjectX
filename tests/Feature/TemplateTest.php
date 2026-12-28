@@ -39,7 +39,7 @@ class TemplateTest extends TestCase
         $template = $this->saved();
         $manager = $this->user(Role::Manajer, $this->unit());
         $this->actingAs($manager)->post('/proyek', [
-            'name' => 'Gudang dua', 'description' => 'Gudang baru', 'start_date' => '2027-01-01', 'end_date' => '2027-02-20',
+            'name' => 'Gudang dua', 'unit_id' => 0, 'description' => 'Gudang baru', 'start_date' => '2027-01-01', 'end_date' => '2027-02-20',
             'budget' => 2_000_000, 'manager_id' => $manager->id, 'reason' => 'Kapasitas penuh', 'template_id' => $template->id,
         ])->assertSessionHasNoErrors();
         $project = Project::where('name', 'Gudang dua')->sole();
@@ -50,9 +50,7 @@ class TemplateTest extends TestCase
         $this->actingAs($template->creator)->delete("/proyek/template/$template->id")->assertSessionHasErrors('template');
 
         $approval = $project->approvals()->sole();
-        $this->actingAs($this->user(Role::KepalaUnit, $this->unit()))->post("/persetujuan/$approval->id", ['approve' => true])->assertRedirect();
-        $this->assertSame(0, $project->tasks()->count());
-        $this->actingAs($this->user(Role::Direksi))->post("/persetujuan/$approval->id", ['approve' => true])->assertRedirect();
+        $this->actingAs($this->user(Role::KepalaIct))->post("/persetujuan/$approval->id", ['approve' => true])->assertRedirect();
         $project->refresh();
         $this->assertSame(ProjectStatus::Persiapan, $project->status);
         [$survey, $base] = $project->tasks()->orderBy('id')->get();
@@ -83,8 +81,8 @@ class TemplateTest extends TestCase
 
     public function test_standard_templates_can_all_be_applied(): void
     {
-        $this->assertSame(4, ProjectTemplate::whereNull('unit_id')->count());
-        foreach (ProjectTemplate::whereNull('unit_id')->get() as $template) {
+        $this->assertSame(2, ProjectTemplate::whereNull('created_by')->count());
+        foreach (ProjectTemplate::whereNull('created_by')->get() as $template) {
             $project = $this->project(['name' => $template->name, 'start_date' => '2026-12-23', 'end_date' => '2026-12-30', 'budget' => 333_333_333]);
             $template->applyTo($project, $project->manager);
             $this->assertCount(count($template->content['tasks']), $project->tasks);
@@ -96,33 +94,28 @@ class TemplateTest extends TestCase
         }
     }
 
-    public function test_templates_stay_inside_the_unit(): void
+    public function test_templates_are_shared_and_removed_by_their_owner_or_the_head(): void
     {
         $template = $this->saved();
-        $other = $this->user(Role::Manajer, $this->unit('Kalla Toyota'));
-        $this->actingAs($other)->get('/proyek/template')->assertInertia(fn (Page $page) => $page->has('templates', 4));
+        $other = $this->user(Role::Manajer);
+        $this->actingAs($other)->get('/proyek/template')->assertInertia(fn (Page $page) => $page->has('templates', 3));
         $this->delete("/proyek/template/$template->id")->assertForbidden();
-        $project = $this->project(['unit_id' => $other->unit_id, 'manager_id' => $other->id]);
-        $this->post("/proyek/$project->id/pakai-template", ['template_id' => $template->id])->assertSessionHasErrors('template_id');
-        $this->post('/proyek', ['name' => 'Coba', 'start_date' => '2027-01-01', 'end_date' => '2027-02-20', 'budget' => 1, 'manager_id' => $other->id, 'reason' => 'Coba', 'template_id' => $template->id])->assertSessionHasErrors('template_id');
 
-        // Kepala unit boleh menghapus, template bawaan tidak bisa dihapus siapa pun.
-        $head = $this->user(Role::KepalaUnit, $this->unit());
-        $this->actingAs($head)->get('/proyek/template')->assertInertia(fn (Page $page) => $page->has('templates', 5));
-        $this->delete('/proyek/template/'.ProjectTemplate::whereNull('unit_id')->value('id'))->assertForbidden();
+        // Template bawaan tidak bisa dihapus siapa pun.
+        $this->actingAs($this->user(Role::KepalaIct))->delete('/proyek/template/'.ProjectTemplate::whereNull('created_by')->value('id'))->assertForbidden();
         $this->delete("/proyek/template/$template->id")->assertSessionHasNoErrors();
 
-        foreach ([Role::Direksi, Role::Pemantau, Role::Anggota] as $role) {
-            $this->actingAs($this->user($role, $role === Role::Anggota ? $this->unit() : null))->get('/proyek/template')->assertForbidden();
+        foreach ([Role::Pengguna, Role::Anggota] as $role) {
+            $this->actingAs($this->user($role))->get('/proyek/template')->assertForbidden();
         }
     }
 
-    public function test_only_the_manager_or_unit_head_saves_a_template(): void
+    public function test_only_the_manager_or_head_saves_a_template(): void
     {
         $source = $this->source();
         $url = "/proyek/$source->id/template";
         $this->actingAs($source->tasks()->first()->assignee)->post($url, ['name' => 'X'])->assertForbidden();
-        $this->actingAs($this->user(Role::KepalaUnit, $this->unit()))->post($url, ['name' => 'X'])->assertSessionHasNoErrors();
+        $this->actingAs($this->user(Role::KepalaIct, $this->unit()))->post($url, ['name' => 'X'])->assertSessionHasNoErrors();
         $this->post($url, ['name' => 'X'])->assertSessionHasErrors('name');
         $empty = $this->project();
         $this->actingAs($empty->manager)->post("/proyek/$empty->id/template", ['name' => 'Kosong'])->assertForbidden();

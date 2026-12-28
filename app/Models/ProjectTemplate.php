@@ -22,27 +22,23 @@ class ProjectTemplate extends Model
         return ['content' => 'array'];
     }
 
-    public function unit(): BelongsTo
-    {
-        return $this->belongsTo(Unit::class);
-    }
-
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    /** Template bawaan dan template unit sendiri, untuk yang boleh mengajukan proyek. */
+    /** Untuk yang boleh mengajukan proyek. */
     public function scopeVisibleTo(Builder $query, User $user): void
     {
-        $user->can('create', Project::class)
-            ? $query->where(fn (Builder $q) => $q->whereNull('unit_id')->orWhere('unit_id', $user->unit_id))
-            : $query->whereRaw('1 = 0');
+        if ($user->cannot('create', Project::class)) {
+            $query->whereRaw('1 = 0');
+        }
     }
 
+    /** Template bawaan tidak punya pembuat dan tidak bisa dihapus. */
     public function canDelete(User $user): bool
     {
-        return $this->unit_id && $this->unit_id === $user->unit_id && ($user->role === Role::KepalaUnit || $this->created_by === $user->id);
+        return $this->created_by && ($user->role === Role::KepalaIct || $this->created_by === $user->id);
     }
 
     public static function fromProject(Project $project, User $by, string $name, ?string $description): self
@@ -50,7 +46,7 @@ class ProjectTemplate extends Model
         $tasks = $project->tasks()->with('dependencies')->orderBy('start_date')->orderBy('id')->get();
         $order = $tasks->pluck('id')->flip();
 
-        return self::create(['unit_id' => $project->unit_id, 'created_by' => $by->id, 'name' => $name, 'description' => $description, 'content' => [
+        return self::create(['created_by' => $by->id, 'name' => $name, 'description' => $description, 'content' => [
             'days' => (int) $project->start_date->diffInDays($project->end_date),
             'tasks' => $tasks->map(fn (Task $t) => [
                 'phase' => $t->phase, 'title' => $t->title, 'description' => $t->description,

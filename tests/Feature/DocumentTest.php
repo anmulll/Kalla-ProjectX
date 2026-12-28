@@ -27,9 +27,9 @@ class DocumentTest extends TestCase
         $this->assertStringContainsString('inline', $response->headers->get('Content-Disposition'));
         $this->assertStringContainsString('Kontrak utama.pdf', $response->headers->get('Content-Disposition'));
 
-        $this->actingAs($this->user(Role::Pemantau))->get("$url/$document->id")->assertOk();
+        $this->actingAs($this->user(Role::Pengguna))->get("$url/$document->id")->assertOk();
         $this->delete("$url/$document->id")->assertForbidden();
-        $this->actingAs($this->user(Role::Manajer, $this->unit('Kalla Toyota')))->get("$url/$document->id")->assertForbidden();
+        $this->actingAs($this->user(Role::Pengguna, $this->unit('Kalla Toyota')))->get("$url/$document->id")->assertForbidden();
         // Nomor dokumen proyek lain tidak bisa dibuka lewat proyek sendiri.
         $other = $this->project(['name' => 'Lain']);
         $this->actingAs($other->manager)->get("/proyek/$other->id/dokumen/$document->id")->assertNotFound();

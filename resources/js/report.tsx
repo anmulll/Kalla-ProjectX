@@ -7,7 +7,7 @@ import { LogoKalla } from './logo';
 import type { SharedProps } from './types';
 import { Button, buttonClass } from './ui';
 
-export type Waiting = { id: number; project: string; title: string; change: string; waitingFor: string; since: string };
+export type Waiting = { id: number; project: string; title: string; change: string; since: string };
 
 /** Lembar laporan. Di layar tampil sebagai kertas, saat dicetak hanya isinya. back memuat ulang halaman supaya mode warna pengguna kembali. */
 export function Report({ title, kind, at, back, controls, badge, children }: { title: string; kind: string; at: string; back: string; controls?: ReactNode; badge?: ReactNode; children: ReactNode }) {
@@ -120,8 +120,8 @@ export function ReportTable({ head, rows, right = [], foot }: { head: string[]; 
 export function WaitingTable({ waiting, named }: { waiting: Waiting[]; named?: boolean }) {
     return (
         <ReportTable
-            head={[...(named ? ['Proyek'] : []), 'Pengajuan', 'Isi', 'Menunggu', 'Sejak']}
-            rows={waiting.map((w) => ({ key: w.id, cells: [...(named ? [<span className="font-medium">{w.project}</span>] : []), w.title, w.change.replaceAll('Rp ', 'Rp\u00a0'), <span className="whitespace-nowrap">{w.waitingFor}</span>, <span className="whitespace-nowrap">{date(w.since)}</span>] }))}
+            head={[...(named ? ['Proyek'] : []), 'Pengajuan', 'Isi', 'Menunggu sejak']}
+            rows={waiting.map((w) => ({ key: w.id, cells: [...(named ? [<span className="font-medium">{w.project}</span>] : []), w.title, w.change.replaceAll('Rp ', 'Rp\u00a0'), <span className="whitespace-nowrap">{date(w.since)}</span>] }))}
         />
     );
 }

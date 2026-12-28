@@ -23,14 +23,13 @@ class AccessTest extends TestCase
         $task = $this->task($project);
 
         return [$project, $task, [
-            'direksi' => $this->user(Role::Direksi),
-            'pemantau' => $this->user(Role::Pemantau),
-            'kepala' => $this->user(Role::KepalaUnit, $ours),
-            'kepala lain' => $this->user(Role::KepalaUnit, $other),
+            'kepala' => $this->user(Role::KepalaIct),
+            'pengguna' => $this->user(Role::Pengguna, $ours),
+            'pengguna lain' => $this->user(Role::Pengguna, $other),
             'manajer' => $project->manager,
-            'manajer lain' => $this->user(Role::Manajer, $ours),
+            'manajer lain' => $this->user(Role::Manajer),
             'anggota' => $task->assignee,
-            'anggota lain' => $this->user(Role::Anggota, $ours),
+            'anggota lain' => $this->user(Role::Anggota),
         ]];
     }
 
@@ -53,7 +52,7 @@ class AccessTest extends TestCase
     public function test_who_sees_a_project(): void
     {
         [$project, , $people] = $this->cast();
-        $allowed = ['direksi', 'pemantau', 'kepala', 'manajer', 'anggota'];
+        $allowed = ['kepala', 'pengguna', 'manajer', 'anggota'];
 
         foreach (['', '/timeline', '/tugas', '/meeting', '/tim', '/dokumen', '/feedback'] as $section) {
             $this->assertOnly($allowed, $people, fn ($as) => $as->get("/proyek/{$project->id}$section"));
@@ -67,7 +66,7 @@ class AccessTest extends TestCase
     public function test_who_gives_feedback(): void
     {
         [$project, , $people] = $this->cast();
-        $this->assertOnly(['direksi', 'pemantau', 'kepala', 'manajer', 'anggota'], $people,
+        $this->assertOnly(['kepala', 'pengguna', 'manajer', 'anggota'], $people,
             fn ($as) => $as->post("/proyek/{$project->id}/feedback", ['body' => 'Bagus']));
     }
 
@@ -116,43 +115,46 @@ class AccessTest extends TestCase
     public function test_who_proposes_projects(): void
     {
         [, , $people] = $this->cast();
-        $this->assertOnly(['kepala', 'kepala lain', 'manajer', 'manajer lain'], $people, fn ($as) => $as->post('/proyek'));
+        $this->assertOnly(['kepala', 'manajer', 'manajer lain'], $people, fn ($as) => $as->post('/proyek'));
     }
 
     public function test_who_decides(): void
     {
         [$project, , $people] = $this->cast();
-        $change = $this->approval($project, ApprovalType::Anggaran, '1500000');
-        // Tanpa isian: yang berhak mendapat galat validasi, yang lain 403.
-        $this->assertOnly(['kepala'], $people, fn ($as) => $as->post("/persetujuan/{$change->id}"));
-
-        // Setelah Kepala Unit setuju, giliran Direksi saja.
-        $change->decide($people['kepala'], true, null);
-        $this->assertOnly(['direksi'], $people, fn ($as) => $as->post("/persetujuan/{$change->id}"));
-
         $new = $this->approval($this->project(['status' => ProjectStatus::Diajukan]), ApprovalType::ProyekBaru);
-        $this->assertOnly(['kepala'], $people, fn ($as) => $as->post("/persetujuan/{$new->id}"));
-        $own = $new->project->approvals()->create(['requested_by' => $people['kepala']->id] + $new->only('type', 'reason', 'status'));
-        $this->assertOnly(['direksi'], $people, fn ($as) => $as->post("/persetujuan/{$own->id}"));
-
-        $status = $this->approval($project, ApprovalType::Status, 'ditunda');
-        $this->assertOnly(['direksi'], $people, fn ($as) => $as->post("/persetujuan/{$status->id}"));
+        // Tanpa isian: yang berhak mendapat galat validasi, yang lain 403.
+        foreach ([$this->approval($project, ApprovalType::Anggaran, '1500000'), $this->approval($project, ApprovalType::Status, 'ditunda'), $new] as $approval) {
+            $this->assertOnly(['kepala'], $people, fn ($as) => $as->post("/persetujuan/{$approval->id}"));
+        }
     }
 
-    public function test_nobody_decides_their_own_request(): void
+    public function test_users_see_projects_for_their_unit_and_for_every_unit(): void
     {
-        [$project, , $people] = $this->cast();
-        $approval = $this->approval($project, ApprovalType::Jadwal, '2027-02-10');
-        $promoted = $people['manajer'];
+        [$ours, $other] = [$this->unit(), $this->unit('Kalla Aspal')];
+        $this->project(['name' => 'Unit sendiri']);
+        $this->project(['name' => 'Semua unit', 'unit_id' => null]);
+        $this->project(['name' => 'Unit lain', 'unit_id' => $other->id]);
+        $this->project(['name' => 'Persiapan', 'status' => ProjectStatus::Persiapan]);
+        // Usulan yang belum atau tidak jadi disetujui hanya urusan ICT.
+        foreach ([ProjectStatus::Diajukan, ProjectStatus::Ditolak, ProjectStatus::Ditarik] as $status) {
+            $this->project(['name' => $status->value, 'status' => $status]);
+        }
+        $names = fn (User $user) => Project::visibleTo($user)->orderBy('id')->pluck('name')->all();
+        $this->assertSame(['Unit sendiri', 'Semua unit', 'Persiapan'], $names($this->user(Role::Pengguna, $ours)));
+        $this->assertSame(['Semua unit', 'Unit lain'], $names($this->user(Role::Pengguna, $other)));
+        $this->assertCount(7, $names($this->user(Role::KepalaIct)));
+        $this->actingAs($this->user(Role::Pengguna, $other))->get('/proyek/'.Project::where('name', 'Semua unit')->value('id'))
+            ->assertInertia(fn (Page $page) => $page->where('project.unit', 'Semua unit')->where('canManage', false));
+    }
 
-        // Manajer yang naik menjadi Kepala Unit: Direksi menggantikannya.
-        $promoted->forceFill(['role' => Role::KepalaUnit])->save();
-        $this->assertOnly(['direksi'], $people, fn ($as) => $as->post("/persetujuan/{$approval->id}"));
-        // Menjadi Direksi: Kepala Unit yang memutuskan.
-        $promoted->forceFill(['role' => Role::Direksi])->save();
-        $this->assertOnly(['kepala'], $people, fn ($as) => $as->post("/persetujuan/{$approval->id}"));
-        $approval->update(['endorsed_by' => $people['kepala']->id]);
-        $this->assertOnly(['direksi'], $people, fn ($as) => $as->post("/persetujuan/{$approval->id}"));
+    public function test_general_events_are_for_the_department(): void
+    {
+        [, , $people] = $this->cast();
+        $event = CalendarEvent::create(['created_by' => $people['kepala']->id, 'type' => 'event', 'title' => 'Pemeliharaan server', 'starts_at' => now(), 'ends_at' => now()->addHour()]);
+        $this->actingAs($people['anggota'])->get('/kalender')->assertSee('Pemeliharaan server');
+        $this->actingAs($people['pengguna'])->get('/kalender')->assertDontSee('Pemeliharaan server');
+        $event->attendees()->attach($people['pengguna']);
+        $this->get('/kalender')->assertSee('Pemeliharaan server');
     }
 
     public function test_who_withdraws_a_request(): void
@@ -172,7 +174,7 @@ class AccessTest extends TestCase
     public function test_who_changes_the_manager_and_answers_feedback(): void
     {
         [$project, , $people] = $this->cast();
-        $feedback = $project->feedback()->create(['author_id' => $people['direksi']->id, 'body' => 'Kapan?']);
+        $feedback = $project->feedback()->create(['author_id' => $people['kepala']->id, 'body' => 'Kapan?']);
         $this->assertOnly(['manajer'], $people, fn ($as) => $as->patch("/proyek/{$project->id}/feedback/{$feedback->id}"));
         $this->assertOnly(['kepala'], $people, fn ($as) => $as->patch("/proyek/{$project->id}/manajer"));
 
@@ -187,7 +189,7 @@ class AccessTest extends TestCase
         [$project, , $people] = $this->cast();
         $event = ['type' => 'meeting', 'title' => 'Rapat', 'starts_at' => '2026-12-24T09:00', 'ends_at' => '2026-12-24T10:00'];
 
-        $this->assertOnly(['direksi', 'kepala', 'kepala lain'], $people, fn ($as) => $as->post('/kalender', $event));
+        $this->assertOnly(['kepala'], $people, fn ($as) => $as->post('/kalender', $event));
         $this->assertOnly(['kepala', 'manajer'], $people,
             fn ($as) => $as->post('/kalender', $event + ['project_id' => $project->id]));
     }
@@ -238,7 +240,7 @@ class AccessTest extends TestCase
         $this->approval($project, ApprovalType::Anggaran, '5');
 
         foreach (['/', '/proyek', '/tugas', '/kalender', '/persetujuan'] as $url) {
-            $this->actingAs($people['kepala lain'])->get($url)->assertOk()->assertDontSee('Rahasia')->assertDontSee('Gudang');
+            $this->actingAs($people['pengguna lain'])->get($url)->assertOk()->assertDontSee('Rahasia')->assertDontSee('Gudang');
         }
     }
 
@@ -248,7 +250,7 @@ class AccessTest extends TestCase
         $elsewhere = $this->project(['unit_id' => $this->unit('Kalla Aspal')->id, 'name' => 'Proyek Lain']);
         $this->task($elsewhere, ['assignee_id' => $task->assignee_id, 'title' => 'Rahasia']);
 
-        $this->actingAs($people['kepala'])->get('/tugas')->assertDontSee('Rahasia')->assertDontSee('Proyek Lain')
+        $this->actingAs($people['pengguna'])->get('/tugas')->assertDontSee('Rahasia')->assertDontSee('Proyek Lain')
             ->assertInertia(fn (Page $page) => $page->where('people.0.id', $task->assignee_id)->where('people.0.hidden', 1)->where('people.0.active', 2));
     }
 
@@ -262,7 +264,7 @@ class AccessTest extends TestCase
 
     public function test_role_cannot_be_mass_assigned(): void
     {
-        $this->assertNull((new User)->fill(['role' => 'direksi'])->role);
+        $this->assertNull((new User)->fill(['role' => 'kepala_ict'])->role);
     }
 
     public function test_a_removed_member_loses_their_finished_tasks(): void
@@ -295,7 +297,7 @@ class AccessTest extends TestCase
         $project = $this->project();
         $old = $project->manager;
         $new = $this->user(Role::Manajer, $project->unit);
-        $head = $this->user(Role::KepalaUnit, $project->unit);
+        $head = $this->user(Role::KepalaIct, $project->unit);
         [$moved, $cancelled] = [$this->meetingBy($old, $project), $this->meetingBy($old, $project)];
         $fromHead = $this->meetingBy($head, $project);
         $times = ['title' => 'Rapat', 'starts_at' => '2026-12-29T09:00', 'ends_at' => '2026-12-29T10:00'];
@@ -309,7 +311,7 @@ class AccessTest extends TestCase
         $this->assertSame('2026-12-29 09:00', $moved->fresh()->starts_at->format('Y-m-d H:i'));
         $this->delete("/kalender/{$cancelled->id}")->assertRedirect();
         $this->assertModelMissing($cancelled);
-        // Kepala Unit masih boleh mengatur meetingnya sendiri, jadi tidak diambil alih.
+        // Kepala ICT masih boleh mengatur meetingnya sendiri, jadi tidak diambil alih.
         $this->delete("/kalender/{$fromHead->id}")->assertForbidden();
     }
 

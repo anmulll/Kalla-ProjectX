@@ -14,15 +14,12 @@ class History
     public static function rebuild(): void
     {
         $projects = Project::doesntHave('logs')
-            ->with(['members', 'approvals' => ['requester', 'endorser', 'decider'], 'feedback' => ['author', 'handler'], 'events.minutesAuthor'])->get();
+            ->with(['members', 'approvals' => ['requester', 'decider'], 'feedback' => ['author', 'handler'], 'events.minutesAuthor'])->get();
 
         foreach ($projects as $project) {
             foreach ($project->approvals as $a) {
                 $a->setRelation('project', $project);
                 $a->record('ajukan', $a->requester, $a->created_at);
-                if ($a->endorser) {
-                    $a->record('teruskan', $a->endorser, $a->endorsed_at);
-                }
                 if ($a->decider) {
                     $a->record($a->status === ApprovalStatus::Disetujui ? 'setujui' : 'tolak', $a->decider, $a->decided_at);
                 } elseif ($a->status === ApprovalStatus::Ditarik) {

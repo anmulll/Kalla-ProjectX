@@ -36,7 +36,7 @@ export default function Approvals({ approvals: all }: { approvals: Approval[] })
                     <Decision key={a.id} approval={a} />
                 ))}
                 {others.length > 0 && (
-                    <Card title="Menunggu pihak lain" flush>
+                    <Card title="Menunggu Kepala ICT" flush>
                         <Rows items={others} />
                     </Card>
                 )}
@@ -69,17 +69,6 @@ function Change({ a }: { a: Approval }) {
     );
 }
 
-/** Persetujuan Kepala Unit pada pengajuan yang diteruskan ke Direksi. */
-function Endorsed({ a }: { a: Approval }) {
-    return (
-        a.endorser && (
-            <p className="mt-1 text-xs text-caption-foreground">
-                Disetujui Kepala Unit {a.endorser}, {dateTime(a.endorsedAt!)}
-            </p>
-        )
-    );
-}
-
 function Rows({ items }: { items: Approval[] }) {
     return (
         <ul>
@@ -96,7 +85,6 @@ function Rows({ items }: { items: Approval[] }) {
                     </div>
                     <div className="text-caption-foreground tabular-nums">
                         <Change a={a} />
-                        <Endorsed a={a} />
                         {a.decider && (
                             <p className="mt-1 text-xs">
                                 Diputuskan {a.decider}, {dateTime(a.decidedAt!)}
@@ -105,7 +93,7 @@ function Rows({ items }: { items: Approval[] }) {
                         {a.note && <p className="mt-1 text-foreground">Catatan: {a.note}</p>}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 md:flex-col md:items-end">
-                        <Badge tone={STATES[a.status][0]}>{a.waitingFor ? `Menunggu ${a.waitingFor}` : STATES[a.status][1]}</Badge>
+                        <Badge tone={STATES[a.status][0]}>{STATES[a.status][1]}</Badge>
                         {a.canWithdraw && (
                             <ConfirmButton
                                 variant="ghost"
@@ -129,7 +117,7 @@ function Decision({ approval: a }: { approval: Approval }) {
     const [rejecting, setRejecting] = useState(false);
     const form = useForm({ approve: true, note: '' });
     const { today } = usePage<SharedProps>().props;
-    const waited = daysBetween(a.endorsedAt ?? a.requestedAt, today);
+    const waited = daysBetween(a.requestedAt, today);
     const facts: [string, string][] =
         a.type === 'jadwal'
             ? [
@@ -215,11 +203,9 @@ function Decision({ approval: a }: { approval: Approval }) {
             <p className="mt-1 text-xs text-caption-foreground">
                 Diajukan {a.requester}, {dateTime(a.requestedAt)}
             </p>
-            <Endorsed a={a} />
             {a.type === 'jadwal' && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, tenggat semua tugas yang belum selesai ikut mundur.</p>}
-            {a.forwards && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, pengajuan diteruskan ke Direksi untuk keputusan akhir.</p>}
             {a.plan && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, proyek mulai berjalan dan setiap penanggung jawab dikabari. Keterlambatan diukur dari rencana ini.</p>}
-            {a.closing && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, proyek selesai dan tidak bisa diubah lagi. Direksi ikut diberi tahu.</p>}
+            {a.closing && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, proyek selesai dan tidak bisa diubah lagi.</p>}
             {a.type === 'status' && a.new === 'dibatalkan' && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, pengajuan lain untuk proyek ini ikut ditarik.</p>}
             {error && !rejecting && (
                 <p role="alert" className="mt-3 text-destructive-text">
