@@ -35,7 +35,7 @@ ProjectX adalah aplikasi web yang memusatkan pengelolaan proyek ICT dalam satu t
 - **Kepala ICT :** melihat semua proyek, memutuskan semua pengajuan (proyek baru, rencana, jadwal, anggaran, status, dan serah terima), membuat proyek dan memilih manajernya, mengganti Manajer Proyek, membuat acara, dan memberi feedback.
 - **Manajer Proyek :** staf ICT yang mengelola tugas, tim, dokumen, anggaran, risiko, dan acara pada proyeknya, menindaklanjuti feedback, serta mengajukan proyek baru dan perubahan jadwal, anggaran, atau status proyek.
 - **Anggota :** staf ICT yang mengerjakan tugas. Melihat proyek yang diikuti, memperbarui status tugasnya sendiri, dan memberi feedback.
-- **Pengguna :** wakil unit bisnis yang akan memakai hasil proyek. Melihat proyek untuk unitnya dan proyek untuk semua unit, serta memberi feedback, tanpa hak mengubah data lain.
+- **Pengguna :** wakil unit bisnis yang akan memakai hasil proyek. Melihat proyek untuk unitnya dan proyek untuk semua unit, termasuk anggaran dan pengeluarannya, serta memberi feedback, tanpa hak mengubah data lain.
 
 Izin **Pengelola akun** terpisah dari peran dan bisa diberikan kepada siapa pun, misalnya staf ICT.
 
@@ -468,7 +468,6 @@ Fitur berikut diusulkan pengembang dan belum dibahas rinci dengan klien.
 
 - Siapa nama pengembang yang dicantumkan sebagai penyusun dokumen ini?
 - Apakah Mamuju Energy dan Kerinci Merangin Hidro dipakai sebagai unit terpisah, dan apakah Bumi Logistik Utama sama dengan Kalla Logistics di bagan grup? Enam nama unit awal sudah dikonfirmasi pada 24 Desember 2026.
-- Apakah Pengguna boleh melihat anggaran dan pengeluaran proyek untuk unitnya? Saat ini bisa.
 - Apakah satu proyek perlu dipasangkan ke beberapa unit pengguna? Saat ini satu unit atau semua unit.
 - Apakah unit bisnis perlu mengajukan permintaan proyek sendiri? Saat ini hanya Departemen ICT yang mengajukan.
 - Apakah ProjectX nama final, dan apakah tanda K di KALLA Design System sudah boleh dipakai sebagai logo?
