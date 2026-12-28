@@ -34,7 +34,6 @@ export default function ProjectSection({
     expenseCount,
     curve,
     forecast,
-    problem,
     risks,
     people,
     canSchedule,
@@ -99,7 +98,7 @@ export default function ProjectSection({
             )}
             {section === 'tugas' && (
                 <div className="grid grid-cols-1 gap-4">
-                    <TaskFlow tasks={tasks} first={problem} today={today} />
+                    <TaskFlow tasks={tasks} first={project.problem?.id ?? null} today={today} />
                     <TasksCard
                         project={project}
                         tasks={tasks}

@@ -89,15 +89,16 @@ class DependencyTest extends TestCase
                 $shelf->id => ['days' => 3, 'due' => '2027-01-11', 'cause' => 'Atap'],
             ],
             'end' => '2027-01-11',
+            'root' => $late->id,
         ], $this->forecast($project));
 
         $late->update(['status' => TaskStatus::Selesai]);
         $roof->update(['status' => TaskStatus::Berjalan]);
-        $this->assertSame(['tasks' => [], 'end' => null], $this->forecast($project));
+        $this->assertSame(['tasks' => [], 'end' => null, 'root' => null], $this->forecast($project));
 
         $late->update(['status' => TaskStatus::Terhambat]);
         $project->update(['status' => ProjectStatus::Ditunda]);
-        $this->assertSame(['tasks' => [], 'end' => null], $this->forecast($project));
+        $this->assertSame(['tasks' => [], 'end' => null, 'root' => null], $this->forecast($project));
     }
 
     public function test_the_task_page_shows_both_directions(): void

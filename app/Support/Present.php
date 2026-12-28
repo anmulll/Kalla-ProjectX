@@ -88,6 +88,8 @@ class Present
             'status' => $project->status->value,
             'condition' => $project->condition(),
             'daysLate' => $project->daysLate(),
+            'problem' => $project->mainProblem()?->only('id', 'title', 'status'),
+            'forecastEnd' => Forecast::of($project)['end'],
             'progress' => $project->progress(),
             'work' => $project->work(),
             'tasks' => $project->tasks_count,

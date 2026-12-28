@@ -44,6 +44,10 @@ export type Project = {
     status: 'diajukan' | 'persiapan' | 'berjalan' | 'ditunda' | 'selesai' | 'ditolak' | 'ditarik' | 'dibatalkan';
     condition: Condition | null;
     daysLate: number;
+    /** Tugas yang membuat proyek terlambat atau berisiko. */
+    problem: Pick<Task, 'id' | 'title' | 'status'> | null;
+    /** Hanya bila perkiraan selesainya lewat tenggat proyek. */
+    forecastEnd: string | null;
     /** Persen jumlah tugas yang selesai. */
     progress: number;
     /** Persen pekerjaan menurut lama tiap tugas. */

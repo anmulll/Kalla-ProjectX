@@ -32,7 +32,6 @@ export default function ProjectPage({
     budget,
     curve,
     forecast,
-    problem,
     risks,
     people,
     canSchedule,
@@ -112,7 +111,7 @@ export default function ProjectPage({
                     project={project}
                     tasks={tasks}
                     today={today}
-                    problem={tasks.find((t) => t.id === problem)}
+                    problem={tasks.find((t) => t.id === project.problem?.id)}
                     expected={forecast.end}
                     pending={pending}
                     highRisks={openRisks(risks).filter((r) => r.level === 'tinggi').length}
@@ -219,8 +218,6 @@ function StateCard({
     const others = running ? tasks.filter((t) => t !== problem && (isBehind(t, today) || t.status === 'terhambat')).length : 0;
     const late = expected && `Proyek diperkirakan selesai ${daysBetween(project.end, expected)} hari lewat tenggat`;
     const notes = [
-        // Tanpa tugas penyebab, perkiraan ini satu-satunya tanda bahwa tenggatnya terancam.
-        !problem && late && (['warning', late] as const),
         others > 0 && (['warning', `${others} tugas lain bermasalah`] as const),
         project.overBudget && (['danger', 'Melebihi anggaran'] as const),
         highRisks > 0 && (['danger', `${highRisks} risiko tinggi`] as const),
@@ -266,7 +263,14 @@ function StateCard({
                     {problem ? (
                         <>
                             <Point label="Penyebab" value={<TaskLink task={problem} />}>
-                                {problem.reason ?? (problem.waitingFor.length ? `Menunggu ${problem.waitingFor.join(', ')}` : 'Belum selesai, alasannya belum dicatat')}
+                                {problem.reason ??
+                                    (problem.waitingFor.length
+                                        ? `Menunggu ${problem.waitingFor.join(', ')}`
+                                        : problem.status === 'belum' && problem.start < today
+                                          ? `Seharusnya dimulai ${shortDate(problem.start)}, sekarang belum berjalan`
+                                          : problem.due > project.end
+                                            ? 'Tenggatnya melewati tenggat proyek'
+                                            : 'Belum selesai, alasannya belum dicatat')}
                             </Point>
                             <Point
                                 label="Akibat"

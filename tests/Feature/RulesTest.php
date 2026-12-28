@@ -58,6 +58,21 @@ class RulesTest extends TestCase
         $this->assertSame('terlambat', $this->fresh($project)->condition());
     }
 
+    public function test_a_forecast_past_the_deadline_makes_project_at_risk(): void
+    {
+        $project = $this->project(['end_date' => '2027-01-10']); // hari ini 23 Desember
+        $late = $this->task($project, ['start_date' => '2026-12-18', 'due_date' => '2026-12-30', 'status' => TaskStatus::Belum]);
+        $next = $this->task($project, ['start_date' => '2026-12-31', 'due_date' => '2027-01-08', 'status' => TaskStatus::Belum]);
+        $next->dependencies()->attach($late);
+
+        // Mundur 5 hari sampai 4 Januari, jadi tugas sesudahnya baru selesai 12 Januari.
+        $fresh = $this->fresh($project);
+        $this->assertSame(['berisiko', 0, $late->id], [$fresh->condition(), $fresh->daysLate(), $fresh->mainProblem()->id]);
+
+        $project->update(['end_date' => '2027-01-12']);
+        $this->assertSame(['sesuai', null], [$this->fresh($project)->condition(), $this->fresh($project)->mainProblem()]);
+    }
+
     public function test_condition_only_applies_to_running_projects(): void
     {
         foreach (array_filter(ProjectStatus::cases(), fn ($s) => $s !== ProjectStatus::Berjalan) as $status) {

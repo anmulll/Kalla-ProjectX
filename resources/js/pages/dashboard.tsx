@@ -566,6 +566,10 @@ function AttentionRow({ project: p, tasks, today, open, onToggle }: { project: P
         ? [cause.title, `${cause.assignee}, tenggat ${shortDate(cause.due)}`]
         : p.condition === 'terlambat'
           ? ['Tenggat proyek sudah lewat', `seharusnya selesai ${shortDate(p.end)}`]
+          : p.condition === 'berisiko'
+            ? p.problem && p.forecastEnd
+                ? [p.problem.title, `perkiraan selesai proyek ${shortDate(p.forecastEnd)}`]
+                : ['Belum ada tugas', 'kemajuannya belum bisa diukur']
           : [`Terpakai ${rupiahShort(p.spent)}`, `dari anggaran ${rupiahShort(p.budget)}`];
 
     return (
@@ -596,7 +600,7 @@ function AttentionRow({ project: p, tasks, today, open, onToggle }: { project: P
                 </button>
             </h3>
             <div id={panel} hidden={!open} className="mb-3 rounded-lg border border-border-faint bg-background p-4">
-                <p className="mb-3 max-w-[70ch]">{reason ?? (cause ? 'Penanggung jawab belum mencatat alasannya.' : p.overBudget ? 'Realisasi sudah melewati anggaran yang disetujui.' : 'Semua tugas selesai, tetapi proyek belum ditutup.')}</p>
+                <p className="mb-3 max-w-[70ch]">{reason ?? (cause ? 'Penanggung jawab belum mencatat alasannya.' : p.condition === 'berisiko' ? (p.forecastEnd ? `Tugas ini membuat proyek diperkirakan selesai ${daysBetween(p.end, p.forecastEnd)} hari lewat tenggat.` : 'Tambahkan tugas supaya kemajuannya terlihat.') : p.overBudget ? 'Realisasi sudah melewati anggaran yang disetujui.' : 'Semua tugas selesai, tetapi proyek belum ditutup.')}</p>
                 <dl className="grid gap-4 text-xs text-caption-foreground sm:grid-cols-3">
                     <Fact label="Tugas selesai" value={`${p.done} dari ${p.tasks}`} note={p.planned === p.done ? 'sesuai rencana hari ini' : `rencana hari ini ${p.planned}`}>
                         <StepBar steps={p.steps} plan={percent(p.planned, p.tasks)} label="Tugas selesai" />

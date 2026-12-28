@@ -32,8 +32,6 @@ export type ProjectProps = {
     curve: CurvePoint[];
     /** tasks: tugas yang mundur karena tugas lain. end: perkiraan selesai, hanya bila lewat tenggat proyek. */
     forecast: { tasks: Record<number, Delay>; end: string | null };
-    /** Id tugas yang membuat proyek terlambat atau berisiko. */
-    problem: number | null;
     risks: Risk[];
     people: Person[];
     canSchedule: boolean;

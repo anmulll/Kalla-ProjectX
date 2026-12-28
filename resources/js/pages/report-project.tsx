@@ -9,7 +9,6 @@ type Props = {
     at: string;
     project: Project & { description: string | null };
     tasks: Task[];
-    forecastEnd: string | null;
     risks: Risk[];
     waiting: Waiting[];
     meeting: { title: string; at: string; decisions: string[] } | null;
@@ -20,7 +19,7 @@ type Props = {
 const SHOWN = 6;
 const RISKS = 3;
 
-export default function ReportProject({ at, project, tasks, forecastEnd, risks, waiting, meeting, logs }: Props) {
+export default function ReportProject({ at, project, tasks, risks, waiting, meeting, logs }: Props) {
     const { today } = usePage<SharedProps>().props;
     const state = projectState(project);
     const plan = project.tasks ? Math.floor((project.planned / project.tasks) * 100) : 0;
@@ -37,7 +36,7 @@ export default function ReportProject({ at, project, tasks, forecastEnd, risks, 
                     ['Tugas selesai', `${project.progress}%`, `${project.done} dari ${project.tasks}, rencana ${plan}%. Menurut lama tugas ${project.work.done}%, rencana ${project.work.plan}%`],
                     ['Realisasi', rupiahShort(project.spent), `${Math.round((project.spent / project.budget) * 100)}% dari ${rupiahShort(project.budget)}`],
                     ['Sisa anggaran', project.overBudget ? `Lebih ${rupiahShort(project.spent - project.budget)}` : rupiahShort(project.budget - project.spent), project.overBudget ? 'Melebihi anggaran' : `${100 - Math.round((project.spent / project.budget) * 100)}% belum terpakai`],
-                    ['Tenggat', date(project.end), forecastEnd ? `Perkiraan selesai ${date(forecastEnd)}, lewat ${daysBetween(project.end, forecastEnd)} hari` : running ? dueIn(today, project.end) : `Mulai ${date(project.start)}`],
+                    ['Tenggat', date(project.end), project.forecastEnd ? `Perkiraan selesai ${date(project.forecastEnd)}, lewat ${daysBetween(project.end, project.forecastEnd)} hari` : running ? dueIn(today, project.end) : `Mulai ${date(project.start)}`],
                 ]}
             />
             {project.steps.length > 0 && (

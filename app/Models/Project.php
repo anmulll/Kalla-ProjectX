@@ -6,6 +6,7 @@ use App\Enums\ApprovalStatus;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
+use App\Support\Forecast;
 use App\Support\Present;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -188,7 +189,7 @@ class Project extends Model
     public function scopeWithHealth(Builder $query): void
     {
         $query
-            ->with(['tasks' => fn ($q) => $q->orderBy('start_date')->orderBy('id')])
+            ->with(['tasks' => fn ($q) => $q->with('dependencies')->orderBy('start_date')->orderBy('id')])
             ->withCount([
                 'tasks',
                 'tasks as done_count' => fn (Builder $q) => $q->where('status', TaskStatus::Selesai),
@@ -282,18 +283,18 @@ class Project extends Model
         return max(0, (int) $earliest->diffInDays(today()));
     }
 
-    /** terlambat, berisiko, sesuai, atau null bila proyek tidak sedang berjalan. Tanpa tugas ikut berisiko, karena kemajuannya tidak bisa diukur. */
+    /** terlambat, berisiko, sesuai, atau null bila proyek tidak sedang berjalan. Tanpa tugas ikut berisiko, karena kemajuannya tidak bisa diukur. Begitu juga bila perkiraan selesainya lewat tenggat. */
     public function condition(): ?string
     {
         return match (true) {
             $this->status !== ProjectStatus::Berjalan => null,
             $this->daysLate() > 0 => 'terlambat',
-            $this->blocked_count > 0 || ! $this->tasks_count => 'berisiko',
+            $this->blocked_count > 0 || ! $this->tasks_count || Forecast::of($this)['end'] => 'berisiko',
             default => 'sesuai',
         };
     }
 
-    /** Tugas yang membuat proyek ini terlambat atau berisiko: yang paling lama lewat dari rencana, atau yang terhambat. Butuh withHealth(). */
+    /** Tugas yang membuat proyek ini terlambat atau berisiko: yang paling lama lewat dari rencana, yang terhambat, atau pangkal perkiraan mundurnya. Butuh withHealth(). */
     public function mainProblem(): ?Task
     {
         if ($this->status !== ProjectStatus::Berjalan) {
@@ -301,7 +302,7 @@ class Project extends Model
         }
         $open = $this->tasks->where('status', '!=', TaskStatus::Selesai)->sortBy('planned_due_date');
 
-        return $open->first(fn (Task $t) => $t->planned_due_date->lt(today())) ?? $open->firstWhere('status', TaskStatus::Terhambat);
+        return $open->first(fn (Task $t) => $t->planned_due_date->lt(today())) ?? $open->firstWhere('status', TaskStatus::Terhambat) ?? $open->firstWhere('id', Forecast::of($this)['root']);
     }
 
     public function overBudget(): bool

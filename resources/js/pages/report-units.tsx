@@ -65,7 +65,7 @@ export default function ReportUnits({ at, projects: all, waiting }: Props) {
                                 `${p.progress}%`,
                                 share([p]),
                                 <span className="whitespace-nowrap">{date(p.end)}</span>,
-                                [...p.reasons, p.overBudget && `Realisasi ${rupiahShort(p.spent - p.budget)} di atas anggaran.`].filter(Boolean).join(' ') || 'Ada tugas yang lewat tenggat.',
+                                [...p.reasons, p.overBudget && `Realisasi ${rupiahShort(p.spent - p.budget)} di atas anggaran.`].filter(Boolean).join(' ') || (p.condition === 'terlambat' ? 'Ada tugas yang lewat tenggat.' : p.forecastEnd ? `Perkiraan selesai ${date(p.forecastEnd)}, karena ${p.problem?.title}.` : 'Belum ada tugas.'),
                             ],
                         }))}
                     />

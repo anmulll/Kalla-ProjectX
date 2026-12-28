@@ -8,7 +8,6 @@ use App\Models\Approval;
 use App\Models\Project;
 use App\Models\Risk;
 use App\Models\Task;
-use App\Support\Forecast;
 use App\Support\Present;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -46,7 +45,6 @@ class ReportController extends Controller
             'at' => now()->format('Y-m-d H:i'),
             'project' => Present::project($project) + ['description' => $project->description],
             'tasks' => $project->tasks->map(fn (Task $t) => Present::task($t->setRelation('project', $project), $user)),
-            'forecastEnd' => Forecast::of($project)['end'],
             'risks' => $project->risks()->where('status', '!=', 'ditutup')->with('owner')->get()->sortByDesc(fn (Risk $r) => [$r->status === 'terjadi', $r->likelihood * $r->impact])->values()->map(Present::risk(...)),
             'waiting' => self::waiting(Approval::where('project_id', $project->id)),
             'meeting' => $meeting ? ['title' => $meeting->title, 'at' => $meeting->starts_at->format('Y-m-d H:i'), 'decisions' => $meeting->decisionLines()] : null,
