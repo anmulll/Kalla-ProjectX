@@ -126,11 +126,28 @@ export default function Projects({ projects, managers, units, templates }: { pro
                     )}
                 </Card>
             ) : view === 'kartu' ? (
-                <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(21rem,100%),1fr))] gap-4">
-                    {shown.map((p) => (
-                        <ProjectCard key={p.id} project={p} today={props.today} />
-                    ))}
-                </ul>
+                <div className="space-y-6">
+                    {GROUPS.map(([title, match], i) => {
+                        const list = shown.filter(match);
+                        return (
+                            list.length > 0 && (
+                                <section key={title} aria-label={title}>
+                                    {/* Judul hanya perlu bila kedua kelompoknya ada. */}
+                                    {shown.length > list.length && (
+                                        <h2 className="mb-3 flex items-baseline gap-3 text-base font-semibold">
+                                            {title} <span className="text-sm font-normal text-caption-foreground tabular-nums">{list.length} proyek</span>
+                                        </h2>
+                                    )}
+                                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(21rem,100%),1fr))] gap-4">
+                                        {list.map((p) => (
+                                            <ProjectCard key={p.id} project={p} today={props.today} brief={i > 0} />
+                                        ))}
+                                    </ul>
+                                </section>
+                            )
+                        );
+                    })}
+                </div>
             ) : (
                 <Card flush>
                     <ul>
@@ -179,16 +196,23 @@ export default function Projects({ projects, managers, units, templates }: { pro
     );
 }
 
+/** Proyek yang tidak sedang dikerjakan tidak punya tugas berikutnya, jadi kartunya lebih pendek dan dikelompokkan sendiri. */
+const active = (p: Project) => p.status === 'berjalan' || p.status === 'persiapan';
+const GROUPS: [string, (p: Project) => boolean][] = [
+    ['Sedang dikerjakan', active],
+    ['Tidak sedang dikerjakan', (p) => !active(p)],
+];
+
 const NOT_RUNNING = { diajukan: 'Belum dimulai', persiapan: 'Menyusun rencana', ditunda: 'Sedang dihentikan', selesai: 'Sudah selesai', ditolak: 'Tidak dilanjutkan', ditarik: 'Belum diajukan lagi', dibatalkan: 'Tidak dilanjutkan' };
 
-/** Lima baris kartu memakai subgrid, jadi batang progres dan daftar tugas sejajar dengan kartu di sebelahnya. */
-function ProjectCard({ project: p, today }: { project: Listed; today: string }) {
+/** Baris kartu memakai subgrid, jadi batang progres dan daftar tugas sejajar dengan kartu di sebelahnya. brief: tanpa daftar tugas. */
+function ProjectCard({ project: p, today, brief }: { project: Listed; today: string; brief: boolean }) {
     const running = p.status === 'berjalan';
     const state = projectState(p);
     const late = running && p.end < today;
     const pending = [p.blocked && `${p.blocked} hambatan`, p.waiting && `${p.waiting} pengajuan`, p.openFeedback && `${p.openFeedback} feedback`].filter(Boolean).join(', ');
     return (
-        <li className="row-span-5 grid grid-rows-subgrid gap-y-0 rounded-xl border bg-card p-5 text-card-foreground">
+        <li className={clsx('grid grid-rows-subgrid gap-y-0 rounded-xl border bg-card p-5 text-card-foreground transition-colors hover:border-border-strong', brief ? 'row-span-4' : 'row-span-5')}>
             <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                 <div className="min-w-0">
                     <h2 className="font-semibold">
@@ -220,34 +244,36 @@ function ProjectCard({ project: p, today }: { project: Listed; today: string }) 
                 <StepLegend steps={p.steps} className="mt-2.5" />
             </div>
 
-            <div className="mt-4 border-t border-border-faint">
-                {p.next.length ? (
-                    <ul>
-                        {p.next.map((t) => (
-                            <li key={t.id} className="flex items-center justify-between gap-3 border-b border-border-faint py-2.5">
-                                <div className="min-w-0">
-                                    <TaskLink task={t} />
-                                    <p className="text-xs text-caption-foreground">
-                                        {t.assignee}, <span className={clsx(t.due < today && 'font-semibold text-destructive-text')}>{dueIn(today, t.due).toLowerCase()}</span>
-                                    </p>
-                                </div>
-                                <div className="shrink-0">
-                                    <TaskStatusControl task={t} />
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                ) : (
-                    <p className="py-3 text-xs text-caption-foreground">{p.tasks ? 'Semua tugas sudah selesai.' : p.status === 'diajukan' ? 'Tugas ditambahkan setelah Kepala ICT menyetujui proyek ini.' : 'Belum ada tugas.'}</p>
-                )}
-                {p.tasks > 0 && (
-                    <Link href={`/proyek/${p.id}/tugas`} className="inline-block rounded-md py-2.5 text-xs font-medium text-primary-text underline-offset-4 hover:underline">
-                        Lihat semua {p.tasks} tugas
-                    </Link>
-                )}
-            </div>
+            {!brief && (
+                <div className="mt-4 border-t border-border-faint">
+                    {p.next.length ? (
+                        <ul>
+                            {p.next.map((t) => (
+                                <li key={t.id} className="flex items-center justify-between gap-3 border-b border-border-faint py-2.5">
+                                    <div className="min-w-0">
+                                        <TaskLink task={t} />
+                                        <p className="text-xs text-caption-foreground">
+                                            {t.assignee}, <span className={clsx(t.due < today && 'font-semibold text-destructive-text')}>{dueIn(today, t.due).toLowerCase()}</span>
+                                        </p>
+                                    </div>
+                                    <div className="shrink-0">
+                                        <TaskStatusControl task={t} />
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p className="py-3 text-xs text-caption-foreground">{p.tasks ? 'Semua tugas sudah selesai.' : 'Belum ada tugas.'}</p>
+                    )}
+                    {p.tasks > 0 && (
+                        <Link href={`/proyek/${p.id}/tugas`} className="inline-block rounded-md py-2.5 text-xs font-medium text-primary-text underline-offset-4 hover:underline">
+                            Lihat semua {p.tasks} tugas
+                        </Link>
+                    )}
+                </div>
+            )}
 
-            <dl className="space-y-2.5 self-end border-t border-border-faint pt-4">
+            <dl className={clsx('space-y-2.5 self-end border-t border-border-faint pt-4', brief && 'mt-4')}>
                 <Info icon={Users} label="Tim">
                     <Link href={`/proyek/${p.id}/tim`} aria-label={teamLabel(p)} className="block rounded-full">
                         <AvatarStack people={p.team} />

@@ -123,7 +123,7 @@ export function Progress({ value, label, tone = 'success', className }: { value:
     const shown = Math.min(100, Math.max(0, value));
     return (
         <div role="progressbar" aria-label={label} aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${value}%`} className={clsx('h-1.5 rounded-full bg-track', className)}>
-            <div className={clsx('h-full rounded-full transition-[width] duration-300', progressTones[tone])} style={{ width: `${shown}%` }} />
+            <div className={clsx('h-full grow-in rounded-full transition-[width] duration-300', progressTones[tone])} style={{ width: `${shown}%` }} />
         </div>
     );
 }
@@ -151,7 +151,7 @@ export function Steps({ steps, max = 12, axis }: { steps: Step[]; max?: number; 
     const parts = steps.length > max ? groupSteps(steps) : steps.map((s) => [s]);
     let before = 0;
     return (
-        <span aria-hidden className="flex h-full gap-0.5">
+        <span aria-hidden className={clsx('flex h-full gap-0.5', !axis && 'grow-in')}>
             {!parts.length && <span className={clsx('flex-1 rounded-xs', emptyStep)} />}
             {parts.map((list, i) => {
                 const { state, title, phase, due } = list[0];

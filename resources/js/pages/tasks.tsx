@@ -2,11 +2,12 @@ import { Head, Link, usePage, useRemember } from '@inertiajs/react';
 import clsx from 'clsx';
 import { CheckCircle2, ChevronDown, ListChecks, Search } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { dueIn, shortDate, weekEnd } from '../format';
+import { Columns, type Column } from '../facets';
+import { dayNumber, dueIn, fromDayNumber, longDate, shortDate, shortMonth, weekEnd } from '../format';
 import { isLate, TaskLink, TaskNote } from '../project-parts';
 import { CheckButtons, TaskStatusControl } from '../task-status';
 import type { Person, SharedProps, Task } from '../types';
-import { Avatar, Badge, Card, Empty, PageHeader, Pill } from '../ui';
+import { Avatar, Badge, Card, Empty, PageHeader, Pill, Steps, taskStates } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 type Worker = Person & { unit: string | null; sector: string | null; active: number; hidden: number; tasks: Task[] };
@@ -33,11 +34,63 @@ export default function Tasks({ people: all, finished, unchecked, overload }: { 
                 {works ? (mine.length ? `${mine.length} tugas Anda belum selesai${late ? `, ${late} lewat tenggat` : ''}` : 'Tidak ada tugas Anda yang belum selesai') : `${team.length} orang memegang tugas yang belum selesai`}
             </PageHeader>
             <div className="space-y-4">
+                <DueCard tasks={all.flatMap((p) => p.tasks)} names={team.length > 0} today={today} />
                 {works && <MyTasks id={user!.id} tasks={mine} finished={finished} active={me?.active ?? 0} overload={overload} today={today} />}
                 {unchecked.length > 0 && <UncheckedTasks tasks={unchecked} />}
                 {(team.length > 0 || !works) && <Team people={team} overload={overload} today={today} />}
             </div>
         </>
+    );
+}
+
+const AHEAD = 14;
+
+/** Tenggat hari ini sampai dua minggu ke depan. Yang sudah lewat menjadi satu batang di depan. names: tulis penanggung jawabnya. */
+function DueCard({ tasks, names, today }: { tasks: Task[]; names: boolean; today: string }) {
+    const [picked, setPicked] = useState<string | null>(null);
+    const on = (id: string) => tasks.filter((t) => (id === 'lewat' ? isLate(t, today) : t.due === id)).sort((a, b) => a.due.localeCompare(b.due));
+    const count = (n: number) => (n ? `${n} tugas` : 'tidak ada tenggat');
+    const days = Array.from({ length: AHEAD }, (_, i) => fromDayNumber(dayNumber(today) + i));
+    const late = on('lewat').length;
+    const columns: Column[] = [
+        { id: 'lewat', label: 'Lewat', name: 'Lewat tenggat', value: late, shown: count(late), fill: 'bg-destructive' },
+        ...days.map((d, i) => {
+            const n = on(d).length;
+            return { id: d, label: String(Number(d.slice(8))), under: i === 0 ? 'Kini' : d.endsWith('-01') ? shortMonth(d) : '', name: longDate(d), value: n, shown: count(n), now: i === 0 };
+        }),
+    ];
+    if (!columns.some((c) => c.value)) return null;
+    // Belum dipilih: hari pertama yang ada isinya, dimulai dari yang sudah lewat.
+    const selected = columns.find((c) => c.id === picked) ?? columns.find((c) => c.value)!;
+    const list = on(selected.id);
+    return (
+        <Card title="Tenggat dua minggu ke depan" note="klik batang untuk melihat tugasnya">
+            <div className="grid gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                <Columns label="Pilih hari" items={columns} value={selected.id} onChange={setPicked} />
+                <section aria-label={selected.name} aria-live="polite" className="min-w-0">
+                    <h3 className="pb-2 font-semibold">
+                        {selected.name} <span className="text-xs font-normal text-caption-foreground">{count(list.length)}</span>
+                    </h3>
+                    {/* Tingginya tetap, supaya halaman tidak bergeser saat hari lain dipilih. */}
+                    <ul className="h-40 overflow-y-auto">
+                        {list.map((t) => (
+                            <li key={t.id} className="flex items-center justify-between gap-3 border-t border-border-faint py-2">
+                                <div className="min-w-0">
+                                    <TaskLink task={t} fromTasks />
+                                    <p className="truncate text-xs text-caption-foreground">
+                                        {names && `${t.assignee}, `}
+                                        {t.project}
+                                        {selected.id === 'lewat' && <span className="font-semibold text-destructive-text">, {dueIn(today, t.due).toLowerCase()}</span>}
+                                    </p>
+                                </div>
+                                <Badge tone={taskStates[t.status].tone}>{taskStates[t.status].label}</Badge>
+                            </li>
+                        ))}
+                        {!list.length && <li className="border-t border-border-faint pt-3 text-xs text-caption-foreground">Tidak ada tugas yang jatuh tempo di hari ini.</li>}
+                    </ul>
+                </section>
+            </div>
+        </Card>
     );
 }
 
@@ -263,6 +316,8 @@ function Team({ people, overload, today }: { people: Worker[]; overload: number;
 function PersonRow({ person: p, first, overload, today, open, onToggle }: { person: Row; first: Task[]; overload: number; today: string; open: boolean; onToggle: (open: boolean) => void }) {
     const rest = p.tasks.length - first.length;
     const list = open ? p.tasks : first;
+    // Tugas dari server sudah urut tenggat.
+    const next = p.tasks.find((t) => !isLate(t, today));
     const head = (
         <>
             <Avatar name={p.name} />
@@ -273,8 +328,14 @@ function PersonRow({ person: p, first, overload, today, open, onToggle }: { pers
                     {p.active} aktif minggu ini{p.hidden > 0 && `, ${p.hidden} lagi di proyek lain`}
                 </span>
             </span>
+            <span className="hidden w-72 shrink-0 text-xs font-normal text-caption-foreground lg:block">
+                <span className="block h-1.5">
+                    <Steps steps={p.tasks} />
+                </span>
+                <span className="mt-2 block truncate">{next ? `Berikutnya ${next.title}, ${dueIn(today, next.due).toLowerCase()}` : 'Tidak ada tenggat berikutnya'}</span>
+            </span>
             {/* Di ponsel labelnya turun ke bawah nama. */}
-            <span className="flex flex-wrap gap-1.5 empty:hidden max-sm:order-last max-sm:basis-full max-sm:pl-12 sm:justify-end">
+            <span className="flex flex-wrap gap-1.5 max-lg:empty:hidden max-sm:order-last max-sm:basis-full max-sm:pl-12 sm:justify-end lg:w-64 lg:shrink-0">
                 {p.late.length > 0 && <Badge tone="danger">{p.late.length} lewat tenggat</Badge>}
                 {p.blocked.length > 0 && <Badge tone="warning">{p.blocked.length} terhambat</Badge>}
                 {p.active >= overload && <Badge tone="danger">Kelebihan beban</Badge>}
@@ -288,13 +349,16 @@ function PersonRow({ person: p, first, overload, today, open, onToggle }: { pers
                 {rest > 0 ? (
                     <button type="button" aria-expanded={open} onClick={() => onToggle(!open)} className={clsx(layout, 'transition-colors hover:bg-muted-hover focus-visible:-outline-offset-2')}>
                         {head}
-                        <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-caption-foreground tabular-nums">
+                        <span className="flex shrink-0 items-center justify-end gap-1 text-xs font-medium text-caption-foreground tabular-nums lg:w-24">
                             <span className="max-sm:sr-only">{open ? 'Ringkas' : `${rest} tugas${first.length ? ' lagi' : ''}`}</span>
                             <ChevronDown aria-hidden className={clsx('size-4 transition-transform', open && 'rotate-180')} />
                         </span>
                     </button>
                 ) : (
-                    <span className={layout}>{head}</span>
+                    <span className={layout}>
+                        {head}
+                        <span className="w-24 shrink-0 max-lg:hidden" />
+                    </span>
                 )}
             </h3>
             {list.length > 0 && (

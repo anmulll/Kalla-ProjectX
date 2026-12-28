@@ -37,7 +37,12 @@ class BudgetTest extends TestCase
         $this->assertSame(['mencatat pengeluaran', 'mencatat pengeluaran', 'mengubah pengeluaran', 'menghapus pengeluaran'], $project->logs()->orderBy('id')->pluck('text')->all());
 
         $this->get("$url/anggaran")->assertInertia(fn (Page $page) => $page->has('budget.expenses', 1)->where('budget.used', ['Peralatan' => 500])->where('expenseCount', 1));
-        $this->get($url)->assertInertia(fn (Page $page) => $page->has('budget.expenses', 0));
+        // Ringkasan proyek hanya menampilkan tiga terakhir, halaman lain tidak menerimanya.
+        foreach ([1, 2, 3] as $amount) {
+            $this->post("$url/pengeluaran", $this->expense($amount));
+        }
+        $this->get($url)->assertInertia(fn (Page $page) => $page->has('budget.expenses', 3)->where('budget.expenses.0.amount', 3)->where('expenseCount', 4));
+        $this->get("$url/tugas")->assertInertia(fn (Page $page) => $page->has('budget.expenses', 0));
     }
 
     public function test_expenses_are_checked(): void

@@ -4,11 +4,11 @@ import { Check, CheckCircle2, FileSpreadsheet, Play, Printer, ShieldCheck, Trian
 import { useState } from 'react';
 import { CostList, ExpenseModal } from '../costs';
 import { Curve, curveNote } from '../curve';
-import { date, dayNumber, daysBetween, fromDayNumber, rupiah, rupiahShort, shortDate } from '../format';
+import { date, dayNumber, daysBetween, dueIn, fromDayNumber, rupiah, rupiahShort, shortDate } from '../format';
 import { FeedbackForm } from '../feedback-form';
 import { GithubCard } from '../github';
 import { EventModal } from '../event-modal';
-import { DocumentItem, FeedbackItem, FULL, GRID, isBehind, isCurrent, isLate, LEFT, LogItem, MeetingItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, TaskNote, tomorrow, WIDE, type Document, type Feedback, type ProjectProps } from '../project-parts';
+import { DocumentItem, FeedbackItem, FULL, GRID, isBehind, isCurrent, isLate, LEFT, LogItem, MeetingItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, TaskNote, taskUrl, tomorrow, WIDE, type Document, type Feedback, type ProjectProps } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
 import { ApplyTemplateModal } from '../templates';
 import { Timeline, type Bar } from '../timeline';
@@ -72,9 +72,9 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
 
             {/* Satu grid untuk semua kartu, supaya garis kolom dan tinggi baris sama. dense mengisi tempat Timeline bila proyek belum punya tugas. */}
             <div className={GRID}>
-                <StateCard project={project} pending={pending} highRisks={openRisks(risks).filter((r) => r.level === 'tinggi').length} openFeedback={feedback.filter((f) => f.open).length} rejection={project.status === 'ditolak' ? proposal : null} />
+                <StateCard project={project} tasks={tasks} today={today} pending={pending} highRisks={openRisks(risks).filter((r) => r.level === 'tinggi').length} openFeedback={feedback.filter((f) => f.open).length} rejection={project.status === 'ditolak' ? proposal : null} />
                 <ProgressCard project={project} />
-                <BudgetCard project={project} />
+                <BudgetCard project={project} today={today} />
                 <ScheduleCard project={project} initialEnd={project.initialEnd} today={today} expected={forecast.end} />
                 {tasks.length > 0 && <PhaseCard project={project} tasks={tasks} today={today} />}
                 <MeetingCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setModal('meeting') : undefined} />
@@ -136,7 +136,7 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
 }
 
 /** rejection: catatan penolakan, untuk proyek yang ditolak. */
-function StateCard({ project, pending, highRisks, openFeedback, rejection }: { project: ProjectProps['project']; pending: ProjectProps['pending']; highRisks: number; openFeedback: number; rejection: ProjectProps['proposal'] }) {
+function StateCard({ project, tasks, today, pending, highRisks, openFeedback, rejection }: { project: ProjectProps['project']; tasks: Task[]; today: string; pending: ProjectProps['pending']; highRisks: number; openFeedback: number; rejection: ProjectProps['proposal'] }) {
     const preparing = project.status === 'persiapan' && !pending.includes('rencana');
     const notes = [
         project.status === 'berjalan' && !project.tasks && (['warning', 'Belum ada tugas'] as const),
@@ -146,6 +146,7 @@ function StateCard({ project, pending, highRisks, openFeedback, rejection }: { p
         ...pending.map((type) => ['info', `${PENDING[type]} menunggu`] as const),
         openFeedback > 0 && (['warning', `${openFeedback} feedback belum ditindaklanjuti`] as const),
     ].filter((n) => !!n);
+    const next = project.status === 'berjalan' && tasks.filter((t) => t.status !== 'selesai' && t.due >= today).sort((a, b) => a.due.localeCompare(b.due))[0];
     return (
         <Figure label="Kondisi" value={projectState(project).label} className="col-span-2 md:col-span-6 xl:col-span-1">
             {(project.description || rejection?.note || preparing) && (
@@ -158,6 +159,15 @@ function StateCard({ project, pending, highRisks, openFeedback, rejection }: { p
                         </p>
                     )}
                 </div>
+            )}
+            {next && (
+                <p className="text-xs text-caption-foreground">
+                    Tenggat berikutnya
+                    <Link href={taskUrl(next)} className="mt-0.5 block w-fit text-sm font-semibold text-foreground underline-offset-4 hover:text-primary-text hover:underline">
+                        {next.title}
+                    </Link>
+                    {next.assignee}, {dueIn(today, next.due).toLowerCase()}
+                </p>
             )}
             {notes.length > 0 && (
                 <div className="flex flex-wrap gap-2">
@@ -193,9 +203,10 @@ function ProgressCard({ project }: { project: Project }) {
     );
 }
 
-function BudgetCard({ project }: { project: Project }) {
+function BudgetCard({ project, today }: { project: Project; today: string }) {
     const value = Math.round((project.spent / project.budget) * 100);
     const left = project.budget - project.spent;
+    const months = Math.max(1, daysBetween(project.start, today) / 30);
     return (
         <Figure label="Anggaran terpakai" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
             <div className="grow text-xs text-caption-foreground tabular-nums">
@@ -204,6 +215,7 @@ function BudgetCard({ project }: { project: Project }) {
                     {rupiahShort(project.spent)} dari {rupiahShort(project.budget)}
                 </p>
                 <p className={clsx('mt-1', left < 0 && 'text-destructive-text')}>{left < 0 ? `Lebih ${rupiahShort(-left)}` : `Sisa ${rupiahShort(left)}`}</p>
+                {project.status === 'berjalan' && project.spent > 0 && <p className="mt-1">Rata-rata {rupiahShort(Math.round(project.spent / months / 1e6) * 1e6)} per bulan</p>}
             </div>
         </Figure>
     );
@@ -339,8 +351,8 @@ function TaskCard({ project, tasks, delays, today, template, onTemplate }: { pro
 
 function MeetingCard({ project, meetings, today, onAdd }: { project: Project; meetings: CalendarEvent[]; today: string; onAdd?: () => void }) {
     const next = meetings.filter((m) => !m.past);
-    // Bila hanya satu yang akan datang, meeting terakhir ikut ditampilkan.
-    const shown = next.length === 1 ? [...next, ...meetings.filter((m) => m.past).slice(-1)] : next.slice(0, 3);
+    // Sisa tempatnya diisi meeting terakhir, supaya notulennya mudah dibuka.
+    const shown = next.length ? [...next.slice(0, 3), ...meetings.filter((m) => m.past).reverse()].slice(0, 3) : [];
     return (
         <Card
             title="Meeting"
@@ -383,13 +395,22 @@ function TeamCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
         >
             <ul>
                 {shown.map((m) => {
-                    const now = tasks.filter((t) => t.assigneeId === m.id && isCurrent(t, today));
+                    const held = tasks.filter((t) => t.assigneeId === m.id);
+                    const now = held.filter((t) => isCurrent(t, today));
                     return (
                         <li key={m.id} className="flex gap-3 border-t border-border-faint px-5 py-3 sm:px-6">
                             <Avatar name={m.name} />
-                            <div className="min-w-0 text-xs text-caption-foreground">
-                                <p className="text-sm font-medium text-foreground">{m.name}</p>
+                            <div className="min-w-0 flex-1 text-xs text-caption-foreground">
+                                <p className="flex items-baseline justify-between gap-3">
+                                    <span className="text-sm font-medium text-foreground">{m.name}</span>
+                                    {held.length > 0 && (
+                                        <span className="shrink-0 tabular-nums">
+                                            {held.filter((t) => t.status === 'selesai').length} dari {held.length} tugas
+                                        </span>
+                                    )}
+                                </p>
                                 <p>{m.role}</p>
+                                {held.length > 0 && <StepBar steps={held} label={`Tugas selesai ${m.name}`} className="mt-2 mb-1" />}
                                 {now.map((t) => (
                                     <p key={t.id} className={clsx('mt-1', isLate(t, today) ? 'text-destructive-text' : t.status === 'terhambat' ? 'text-warning-soft-foreground' : 'text-secondary-foreground')}>
                                         {t.title}, {[isLate(t, today) && `lewat ${daysBetween(t.due, today)} hari`, t.status !== 'belum' && taskStates[t.status].label.toLowerCase()].filter(Boolean).join(', ')}
@@ -448,6 +469,21 @@ function CostCard({ project, budget, left, onAdd }: { project: Project; budget: 
             }
         >
             <CostList project={project} budget={budget} />
+            {budget.expenses.length > 0 && (
+                <section aria-label="Pengeluaran terakhir" className="border-t border-border-faint px-5 pt-3 pb-4 text-xs text-caption-foreground sm:px-6">
+                    <h3>Pengeluaran terakhir</h3>
+                    <ul>
+                        {budget.expenses.map((e) => (
+                            <li key={e.id} className="mt-1.5 flex justify-between gap-3 tabular-nums">
+                                <span className="min-w-0 truncate">
+                                    <span className="font-medium text-foreground">{e.note}</span>, {shortDate(e.date)}
+                                </span>
+                                <span className="shrink-0 font-semibold text-secondary-foreground">{rupiahShort(e.amount)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
         </Card>
     );
 }

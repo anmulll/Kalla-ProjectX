@@ -319,7 +319,28 @@ function Track({ rows, lens, targets, byUnit, trying, ref, official, onTry, onOp
                             ))}
                         </ul>
                     ) : (
-                        <p className="text-sm text-caption-foreground">Belum ada {noun} yang sampai di sini.</p>
+                        <>
+                            <p className="text-sm text-caption-foreground">Belum ada {noun} yang sampai di sini.</p>
+                            {!overspend && behind.length > 0 && (
+                                <div className="mt-5 max-w-sm text-xs">
+                                    <h3 className="text-caption-foreground">Paling dekat ke target</h3>
+                                    <ul className="mt-1">
+                                        {[...behind]
+                                            .sort((a, b) => place(b) - place(a))
+                                            .slice(0, 5)
+                                            .map((r) => {
+                                                const gap = thousands(Math.round(Math.abs(target - r.scores[lens].value!) * 10) / 10);
+                                                return (
+                                                    <li key={r.key} className="flex justify-between gap-3 border-t border-border-faint py-2 first:border-t-0">
+                                                        <span className="min-w-0 truncate font-semibold">{r.name}</span>
+                                                        <span className="shrink-0 text-caption-foreground tabular-nums">{days ? `lebih ${gap} hari` : `kurang ${gap} poin`}</span>
+                                                    </li>
+                                                );
+                                            })}
+                                    </ul>
+                                </div>
+                            )}
+                        </>
                     )}
                     {unknown > 0 && (
                         <p className="mt-3 text-xs text-caption-foreground">

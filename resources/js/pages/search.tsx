@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import clsx from 'clsx';
 import { ExternalLink, Search, SearchX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Project, TaskStatus } from '../types';
@@ -56,7 +57,7 @@ export default function SearchPage({ q, groups }: { q: string; groups: Group[] |
                     </Empty>
                 </Card>
             ) : (
-                <div className="space-y-4">
+                <div className={clsx('*:mb-4 *:break-inside-avoid', found.length > 1 && 'gap-4 xl:columns-2')}>
                     {found.map((g) => (
                         <Card key={g.id} title={g.label} note={g.total > g.items.length ? `${g.items.length} dari ${g.total}, tambah kata untuk mempersempit` : `${g.total} hasil`} flush className="overflow-hidden">
                             <ul>

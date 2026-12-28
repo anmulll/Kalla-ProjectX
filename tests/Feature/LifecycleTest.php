@@ -154,7 +154,10 @@ class LifecycleTest extends TestCase
         $this->approval($project, ApprovalType::Anggaran, '1500000');
         $this->actingAs($this->user(Role::KepalaIct, $project->unit))->get('/persetujuan')->assertInertia(fn (Page $page) => $page
             ->where('approvals.0.spent', 400_000)->where('approvals.0.tasks', 1)->where('approvals.0.progress', 0)
-            ->where('approvals.0.canDecide', true)->where('approvals.0.canWithdraw', false));
+            ->where('approvals.0.canDecide', true)->where('approvals.0.canWithdraw', false)
+            ->has('running', 1)->where('running.0.budget', $project->budget));
+        // Yang tidak boleh melihat proyeknya juga tidak menerima pembandingnya.
+        $this->actingAs($this->user(Role::Manajer))->get('/persetujuan')->assertInertia(fn (Page $page) => $page->has('running', 0));
     }
 
     public function test_schedule_and_budget_changes_wait_while_the_project_is_paused(): void

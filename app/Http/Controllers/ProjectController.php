@@ -103,8 +103,9 @@ class ProjectController extends Controller
                 'categories' => Expense::CATEGORIES,
                 'plan' => (object) $project->budgetItems()->pluck('amount', 'category')->all(),
                 'used' => (object) $project->expenses()->groupBy('category')->selectRaw('category, SUM(amount) as total')->pluck('total', 'category')->map(fn ($total) => (int) $total)->all(),
-                // Daftar lengkapnya hanya dikirim ke halamannya sendiri.
-                'expenses' => $section === 'anggaran' ? $project->expenses()->with('user')->latest('spent_on')->latest('id')->get()->map(Present::expense(...)) : [],
+                // Daftar lengkapnya hanya dikirim ke halamannya sendiri. Ringkasan proyek hanya menampilkan tiga terakhir.
+                'expenses' => in_array($section, [null, 'anggaran'], true) ? $project->expenses()->with('user')->latest('spent_on')->latest('id')
+                    ->when(! $section, fn ($q) => $q->limit(3))->get()->map(Present::expense(...)) : [],
             ],
             'expenseCount' => $project->expenses()->count(),
             'curve' => in_array($section, [null, 'timeline'], true) ? Curve::of($project) : [],

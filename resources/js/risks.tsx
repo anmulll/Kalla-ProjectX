@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import clsx from 'clsx';
 import { ShieldAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Member, Project, Risk } from './types';
@@ -15,6 +16,55 @@ export const byUrgency = (risks: Risk[]) => {
     const rank = (r: Risk) => ({ terjadi: 100, terbuka: 50, ditutup: 0 })[r.status] + r.likelihood * r.impact;
     return [...risks].sort((a, b) => rank(b) - rank(a) || a.id - b.id);
 };
+
+/** Batasnya sama dengan Risk::level() di server. */
+const levelOf = (score: number): Risk['level'] => (score >= 6 ? 'tinggi' : score >= 3 ? 'sedang' : 'rendah');
+const CELLS: Record<Risk['level'], string> = {
+    tinggi: 'bg-destructive-soft text-destructive-soft-foreground',
+    sedang: 'bg-warning-soft text-warning-soft-foreground',
+    rendah: 'bg-secondary text-secondary-foreground',
+};
+export type RiskCell = `${1 | 2 | 3}-${1 | 2 | 3}`;
+export const cellOf = (r: Risk): RiskCell => `${r.likelihood}-${r.impact}`;
+
+/** Peta risiko yang masih terbuka. Makin ke kanan atas makin perlu ditangani. Kotaknya menyaring daftar. */
+export function RiskMap({ risks, value, onChange }: { risks: Risk[]; value: RiskCell | null; onChange: (cell: RiskCell | null) => void }) {
+    const scale = [1, 2, 3] as const;
+    return (
+        <div role="group" aria-label="Saring menurut kemungkinan dan dampak" className="grid grid-cols-[auto_repeat(3,minmax(0,1fr))] items-center gap-1.5 text-xs text-caption-foreground">
+            {[...scale].reverse().map((impact) => [
+                <span key={impact} aria-hidden className="pr-1.5">
+                    {SCALE[impact]}
+                </span>,
+                ...scale.map((likelihood) => {
+                    const cell: RiskCell = `${likelihood}-${impact}`;
+                    const count = risks.filter((r) => cellOf(r) === cell).length;
+                    const level = levelOf(likelihood * impact);
+                    return (
+                        <button
+                            key={cell}
+                            type="button"
+                            disabled={!count}
+                            aria-pressed={value === cell}
+                            aria-label={`Kemungkinan ${SCALE[likelihood].toLowerCase()}, dampak ${SCALE[impact].toLowerCase()}: ${count} risiko ${level}`}
+                            onClick={() => onChange(value === cell ? null : cell)}
+                            className={clsx('flex h-16 items-center justify-center rounded-md text-base font-bold tabular-nums transition enabled:hover:brightness-125', CELLS[level], value === cell && 'outline-2 outline-foreground', value && value !== cell && 'opacity-50')}
+                        >
+                            {count || ''}
+                        </button>
+                    );
+                }),
+            ])}
+            <span />
+            {scale.map((n) => (
+                <span key={n} aria-hidden className="text-center">
+                    {SCALE[n]}
+                </span>
+            ))}
+            <p className="col-span-4 mt-1">Ke atas dampaknya makin besar, ke kanan makin mungkin terjadi.</p>
+        </div>
+    );
+}
 
 export function RiskItem({ risk: r, children }: { risk: Risk; children?: ReactNode }) {
     const [tone, label] = LEVELS[r.level];

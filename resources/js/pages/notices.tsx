@@ -2,7 +2,8 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
 import { AlarmClock, Bell, CalendarClock, CheckCheck, ClipboardCheck, FolderCheck, ListChecks, MessageSquare, ShieldAlert, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
-import { dateTime } from '../format';
+import { Facets } from '../facets';
+import { dayNumber, longDate, time } from '../format';
 import type { SharedProps } from '../types';
 import { Badge, Button, Card, Empty, PageHeader, Pill } from '../ui';
 
@@ -11,10 +12,24 @@ type Notice = { id: number; kind: Kind; title: string; body: string | null; proj
 
 const ICONS: Record<Kind, LucideIcon> = { pengajuan: ClipboardCheck, tugas: ListChecks, tenggat: AlarmClock, meeting: CalendarClock, feedback: MessageSquare, tim: Users, status: FolderCheck, risiko: ShieldAlert, anggaran: Wallet };
 
+const LABELS: Record<Kind, string> = { pengajuan: 'Pengajuan', tugas: 'Tugas', tenggat: 'Tenggat', meeting: 'Meeting', feedback: 'Feedback', tim: 'Tim', status: 'Status proyek', risiko: 'Risiko', anggaran: 'Anggaran' };
+
 export default function Notices({ notices }: { notices: Notice[] }) {
-    const unread = usePage<SharedProps>().props.user!.unread;
+    const { user, today } = usePage<SharedProps>().props;
+    const unread = user!.unread;
     const [onlyNew, setOnlyNew] = useState(false);
-    const shown = notices.filter((n) => !onlyNew || !n.read);
+    const [kind, setKind] = useState<Kind | null>(null);
+    const [project, setProject] = useState<string | null>(null);
+    const fresh = notices.filter((n) => !onlyNew || !n.read);
+    const shown = fresh.filter((n) => (!kind || n.kind === kind) && (!project || n.project === project));
+    const days = [...new Set(shown.map((n) => n.at.slice(0, 10)))];
+    const dayName = (d: string) => ['Hari ini', 'Kemarin'][dayNumber(today) - dayNumber(d)] ?? longDate(d);
+    // Pilihan yang sedang dipakai tetap tampil walaupun jumlahnya nol, supaya bisa dilepas.
+    const kinds = (Object.keys(LABELS) as Kind[]).map((id) => ({ id, label: LABELS[id], icon: ICONS[id], count: fresh.filter((n) => n.kind === id).length })).filter((k) => k.count || k.id === kind);
+    const projects = [...new Set(notices.flatMap((n) => n.project ?? []))]
+        .map((name) => ({ id: name, label: name, count: fresh.filter((n) => n.project === name).length }))
+        .filter((p) => p.count || p.id === project)
+        .sort((a, b) => b.count - a.count);
     return (
         <>
             <Head title="Notifikasi" />
@@ -40,33 +55,56 @@ export default function Notices({ notices }: { notices: Notice[] }) {
                     </Pill>
                 </div>
             )}
-            <Card flush className="overflow-hidden">
-                {shown.length ? (
-                    <ul className="divide-y divide-border-faint">
-                        {shown.map((n) => {
-                            const Icon = ICONS[n.kind];
-                            return (
-                                <li key={n.id}>
-                                    <Link href={`/notifikasi/${n.id}`} className="flex items-start gap-4 px-5 py-4 transition-colors hover:bg-muted-hover focus-visible:-outline-offset-2 sm:px-6">
-                                        <Icon aria-hidden className={clsx('mt-0.5 size-5 shrink-0', n.read ? 'text-muted-foreground' : 'text-primary-icon')} />
-                                        <span className="min-w-0 flex-1">
-                                            <span className={clsx('block break-words', n.read ? 'text-secondary-foreground' : 'font-semibold')}>{n.title}</span>
-                                            {n.project && !n.title.includes(n.project) && !n.body?.includes(n.project) && <span className="block text-xs text-secondary-foreground">{n.project}</span>}
-                                            {n.body && <span className="mt-0.5 line-clamp-3 max-w-[70ch] text-xs break-words whitespace-pre-line text-caption-foreground">{n.body}</span>}
-                                            <span className="mt-1 block text-xs text-caption-foreground tabular-nums">{dateTime(n.at)}</span>
-                                        </span>
-                                        {!n.read && <Badge tone="info">Baru</Badge>}
-                                    </Link>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                ) : (
-                    <Empty icon={Bell} title={onlyNew ? 'Semua sudah dibaca' : 'Belum ada notifikasi'}>
-                        {onlyNew ? 'Notifikasi baru akan muncul di sini.' : 'Pengajuan, tugas baru, tenggat dekat, undangan meeting, dan feedback akan muncul di sini.'}
-                    </Empty>
+            <div className={clsx('grid items-start gap-4', notices.length > 0 && 'xl:grid-cols-[minmax(0,1fr)_21rem]')}>
+                {notices.length > 0 && (
+                    <div className="grid gap-4 xl:sticky xl:top-4 xl:order-last">
+                        <Card title="Jenis">
+                            <Facets label="Saring menurut jenis" items={kinds} value={kind} onChange={setKind} />
+                        </Card>
+                        {projects.length > 1 && (
+                            <Card title="Proyek" className="max-xl:hidden">
+                                <Facets label="Saring menurut proyek" items={projects} value={project} onChange={setProject} />
+                            </Card>
+                        )}
+                    </div>
                 )}
-            </Card>
+                <Card flush className="overflow-hidden">
+                    {shown.length ? (
+                        days.map((day) => (
+                            <section key={day} aria-label={dayName(day)} className="border-t border-border-faint first:border-t-0">
+                                <h2 className="flex items-baseline gap-2 bg-secondary px-5 py-2 text-xs font-semibold text-secondary-foreground sm:px-6">
+                                    {dayName(day)} <span className="font-medium tabular-nums">{shown.filter((n) => n.at.startsWith(day)).length}</span>
+                                </h2>
+                                <ul className="divide-y divide-border-faint">
+                                    {shown
+                                        .filter((n) => n.at.startsWith(day))
+                                        .map((n) => {
+                                            const Icon = ICONS[n.kind];
+                                            return (
+                                                <li key={n.id}>
+                                                    <Link href={`/notifikasi/${n.id}`} className="flex items-start gap-4 px-5 py-4 transition-colors hover:bg-muted-hover focus-visible:-outline-offset-2 sm:px-6">
+                                                        <Icon aria-hidden className={clsx('mt-0.5 size-5 shrink-0', n.read ? 'text-muted-foreground' : 'text-primary-icon')} />
+                                                        <span className="min-w-0 flex-1">
+                                                            <span className={clsx('block break-words', n.read ? 'text-secondary-foreground' : 'font-semibold')}>{n.title}</span>
+                                                            {n.project && !n.title.includes(n.project) && !n.body?.includes(n.project) && <span className="block text-xs text-secondary-foreground">{n.project}</span>}
+                                                            {n.body && <span className="mt-0.5 line-clamp-3 max-w-[70ch] text-xs break-words whitespace-pre-line text-caption-foreground">{n.body}</span>}
+                                                            <span className="mt-1 block text-xs text-caption-foreground tabular-nums">{time(n.at)}</span>
+                                                        </span>
+                                                        {!n.read && <Badge tone="info">Baru</Badge>}
+                                                    </Link>
+                                                </li>
+                                            );
+                                        })}
+                                </ul>
+                            </section>
+                        ))
+                    ) : (
+                        <Empty icon={Bell} title={kind || project ? 'Tidak ada yang cocok' : onlyNew ? 'Semua sudah dibaca' : 'Belum ada notifikasi'}>
+                            {kind || project ? 'Lepas salah satu saringannya untuk melihat yang lain.' : onlyNew ? 'Notifikasi baru akan muncul di sini.' : 'Pengajuan, tugas baru, tenggat dekat, undangan meeting, dan feedback akan muncul di sini.'}
+                        </Empty>
+                    )}
+                </Card>
+            </div>
         </>
     );
 }
