@@ -79,7 +79,7 @@ export function RiskItem({ risk: r, children }: { risk: Risk; children?: ReactNo
                 {r.status === 'ditutup' ? <Badge>Ditutup</Badge> : <Badge tone={tone}>{label}</Badge>}
                 <p className="text-xs text-caption-foreground">{r.status === 'terjadi' ? <span className="font-semibold text-destructive-text">Sudah terjadi</span> : r.status === 'terbuka' && `Kemungkinan ${SCALE[r.likelihood].toLowerCase()}, dampak ${SCALE[r.impact].toLowerCase()}`}</p>
             </div>
-            {children && <div className="col-start-2 row-start-1 flex justify-end gap-1 md:col-start-4">{children}</div>}
+            {children && <div className="col-span-2 flex items-start justify-end gap-1 md:col-span-1 md:col-start-4 md:row-start-1">{children}</div>}
         </li>
     );
 }

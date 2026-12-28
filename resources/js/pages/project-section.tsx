@@ -1,4 +1,4 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
 import { ArrowLeft, ChevronDown, FileSpreadsheet, MessageSquare, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -628,6 +628,21 @@ function RisksCard({ project, risks, canManage }: { project: Project; risks: Ris
                             <RiskItem key={r.id} risk={r}>
                                 {canManage && (
                                     <>
+                                        {r.status !== 'ditutup' && (
+                                            <Button
+                                                aria-label={`Tutup risiko ${r.title}`}
+                                                onClick={() =>
+                                                    // Server meminta isian lengkap. Bila ditolak (misalnya penanggung jawabnya sudah keluar tim), formulirnya dibuka.
+                                                    router.patch(
+                                                        `/proyek/${project.id}/risiko/${r.id}`,
+                                                        { title: r.title, likelihood: r.likelihood, impact: r.impact, owner_id: r.ownerId, mitigation: r.mitigation, status: 'ditutup' },
+                                                        { preserveScroll: true, onError: () => setModal(r) },
+                                                    )
+                                                }
+                                            >
+                                                Tutup risiko
+                                            </Button>
+                                        )}
                                         <Button variant="ghost" icon aria-label={`Ubah ${r.title}`} onClick={() => setModal(r)}>
                                             <Pencil />
                                         </Button>
