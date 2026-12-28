@@ -163,7 +163,7 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
             <span className="absolute inset-y-0 w-px bg-accent" style={{ left: `${at(today)}%` }} />
         </>
     );
-    const row = clsx('grid', px ? 'grid-cols-[var(--track)] md:grid-cols-[13rem_var(--track)]' : 'md:grid-cols-[minmax(13rem,17rem)_minmax(0,1fr)] md:gap-x-5 fit:grid-cols-[12.5rem_minmax(0,1fr)] fit:gap-x-3');
+    const row = clsx('grid', px ? 'grid-cols-[var(--track)] md:grid-cols-[13rem_var(--track)]' : 'md:grid-cols-[minmax(13rem,17rem)_minmax(0,1fr)] md:gap-x-5 fit:grid-cols-[14rem_minmax(0,1fr)] fit:gap-x-3');
     /** Kolom nama tetap terlihat saat sumbunya digeser. */
     const stuck = px ? 'sticky left-0 z-[5] bg-card md:pr-5' : '';
 
@@ -258,7 +258,7 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
                     )}
                     <ul>
                         {group.bars.map((bar) => (
-                            <BarRow key={bar.id} bar={bar} row={row} at={at} today={today} lines={lines} percent={percent} stuck={stuck} />
+                            <BarRow roomy={bars.length < 4} key={bar.id} bar={bar} row={row} at={at} today={today} lines={lines} percent={percent} stuck={stuck} />
                         ))}
                     </ul>
                 </section>
@@ -274,7 +274,7 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
     );
 }
 
-function BarRow({ bar, row, at, today, lines, percent, stuck }: { bar: Bar; row: string; at: (d: string) => number; today: string; lines: ReactNode; percent?: boolean; stuck: string }) {
+function BarRow({ bar, row, at, today, lines, percent, stuck, roomy }: { bar: Bar; row: string; at: (d: string) => number; today: string; lines: ReactNode; percent?: boolean; stuck: string; roomy: boolean }) {
     const left = at(bar.start);
     const width = at(bar.end) - left;
     const body = (
@@ -283,15 +283,15 @@ function BarRow({ bar, row, at, today, lines, percent, stuck }: { bar: Bar; row:
                 <p className={clsx('text-sm font-medium', bar.href && 'group-hover:text-primary-text')}>{bar.label}</p>
                 <p className="text-xs text-caption-foreground">{bar.note}</p>
             </div>
-            <div className="relative flex min-h-11 items-center fit:min-h-8">
+            <div className={clsx('relative flex min-h-11 items-center', roomy ? 'fit:min-h-[clamp(2.5rem,5.4vh,4rem)]' : 'fit:min-h-[clamp(2.125rem,4vh,2.75rem)]')}>
                 <span aria-hidden>{lines}</span>
-                <span aria-hidden className={clsx('absolute h-7 min-w-2 border fit:h-5.5', !bar.steps && 'overflow-hidden', barTones[bar.tone], bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%` }}>
+                <span aria-hidden className={clsx('absolute h-7 min-w-2 border fit:h-6', !bar.steps && 'overflow-hidden', barTones[bar.tone], bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%` }}>
                     {bar.steps ? <Steps steps={bar.steps} axis={{ left, width, openEnd: bar.lateSince === bar.end }} /> : bar.fill && <span className={clsx('block h-full', stepStates[bar.fill].fill)} />}
                 </span>
                 {bar.lateSince && (
                     <span
                         aria-hidden
-                        className={clsx('late-hatch pointer-events-none absolute h-7 fit:h-5.5', bar.lateSince === bar.end && 'rounded-r-full border border-l-0 border-destructive-hover/45')}
+                        className={clsx('late-hatch pointer-events-none absolute h-7 fit:h-6', bar.lateSince === bar.end && 'rounded-r-full border border-l-0 border-destructive-hover/45')}
                         style={{ left: `${at(bar.lateSince)}%`, width: `${at(today) - at(bar.lateSince)}%` }}
                     />
                 )}

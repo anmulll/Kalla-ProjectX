@@ -1,7 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import clsx from 'clsx';
-import { CalendarClock, ExternalLink, FileText, History, Link2, ListChecks, Users } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { CalendarClock, ChevronDown, ExternalLink, FileText, History, Link2, ListChecks, Users } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
 import { fileIcon } from './files';
 import type { GithubActivity } from './github';
 import { date, dateTime, dayNumber, daysBetween, dueIn, fileSize, fromDayNumber, longDate, shortDate, time } from './format';
@@ -75,6 +75,32 @@ export const LEFT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-1';
 export const WIDE_RIGHT = 'col-span-2 md:col-span-6 xl:col-span-2 xl:col-start-3';
 export const FULL = 'col-span-2 md:col-span-6 xl:col-span-4';
 export const RIGHT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-3';
+
+/** Satu baris kartu di dalam Screen. Lebarnya dibagi menurut fit:grow-N! tiap kartu. Di layar kecil pembungkus ini hilang dan kartunya langsung mengikuti GRID. */
+export const ROW = 'contents empty:hidden! fit:flex fit:min-h-0 fit:gap-3 fit:*:basis-0 fit:*:grow';
+
+/** Halaman dua layar: isinya dua Screen. */
+export const Board = ({ children }: { children: ReactNode }) => (
+    <div className="board">
+        <div className={clsx(GRID, 'fit:block')}>{children}</div>
+    </div>
+);
+
+/** Satu bagian setinggi layar. title: judul bagian kedua. next: judul bagian berikutnya, sebagai tombol di dasar bagian pertama. */
+export function Screen({ title, next, children }: { title?: string; next?: string; children: ReactNode }) {
+    const box = useRef<HTMLDivElement>(null);
+    return (
+        <div ref={box} className="contents fit:flex fit:h-[calc(100dvh/var(--skala))] fit:snap-start fit:snap-always fit:flex-col fit:gap-3 fit:overflow-hidden fit:px-5 fit:py-3">
+            {title && <h2 className="hidden text-lg font-semibold tracking-tight fit:block">{title}</h2>}
+            {children}
+            {next && (
+                <Button variant="ghost" className="-my-1.5 hidden! self-center text-xs fit:inline-flex!" onClick={() => box.current!.nextElementSibling!.scrollIntoView({ behavior: 'smooth' })}>
+                    {next} <ChevronDown aria-hidden />
+                </Button>
+            )}
+        </div>
+    );
+}
 
 export const taskUrl = (t: Pick<Task, 'id'>) => `/tugas/${t.id}`;
 /** Halaman satu bagian proyek. Daftar tugasnya berakar di /tugas. */

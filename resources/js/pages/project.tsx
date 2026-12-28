@@ -9,7 +9,7 @@ import { FeedbackForm } from '../feedback-form';
 import { heldBy } from '../flow';
 import { GithubCard } from '../github';
 import { EventModal } from '../event-modal';
-import { DocumentItem, FeedbackItem, FULL, GRID, isBehind, isLate, LEFT, LogItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, sectionUrl, TaskLink, tomorrow, WIDE, type Document, type Feedback, type ProjectProps, taskUrl } from '../project-parts';
+import { Board, DocumentItem, FeedbackItem, FULL, isBehind, isLate, LEFT, LogItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, ROW, Screen, SectionLink, sectionUrl, TaskLink, tomorrow, WIDE, type Document, type Feedback, type ProjectProps, taskUrl } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
 import { byUrgency, NoRisks, openRisks, RiskItem } from '../risks';
@@ -18,8 +18,7 @@ import { Avatar, Badge, Button, buttonClass, Card, ConfirmButton, Empty, Field, 
 
 const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status', serah_terima: 'Serah terima' };
 
-/** Satu baris kartu di halaman satu layar. Di layar kecil pembungkus ini hilang dan kartunya langsung mengikuti GRID. */
-const ROW = 'contents fit:flex fit:min-h-0 fit:gap-3 fit:*:basis-0 fit:*:grow';
+const SECOND = 'Anggaran, risiko, dan catatan proyek';
 
 /** Ringkasan satu proyek. Setiap kartu menampilkan yang terpenting dan menuju halaman detailnya. */
 export default function ProjectPage({
@@ -57,56 +56,56 @@ export default function ProjectPage({
 
     return (
         <>
-            <div className="board">
-                <Head title={project.name} />
-                <PageHeader
-                    title={project.name}
-                    actions={
-                        <>
-                            <a href={`/proyek/${project.id}/laporan`} className={buttonClass({})}>
-                                <Printer /> Cetak laporan
-                            </a>
-                            <a href={`/proyek/${project.id}/ekspor`} className={buttonClass({})}>
-                                <FileSpreadsheet /> Ekspor Excel
-                            </a>
-                            {canAssignManager && (
-                                <Button variant="outline" onClick={() => setModal('manager')}>
-                                    Ganti manajer
-                                </Button>
-                            )}
-                            {nextStatuses.length > 0 && (
-                                <Button variant="outline" onClick={() => setModal('change')}>
-                                    {canManage ? 'Ajukan perubahan' : 'Ajukan perubahan status'}
-                                </Button>
-                            )}
-                            {canManage && project.status === 'persiapan' && (
-                                <ConfirmButton
-                                    variant="primary"
-                                    method="post"
-                                    url={`/proyek/${project.id}/mulai`}
-                                    title="Mulai proyek?"
-                                    body="Proyek langsung berjalan, lalu Kepala ICT dan setiap penanggung jawab tugas dikabari. Keterlambatan diukur dari rencana saat ini."
-                                    confirm="Mulai proyek"
-                                >
-                                    <Play /> Mulai proyek
-                                </ConfirmButton>
-                            )}
-                            {closing && allDone && !pending.includes('serah_terima') && (
-                                <Button variant="primary" onClick={() => setModal('close')}>
-                                    <Check /> Ajukan serah terima
-                                </Button>
-                            )}
-                        </>
-                    }
-                >
-                    {project.description && <p className="max-w-[70ch] text-secondary-foreground">{project.description}</p>}
-                    <p>
-                        Pengguna: {project.unit}. Manajer: {project.manager}
-                    </p>
-                </PageHeader>
-
-                {/* Satu grid untuk semua kartu, supaya garis kolom dan tinggi baris sama. dense mengisi tempat Timeline bila proyek belum punya tugas. */}
-                <div className={clsx(GRID, 'fit:flex fit:min-h-0 fit:grow fit:flex-col fit:gap-3')}>
+            <Head title={project.name} />
+            <Board>
+                <Screen next={SECOND}>
+                    <div className={clsx(FULL, '-mb-4 fit:mb-0 fit:shrink-0')}>
+                        <PageHeader
+                            title={project.name}
+                            actions={
+                                <>
+                                    <a href={`/proyek/${project.id}/laporan`} className={buttonClass({})}>
+                                        <Printer /> Cetak laporan
+                                    </a>
+                                    <a href={`/proyek/${project.id}/ekspor`} className={buttonClass({})}>
+                                        <FileSpreadsheet /> Ekspor Excel
+                                    </a>
+                                    {canAssignManager && (
+                                        <Button variant="outline" onClick={() => setModal('manager')}>
+                                            Ganti manajer
+                                        </Button>
+                                    )}
+                                    {nextStatuses.length > 0 && (
+                                        <Button variant="outline" onClick={() => setModal('change')}>
+                                            {canManage ? 'Ajukan perubahan' : 'Ajukan perubahan status'}
+                                        </Button>
+                                    )}
+                                    {canManage && project.status === 'persiapan' && (
+                                        <ConfirmButton
+                                            variant="primary"
+                                            method="post"
+                                            url={`/proyek/${project.id}/mulai`}
+                                            title="Mulai proyek?"
+                                            body="Proyek langsung berjalan, lalu Kepala ICT dan setiap penanggung jawab tugas dikabari. Keterlambatan diukur dari rencana saat ini."
+                                            confirm="Mulai proyek"
+                                        >
+                                            <Play /> Mulai proyek
+                                        </ConfirmButton>
+                                    )}
+                                    {closing && allDone && !pending.includes('serah_terima') && (
+                                        <Button variant="primary" onClick={() => setModal('close')}>
+                                            <Check /> Ajukan serah terima
+                                        </Button>
+                                    )}
+                                </>
+                            }
+                        >
+                            {project.description && <p className="max-w-[70ch] text-secondary-foreground">{project.description}</p>}
+                            <p>
+                                Pengguna: {project.unit}. Manajer: {project.manager}
+                            </p>
+                        </PageHeader>
+                    </div>
                     <div className={clsx(ROW, 'fit:shrink-0')}>
                         <StateCard
                             project={project}
@@ -125,13 +124,13 @@ export default function ProjectPage({
                             <ScheduleCard project={project} initialEnd={project.initialEnd} today={today} />
                         </div>
                     </div>
-                    <div className={clsx(ROW, 'fit:flex-[1.75]')}>
+                    <div className={clsx(ROW, 'fit:flex-1')}>
                         {tasks.length > 0 && <PhaseCard project={project} tasks={tasks} today={today} />}
                         {curve.length > 0 && (
                             <Card
                                 title="Kurva-S"
                                 note={project.status === 'berjalan' && curveNote(curve)}
-                                className={clsx(WIDE, 'fit:grow-8!')}
+                                className={clsx(WIDE, 'fit:grow-10!')}
                                 fill
                                 action={
                                     <SectionLink project={project} section="timeline">
@@ -142,17 +141,23 @@ export default function ProjectPage({
                                 <Curve points={curve} today={today} />
                             </Card>
                         )}
-                        <CostCard project={project} budget={budget} left={tasks.length === 0} onAdd={canRun ? () => setModal('expense') : undefined} />
                     </div>
                     <div className={clsx(ROW, 'fit:flex-1')}>
                         <TaskCard project={project} tasks={tasks} today={today} />
-                        <RiskCard project={project} risks={risks} />
                         <TeamCard project={project} tasks={tasks} today={today} />
+                    </div>
+                </Screen>
+                <Screen title={SECOND}>
+                    <div className={clsx(ROW, 'fit:flex-1')}>
+                        <CostCard project={project} budget={budget} left={tasks.length === 0} onAdd={canRun ? () => setModal('expense') : undefined} />
+                        <RiskCard project={project} risks={risks} />
                     </div>
                     <div className={clsx(ROW, 'fit:flex-1')}>
                         <MeetingCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setModal('meeting') : undefined} />
                         <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />
                         <DocumentCard project={project} documents={documents} />
+                    </div>
+                    <div className={clsx(ROW, 'fit:flex-1')}>
                         {repo !== undefined && <GithubCard project={project} repo={repo} github={github} canLink={!!canLinkRepo} today={today} />}
                         <Card
                             title="Riwayat"
@@ -161,7 +166,7 @@ export default function ProjectPage({
                             flush
                             action={
                                 <SectionLink project={project} section="riwayat">
-                                    Lihat<span className="fit:sr-only"> semua riwayat</span>
+                                    Lihat semua riwayat
                                 </SectionLink>
                             }
                         >
@@ -176,8 +181,8 @@ export default function ProjectPage({
                             )}
                         </Card>
                     </div>
-                </div>
-            </div>
+                </Screen>
+            </Board>
 
             {modal === 'change' && <ChangeModal project={project} pending={pending} types={canManage ? ['jadwal', 'anggaran', 'status'] : ['status']} nextStatuses={nextStatuses} pausedAt={pausedAt} onClose={close} />}
 
@@ -394,7 +399,7 @@ function PhaseCard({ project, tasks, today }: { project: Project; tasks: Task[];
     return (
         <Card
             title="Timeline"
-            className={clsx(WIDE, 'fit:grow-9!')}
+            className={clsx(WIDE, 'fit:grow-14!')}
             note="per tahap"
             action={
                 <SectionLink project={project} section="timeline">
@@ -416,7 +421,7 @@ function TaskCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
     return (
         <Card
             title="Tugas"
-            className={clsx(WIDE, 'fit:grow-9!')}
+            className={clsx(WIDE, 'fit:grow-14!')}
             note={open.length > 0 && `${open.length} belum selesai`}
             flush
             action={
@@ -461,7 +466,7 @@ function MeetingCard({ project, meetings, today, onAdd }: { project: Project; me
             flush
             action={
                 <SectionLink project={project} section="meeting">
-                    Lihat<span className="fit:sr-only"> jadwal</span>
+                    Lihat jadwal
                 </SectionLink>
             }
         >
@@ -490,7 +495,7 @@ function TeamCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
     return (
         <Card
             title="Tim"
-            className={clsx(RIGHT, 'fit:grow-6!')}
+            className={clsx(RIGHT, 'fit:grow-10!')}
             note={`${project.team.length} orang`}
             flush
             action={
@@ -536,7 +541,7 @@ function FeedbackCard({ project, feedback, canAnswer }: { project: Project; feed
             flush
             action={
                 <SectionLink project={project} section="feedback">
-                    Lihat<span className="fit:sr-only"> semua feedback</span>
+                    Lihat semua feedback
                 </SectionLink>
             }
         >
@@ -558,7 +563,7 @@ function CostCard({ project, budget, left, onAdd }: { project: Project; budget: 
     return (
         <Card
             title="Rincian anggaran"
-            className={clsx(left ? LEFT : RIGHT, 'fit:grow-6!')}
+            className={clsx(left ? LEFT : RIGHT, 'fit:grow-9!')}
             footer={onAdd && <Button onClick={onAdd}>Catat pengeluaran</Button>}
             flush
             action={
@@ -577,7 +582,7 @@ function RiskCard({ project, risks }: { project: Project; risks: Risk[] }) {
     return (
         <Card
             title="Risiko"
-            className={clsx(FULL, 'fit:grow-8!')}
+            className={clsx(FULL, 'fit:grow-15!')}
             note={open.length > 0 && `${open.length} terbuka`}
             flush
             action={
@@ -611,7 +616,7 @@ function DocumentCard({ project, documents }: { project: Project; documents: Doc
             flush
             action={
                 <SectionLink project={project} section="dokumen">
-                    Lihat<span className="fit:sr-only"> semua dokumen</span>
+                    Lihat semua dokumen
                 </SectionLink>
             }
         >

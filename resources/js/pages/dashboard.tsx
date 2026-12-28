@@ -5,7 +5,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { FeedbackForm } from '../feedback-form';
 import { date, dayNumber, daysBetween, fromDayNumber, longDate, rupiahShort, shortDate, shortMonth, time } from '../format';
 import { Timeline, type Bar } from '../timeline';
-import { FULL, GRID, LEFT, RIGHT, taskUrl, WIDE, WIDE_RIGHT } from '../project-parts';
+import { Board, FULL, LEFT, RIGHT, ROW, Screen, taskUrl, WIDE, WIDE_RIGHT } from '../project-parts';
 import type { Approval, CalendarEvent, Condition, Project, SharedProps, Task } from '../types';
 import { Avatar, Badge, Button, buttonClass, Card, Empty, Figure, LinkButton, PageHeader, Pill, Progress, projectState, StepBar, StepLegend, stepStates, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
@@ -28,6 +28,8 @@ const having = (projects: Project[], condition: Condition) => projects.filter((p
 /** Yang paling bermasalah lebih dulu. */
 const byTrouble = (a: Project, b: Project) => b.daysLate - a.daysLate || b.blocked - a.blocked || Number(b.overBudget) - Number(a.overBudget);
 
+const SECOND = 'Jadwal dan beban kerja';
+
 export default function Dashboard({ projects: all, weeks, tasks: allTasks, overload, people, events, waiting }: Props) {
     const { user, today } = usePage<SharedProps>().props;
     const filter = useUnitFilter(all);
@@ -48,69 +50,85 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
     const scope = [filter.label || (user!.unit ?? 'Seluruh unit'), condition && CONDITIONS[condition].full].filter(Boolean).join(', ');
 
     return (
-        <div className="board">
+        <>
             <Head title="Ringkasan" />
-            <PageHeader
-                title="Ringkasan"
-                scope={scope}
-                actions={
-                    <>
-                        <a href={`/laporan${query && `?${query}`}`} className={buttonClass({})}>
-                            <Printer /> Cetak rekap
-                        </a>
-                        {filter.control}
-                        {filtered && (
-                            <Button onClick={reset}>
-                                <X /> Hapus saringan
-                            </Button>
-                        )}
-                    </>
-                }
-            >
-                <span className="mt-1 inline-flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs">
-                    <CalendarDays aria-hidden className="size-3.5 text-primary-icon" />
-                    {longDate(today)}
-                </span>
-            </PageHeader>
-
-            <div className={clsx(GRID, 'fit:min-h-0 fit:grow fit:grid-cols-[repeat(24,minmax(0,1fr))] fit:grid-rows-[auto_minmax(0,1.25fr)_minmax(0,1fr)] fit:gap-3')}>
-                <ConditionCard projects={inUnit} value={condition} onChange={setCondition} />
-                <TaskCard projects={projects} />
-                <BudgetCard projects={projects} query={query} />
-                <WaitingCard waiting={waiting.filter(filter.matches)} decides={user!.role === 'kepala_ict'} query={query} />
-
-                {projects.length ? (
-                    <>
-                        {/* Tabel yang pendek memakai satu baris penuh, lalu kartu lain berpasangan. Tabel yang panjang berpasangan dengan grafik tenggat. */}
-                        <Breakdown projects={projects} filter={filter} by={by} className={clsx(short ? FULL : WIDE, 'fit:col-span-9 fit:col-start-1 fit:row-start-2')} />
-                        <WeekChart weeks={weeks} tasks={tasks} projects={projects} today={today} />
-                        <Attention projects={projects} tasks={tasks} today={today} className={clsx(WIDE, !short && 'xl:row-span-2', 'fit:col-span-9 fit:col-start-10 fit:row-span-1 fit:row-start-2')} />
-                        <Workload people={people.filter((p) => p.projectIds.some((id) => ids.has(id)))} overload={overload} query={query} className={clsx(short ? LEFT : RIGHT, 'fit:col-span-6 fit:col-start-13 fit:row-start-3')} />
-                        <Agenda events={filtered ? events.filter((e) => e.project && ids.has(e.project.id)) : events} today={today} />
-                        <ProjectTimeline projects={projects} today={today} />
-                    </>
-                ) : (
-                    <Card className={clsx(FULL, 'fit:col-span-24 fit:row-span-2')}>
-                        {filtered ? (
-                            <Empty icon={FolderKanban} title="Tidak ada proyek yang cocok" action={<Button onClick={reset}>Hapus saringan</Button>}>
-                                Tidak ada proyek berjalan dengan saringan ini.
-                            </Empty>
+            <Board>
+                <Screen next={projects.length ? SECOND : undefined}>
+                    <div className={clsx(FULL, '-mb-4 fit:mb-0 fit:shrink-0')}>
+                        <PageHeader
+                            title="Ringkasan"
+                            scope={scope}
+                            actions={
+                                <>
+                                    <a href={`/laporan${query && `?${query}`}`} className={buttonClass({})}>
+                                        <Printer /> Cetak rekap
+                                    </a>
+                                    {filter.control}
+                                    {filtered && (
+                                        <Button onClick={reset}>
+                                            <X /> Hapus saringan
+                                        </Button>
+                                    )}
+                                </>
+                            }
+                        >
+                            <span className="mt-1 inline-flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs">
+                                <CalendarDays aria-hidden className="size-3.5 text-primary-icon" />
+                                {longDate(today)}
+                            </span>
+                        </PageHeader>
+                    </div>
+                    <div className={clsx(ROW, 'fit:shrink-0')}>
+                        <ConditionCard projects={inUnit} value={condition} onChange={setCondition} />
+                        <TaskCard projects={projects} />
+                        <BudgetCard projects={projects} query={query} />
+                        <WaitingCard waiting={waiting.filter(filter.matches)} decides={user!.role === 'kepala_ict'} query={query} />
+                    </div>
+                    <div className={clsx(ROW, 'fit:flex-1')}>
+                        {projects.length ? (
+                            <>
+                                {/* Di xl biasa, tabel yang pendek memakai satu baris penuh. Tabel yang panjang berpasangan dengan grafik tenggat. */}
+                                <Breakdown projects={projects} filter={filter} by={by} className={short ? FULL : WIDE} />
+                                <Attention projects={projects} tasks={tasks} today={today} className={clsx(WIDE, !short && 'xl:row-span-2')} />
+                            </>
                         ) : (
-                            <Empty icon={FolderKanban} title="Belum ada proyek berjalan">
-                                Proyek muncul di sini setelah disetujui Kepala ICT.
-                            </Empty>
+                            <Card className={FULL}>
+                                {filtered ? (
+                                    <Empty icon={FolderKanban} title="Tidak ada proyek yang cocok" action={<Button onClick={reset}>Hapus saringan</Button>}>
+                                        Tidak ada proyek berjalan dengan saringan ini.
+                                    </Empty>
+                                ) : (
+                                    <Empty icon={FolderKanban} title="Belum ada proyek berjalan">
+                                        Proyek muncul di sini setelah disetujui Kepala ICT.
+                                    </Empty>
+                                )}
+                            </Card>
                         )}
-                    </Card>
+                    </div>
+                </Screen>
+                {projects.length > 0 && (
+                    <Screen title={SECOND}>
+                        <div className={clsx(ROW, 'fit:flex-1')}>
+                            <div className="contents fit:flex fit:min-h-0 fit:grow-15! fit:flex-col fit:gap-3">
+                                <ProjectTimeline projects={projects} today={today} />
+                                <div className={clsx(ROW, 'fit:flex-1')}>
+                                    <Workload people={people.filter((p) => p.projectIds.some((id) => ids.has(id)))} overload={overload} query={query} className={short ? LEFT : RIGHT} />
+                                    <Agenda events={filtered ? events.filter((e) => e.project && ids.has(e.project.id)) : events} today={today} />
+                                </div>
+                            </div>
+                            <WeekChart weeks={weeks} tasks={tasks} projects={projects} today={today} />
+                        </div>
+                    </Screen>
                 )}
-            </div>
-        </div>
+            </Board>
+        </>
     );
 }
 
 function ConditionCard({ projects, value, onChange }: { projects: Project[]; value: Condition | ''; onChange: (value: Condition | '') => void }) {
     const counts = (Object.keys(CONDITIONS) as Condition[]).map((id) => [id, having(projects, id).length] as const);
     return (
-        <Figure label="Proyek berjalan" value={projects.length} className="col-span-2 md:col-span-6 xl:col-span-1 fit:col-span-6">
+        <Figure label="Proyek berjalan" value={projects.length} className="col-span-2 md:col-span-6 xl:col-span-1 fit:grow-[1.3]!">
             <div className="flex grow flex-col justify-between gap-4">
                 <div aria-hidden className="flex h-2.5 gap-[3px]">
                     {counts.map(([id, n]) => n > 0 && <span key={id} className={clsx('rounded-sm transition-opacity', CONDITIONS[id].fill, value && value !== id && 'opacity-30')} style={{ flexGrow: n }} />)}
@@ -133,7 +151,7 @@ function TaskCard({ projects }: { projects: Project[] }) {
     const value = percent(done, total);
     const plan = percent(sum(projects, (p) => p.planned), total);
     return (
-        <Figure label="Tugas selesai" value={`${value}%`} className="md:col-span-2 xl:col-span-1 fit:col-span-4">
+        <Figure label="Tugas selesai" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
             <div className="grow text-xs text-caption-foreground tabular-nums">
                 <StepBar steps={projects.flatMap((p) => p.steps)} plan={plan} label="Tugas selesai" className="mb-3" />
                 <p className="text-sm text-balance text-secondary-foreground">
@@ -152,7 +170,7 @@ function BudgetCard({ projects, query }: { projects: Project[]; query: string })
     const over = projects.filter((p) => p.overBudget).length;
     const value = budgetPercent(spent, budget);
     return (
-        <Figure label="Anggaran terpakai" value={`${value}%`} className="md:col-span-2 xl:col-span-1 fit:col-span-4">
+        <Figure label="Anggaran terpakai" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
             <div className="grow text-xs text-caption-foreground tabular-nums">
                 <Progress value={value} tone={spent > budget ? 'danger' : 'info'} label="Anggaran terpakai" className="mb-3" />
                 <p className="text-sm text-balance text-secondary-foreground">
@@ -185,7 +203,7 @@ function WaitingCard({ waiting, decides, query }: { waiting: Waiting[]; decides:
           ? 'Diputuskan Kepala ICT'
           : 'Tidak ada pengajuan yang menunggu';
     return (
-        <Figure label={decides ? 'Menunggu Anda' : 'Menunggu keputusan'} value={decides ? mine.length : waiting.length} className={clsx('col-span-2 xl:col-span-1 fit:col-span-4', mine.length > 0 && 'timer-glow border-accent-border')}>
+        <Figure label={decides ? 'Menunggu Anda' : 'Menunggu keputusan'} value={decides ? mine.length : waiting.length} className={clsx('col-span-2 xl:col-span-1', mine.length > 0 && 'timer-glow border-accent-border')}>
             <div className="flex grow flex-col justify-between gap-2.5">
                 <p className={clsx('text-sm', mine.length ? 'text-accent-status' : 'text-caption-foreground')}>{text}</p>
                 <LinkButton href={`/persetujuan${query && `?${query}`}`} variant={mine.length ? 'primary' : 'secondary'} className="w-full">
@@ -238,7 +256,7 @@ function Breakdown({ projects, filter, by, className }: { projects: Project[]; f
         : byUnit
           ? units.flatMap((u) => [{ key: u.name, name: u.name, projects: u.projects, onOpen: () => open(u.name) }, ...u.projects.map((p) => projectRow(p, true))])
           : units.flatMap((u) => u.projects.map((p) => projectRow(p)));
-    const columns = 'grid grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-4 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.15fr)_6rem_6rem_1rem] fit:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_5rem_5rem_0.875rem] fit:gap-x-3';
+    const columns = 'grid grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-4 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.15fr)_6rem_6rem_1rem] fit:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_6rem_6rem_1rem]';
 
     const legend = (
         <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-caption-foreground fit:gap-x-2.5 fit:gap-y-0.5">
@@ -278,7 +296,7 @@ function Breakdown({ projects, filter, by, className }: { projects: Project[]; f
                     const target = 'text-left after:absolute after:inset-0 after:rounded-md hover:text-primary-text';
                     const name = clsx(target, r.nested ? 'text-xs text-secondary-foreground' : 'text-sm font-semibold');
                     return (
-                        <li key={r.key} className={clsx(columns, 'relative min-h-10 border-t border-border-faint py-1.5 hover:bg-secondary md:py-1 fit:min-h-8 fit:py-0')}>
+                        <li key={r.key} className={clsx(columns, 'relative min-h-10 border-t border-border-faint py-1.5 hover:bg-secondary md:py-1 fit:min-h-9 fit:py-0')}>
                             <div className={clsx('min-w-0', r.nested && 'pl-3')}>
                                 {r.href ? (
                                     <Link href={r.href} className={name}>
@@ -358,7 +376,7 @@ const DUE: Record<Due, { label: string; fill: string; icon: LucideIcon; tone: st
     terhambat: { label: 'Terhambat', fill: 'bg-accent', icon: TriangleAlert, tone: 'text-accent-text' },
 };
 const LIST_ORDER: Due[] = ['terhambat', 'lewat', 'akan', 'selesai'];
-const LISTED = 3;
+const LISTED = 5;
 
 function WeekChart({ weeks, tasks, projects, today }: { weeks: string[]; tasks: DueTask[]; projects: Project[]; today: string }) {
     const now = weeks.filter((w) => w <= today).length - 1;
@@ -386,7 +404,7 @@ function WeekChart({ weeks, tasks, projects, today }: { weeks: string[]; tasks: 
         <Card
             title="Tenggat tugas"
             note="per minggu, klik batang"
-            className={clsx(WIDE_RIGHT, 'fit:col-span-6 fit:col-start-19 fit:row-span-2 fit:row-start-1')}
+            className={clsx(WIDE_RIGHT, 'fit:grow-9!')}
             footer={
                 list.length > LISTED && (
                     <Button variant="ghost" className="-my-2 w-full text-xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
@@ -404,7 +422,7 @@ function WeekChart({ weeks, tasks, projects, today }: { weeks: string[]; tasks: 
             </p>
 
             <div role="group" aria-label="Pilih minggu" className="relative mt-12 grid grid-cols-10 pl-4 fit:mt-7">
-                <div aria-hidden className="absolute inset-x-0 top-0 h-40 border-b fit:h-36 border-border-strong">
+                <div aria-hidden className="absolute inset-x-0 top-0 h-40 border-b fit:h-[clamp(9rem,36vh,20rem)] border-border-strong">
                     {lines.map((n) => (
                         <span key={n} className="absolute inset-x-0 border-t border-dashed" style={{ bottom: `${(n / max) * 100}%` }}>
                             <span className="absolute top-0.5 left-0 text-xs text-caption-foreground tabular-nums">{n}</span>
@@ -426,7 +444,7 @@ function WeekChart({ weeks, tasks, projects, today }: { weeks: string[]; tasks: 
                             }}
                             className="group/tip relative rounded-md"
                         >
-                            <span className="flex h-40 items-end justify-center px-[12%] fit:h-36">
+                            <span className="flex h-40 items-end justify-center px-[12%] fit:h-[clamp(9rem,36vh,20rem)]">
                                 <span className={clsx('relative flex w-full flex-col-reverse gap-0.5 rounded-t-md transition-[height] duration-300 group-hover/tip:brightness-110', on && 'outline-2 outline-foreground')} style={{ height: `${(w.items.length / max) * 100}%` }}>
                                     {w.parts.map(([id, n]) => (
                                         <span key={id} className={clsx('min-h-0 basis-0 rounded-xs last:rounded-t-md', DUE[id].fill)} style={{ flexGrow: n }} />
@@ -508,7 +526,7 @@ function Attention({ projects, tasks, today, className }: { projects: Project[];
             }
             action={
                 all.length > 0 && (
-                    <div role="group" aria-label="Saring daftar perlu perhatian" className="flex flex-wrap gap-1.5 fit:gap-1">
+                    <div role="group" aria-label="Saring daftar perlu perhatian" className="flex flex-wrap gap-1.5">
                         {ATTENTION.map(([id, label, match]) => {
                             const n = all.filter(match).length;
                             return (
@@ -580,7 +598,7 @@ function AttentionRow({ project: p, tasks, today, open, onToggle }: { project: P
                     aria-expanded={open}
                     aria-controls={panel}
                     onClick={onToggle}
-                    className="group grid w-full grid-cols-[minmax(0,1fr)_1rem] items-center gap-x-4 gap-y-2 rounded-md py-3 fit:gap-x-3 fit:py-1 text-left font-normal md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_8.25rem_1rem]"
+                    className="group grid w-full grid-cols-[minmax(0,1fr)_1rem] items-center gap-x-4 gap-y-2 rounded-md py-3 fit:py-2 text-left font-normal md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_8.25rem_1rem]"
                 >
                     <span className="min-w-0">
                         <span className="block font-semibold group-hover:text-primary-text">{p.name}</span>
@@ -599,8 +617,8 @@ function AttentionRow({ project: p, tasks, today, open, onToggle }: { project: P
                     <ChevronDown aria-hidden className={clsx('col-start-2 row-span-3 row-start-1 size-4 text-caption-foreground transition-transform md:col-start-4 md:row-span-1', open && 'rotate-180')} />
                 </button>
             </h3>
-            <div id={panel} hidden={!open} className="mb-3 rounded-lg border border-border-faint bg-background p-4 fit:mb-1 fit:p-3">
-                <p className="mb-3 max-w-[70ch] fit:mb-2">{reason ?? (cause ? 'Penanggung jawab belum mencatat alasannya.' : p.condition === 'berisiko' ? (p.forecastEnd ? `Tugas ini membuat proyek diperkirakan selesai ${daysBetween(p.end, p.forecastEnd)} hari lewat tenggat.` : 'Tambahkan tugas supaya kemajuannya terlihat.') : p.overBudget ? 'Realisasi sudah melewati anggaran yang disetujui.' : 'Semua tugas selesai, tetapi proyek belum ditutup.')}</p>
+            <div id={panel} hidden={!open} className="mb-3 rounded-lg border border-border-faint bg-background p-4 fit:mb-2">
+                <p className="mb-3 max-w-[70ch]">{reason ?? (cause ? 'Penanggung jawab belum mencatat alasannya.' : p.condition === 'berisiko' ? (p.forecastEnd ? `Tugas ini membuat proyek diperkirakan selesai ${daysBetween(p.end, p.forecastEnd)} hari lewat tenggat.` : 'Tambahkan tugas supaya kemajuannya terlihat.') : p.overBudget ? 'Realisasi sudah melewati anggaran yang disetujui.' : 'Semua tugas selesai, tetapi proyek belum ditutup.')}</p>
                 <dl className="grid gap-4 text-xs text-caption-foreground sm:grid-cols-3">
                     <Fact label="Tugas selesai" value={`${p.done} dari ${p.tasks}`} note={p.planned === p.done ? 'sesuai rencana hari ini' : `rencana hari ini ${p.planned}`}>
                         <StepBar steps={p.steps} plan={percent(p.planned, p.tasks)} label="Tugas selesai" />
@@ -610,8 +628,8 @@ function AttentionRow({ project: p, tasks, today, open, onToggle }: { project: P
                     </Fact>
                     <Fact label="Selesai proyek" value={date(p.end)} note={left < 0 ? `lewat ${-left} hari` : left ? `${left} hari lagi` : 'hari ini'} />
                 </dl>
-                <h4 className="mt-4 text-xs fit:mt-2 font-normal text-caption-foreground">Tim, {p.team.length} orang</h4>
-                <ul className="mt-2 grid gap-x-4 gap-y-3 sm:grid-cols-2 fit:mt-1 fit:gap-y-1.5">
+                <h4 className="mt-4 text-xs font-normal text-caption-foreground">Tim, {p.team.length} orang</h4>
+                <ul className="mt-2 grid gap-x-4 gap-y-3 sm:grid-cols-2">
                     {p.team.map((m) => {
                         const held = tasks.filter((t) => t.assigneeId === m.id);
                         const stuck = held.filter((t) => t.status === 'terhambat').length;
@@ -634,7 +652,7 @@ function AttentionRow({ project: p, tasks, today, open, onToggle }: { project: P
                         <FeedbackForm projectId={p.id} onCancel={() => setWriting(false)} onSent={() => setWriting(false)} />
                     </div>
                 ) : (
-                    <div className="mt-4 flex flex-wrap gap-2 fit:mt-2.5">
+                    <div className="mt-4 flex flex-wrap gap-2">
                         <LinkButton href={`/proyek/${p.id}`} variant="outline">
                             Buka proyek
                         </LinkButton>
@@ -658,7 +676,7 @@ function Fact({ label, value, note, children }: { label: string; value: string; 
 }
 
 function Workload({ people, overload, query, className }: { people: Worker[]; overload: number; query: string; className: string }) {
-    const shown = people.slice(0, 4);
+    const shown = people.slice(0, 6);
     return (
         <Card
             title="Beban tugas"
@@ -707,7 +725,7 @@ function Agenda({ events, today }: { events: CalendarEvent[]; today: string }) {
         <Card
             title="Agenda"
             note="5 hari ke depan"
-            className={clsx(RIGHT, 'fit:col-span-6 fit:col-start-19 fit:row-start-3')}
+            className={RIGHT}
             fill
             footer={
                 <LinkButton href="/kalender" variant="ghost" className="-my-2 w-full text-xs">
@@ -760,7 +778,7 @@ function ProjectTimeline({ projects, today }: { projects: Project[]; today: stri
     return (
         <Card
             title="Linimasa proyek"
-            className={clsx(FULL, 'fit:col-span-12 fit:col-start-1 fit:row-start-3')}
+            className={clsx(FULL, 'fit:flex-1')}
             note="arsiran menunjukkan keterlambatan"
             action={
                 <div role="group" aria-label="Saring linimasa" className="flex flex-wrap gap-1.5">

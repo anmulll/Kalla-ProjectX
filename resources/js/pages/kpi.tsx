@@ -4,7 +4,7 @@ import { CheckCircle2, FolderKanban, RotateCcw, TriangleAlert, X } from 'lucide-
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { monthName, rupiahShort, shortMonth, thousands } from '../format';
-import { FULL, GRID, WIDE, WIDE_RIGHT } from '../project-parts';
+import { Board, FULL, ROW, Screen, WIDE, WIDE_RIGHT } from '../project-parts';
 import type { Project, SharedProps } from '../types';
 import { Badge, Button, Card, Empty, PageHeader, projectState, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
@@ -66,6 +66,8 @@ function useGrown() {
     return grown;
 }
 
+const SECOND = 'Tren dan rincian KPI';
+
 export default function Kpi({ targets: official, months, projects: all, decisions: allDecisions, waiting: allWaiting }: Props) {
     const { user } = usePage<SharedProps>().props;
     const filter = useUnitFilter(all);
@@ -105,43 +107,54 @@ export default function Kpi({ targets: official, months, projects: all, decision
     const view = { rows, lens, targets, byUnit, trying: lens in trial };
 
     return (
-        <div className="board">
+        <>
             <Head title="Kinerja" />
-            <PageHeader
-                title="Kinerja"
-                scope={filter.label || (user!.unit ?? 'Seluruh unit')}
-                actions={
-                    <>
-                        {filter.control}
-                        {filter.value && (
-                            <Button onClick={() => morph(filter.clear)}>
-                                <X /> Hapus saringan
-                            </Button>
+            <Board>
+                <Screen next={projects.length ? SECOND : undefined}>
+                    <div className={clsx(FULL, '-mb-4 fit:mb-0 fit:shrink-0')}>
+                        <PageHeader
+                            title="Kinerja"
+                            scope={filter.label || (user!.unit ?? 'Seluruh unit')}
+                            actions={
+                                <>
+                                    {filter.control}
+                                    {filter.value && (
+                                        <Button onClick={() => morph(filter.clear)}>
+                                            <X /> Hapus saringan
+                                        </Button>
+                                    )}
+                                </>
+                            }
+                        >
+                            {monthName(months[0])} sampai {monthName(months.at(-1)!)}. Pilih satu KPI untuk melihat siapa yang belum sampai.
+                        </PageHeader>
+                    </div>
+                    <Gauges scores={scores} targets={targets} trial={trial} lens={lens} onPick={pick} projects={projects} decisions={decisions} waiting={waiting} query={filter.value && `?unit=${encodeURIComponent(filter.value)}`} />
+                    <div className={clsx(ROW, 'fit:flex-[1.6]')}>
+                        {projects.length ? (
+                            <Track {...view} ref={track} official={official[lens]} onTry={(value) => setTrial(({ [lens]: _, ...rest }) => (value === official[lens] ? rest : { ...rest, [lens]: value }))} onOpen={open} />
+                        ) : (
+                            <Card className={FULL}>
+                                <Empty icon={FolderKanban} title="Belum ada yang bisa dinilai">
+                                    Kinerja dihitung dari proyek yang berjalan dan yang sudah selesai.
+                                </Empty>
+                            </Card>
                         )}
-                    </>
-                }
-            >
-                {monthName(months[0])} sampai {monthName(months.at(-1)!)}. Pilih satu KPI untuk melihat siapa yang belum sampai.
-            </PageHeader>
-
-            <Gauges scores={scores} targets={targets} trial={trial} lens={lens} onPick={pick} projects={projects} decisions={decisions} waiting={waiting} query={filter.value && `?unit=${encodeURIComponent(filter.value)}`} />
-            <div className={clsx(GRID, 'fit:min-h-0 fit:grow fit:grid-cols-2 fit:grid-rows-[minmax(0,1.45fr)_minmax(0,1fr)] fit:gap-3')}>
-                {projects.length ? (
-                    <>
-                        <Track {...view} ref={track} official={official[lens]} onTry={(value) => setTrial(({ [lens]: _, ...rest }) => (value === official[lens] ? rest : { ...rest, [lens]: value }))} onOpen={open} />
-                        <Trend months={months} projects={projects} target={targets.on_time} note={goal('on_time', targets, 'on_time' in trial)} month={month} onMonth={setMonth} />
-                        <Causes projects={projects} scoresOf={scoresOf} month={month} months={months} onClear={() => setMonth(null)} />
-                        <Breakdown {...view} unit={units[0]} onPick={pick} onOpen={open} />
-                    </>
-                ) : (
-                    <Card className={clsx(FULL, 'fit:col-span-2 fit:row-span-2')}>
-                        <Empty icon={FolderKanban} title="Belum ada yang bisa dinilai">
-                            Kinerja dihitung dari proyek yang berjalan dan yang sudah selesai.
-                        </Empty>
-                    </Card>
+                    </div>
+                </Screen>
+                {projects.length > 0 && (
+                    <Screen title={SECOND}>
+                        <div className={clsx(ROW, 'fit:flex-1')}>
+                            <Trend months={months} projects={projects} target={targets.on_time} note={goal('on_time', targets, 'on_time' in trial)} month={month} onMonth={setMonth} />
+                            <Causes projects={projects} scoresOf={scoresOf} month={month} months={months} onClear={() => setMonth(null)} />
+                        </div>
+                        <div className={clsx(ROW, 'fit:flex-[1.1]')}>
+                            <Breakdown {...view} unit={units[0]} onPick={pick} onOpen={open} />
+                        </div>
+                    </Screen>
                 )}
-            </div>
-        </div>
+            </Board>
+        </>
     );
 }
 
@@ -165,7 +178,7 @@ function Gauges({ scores, targets, trial, lens, onPick, projects, decisions, wai
     };
     return (
         <div
-            className="mb-4 grid grid-cols-2 gap-4 fit:mb-0 fit:gap-3 transition-[grid-template-columns] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] xl:grid-cols-(--cols)"
+            className="col-span-2 grid grid-cols-2 gap-4 md:col-span-6 xl:col-span-4 fit:min-h-0 fit:flex-1 fit:gap-3 transition-[grid-template-columns] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] xl:grid-cols-(--cols)"
             // Kartu yang dipilih melebar.
             style={{ '--cols': KEYS.map((k) => `minmax(0,${k === lens ? 2 : 1}fr)`).join(' ') } as CSSProperties}
         >
@@ -181,23 +194,23 @@ function Gauges({ scores, targets, trial, lens, onPick, projects, decisions, wai
                             on ? (met === false ? 'border-accent-border timer-glow' : 'border-primary-soft-border promo-glow') : 'hover:border-border-green hover:bg-raised',
                         )}
                     >
-                        <div className="flex h-full flex-col gap-3 p-4 sm:p-5 @sm:flex-row @sm:items-center @sm:gap-6 fit:flex-row fit:items-center fit:gap-4 fit:px-4 fit:py-3">
+                        <div className="flex h-full flex-col gap-3 p-4 sm:p-5 @sm:flex-row @sm:items-center @sm:gap-6">
                             <Gauge
                                 value={value === null ? 0 : days ? value / (targets[key] * 2) : value / 100}
                                 met={met}
                                 target={days ? 0.5 : targets[key] / 100}
-                                className="order-2 mx-auto w-full max-w-40 @sm:order-none @sm:mx-0 @sm:max-w-44 @sm:shrink-0 fit:order-none fit:mx-0 fit:w-2/5 fit:max-w-40 fit:shrink-0"
+                                className="order-2 mx-auto w-full max-w-40 @sm:order-none @sm:mx-0 @sm:max-w-44 @sm:shrink-0 fit:max-w-[clamp(10rem,22vh,13rem)]"
                             >
                                 {show(key, value)}
                             </Gauge>
-                            <div className="contents @sm:block @sm:min-w-0 fit:block fit:min-w-0">
+                            <div className="contents @sm:block @sm:min-w-0">
                                 <h2 className="order-1 text-xs font-medium text-secondary-foreground @sm:text-base @sm:font-semibold @sm:text-foreground">
                                     <button type="button" aria-pressed={on} onClick={() => onPick(key)} className="text-left outline-none after:absolute after:inset-0 after:rounded-xl">
                                         {TITLES[key]}
                                     </button>
                                 </h2>
-                                <p className="order-2 hidden text-xs text-secondary-foreground @xs:block @sm:mt-1 fit:hidden fit:@sm:block">{MEANINGS[key]}</p>
-                                <div className="order-3 flex grow flex-col items-start gap-2 text-xs text-secondary-foreground tabular-nums @sm:mt-3 fit:mt-1.5 fit:gap-1">
+                                <p className="order-2 hidden text-xs text-secondary-foreground @xs:block @sm:mt-1">{MEANINGS[key]}</p>
+                                <div className="order-3 flex grow flex-col items-start gap-2 text-xs text-secondary-foreground tabular-nums @sm:mt-3">
                                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
                                         <Verdict met={met} days={days} />
                                         <span>{goal(key, targets, key in trial)}</span>
@@ -241,7 +254,7 @@ function Gauge({ value, target, met, className, children }: { value: number; tar
                 />
                 <line x1="3" x2="21" y1="64" y2="64" strokeWidth="3" strokeLinecap="round" className="stroke-foreground transition-transform duration-300" style={{ transform: `rotate(${target * 180}deg)`, transformOrigin: '64px 64px' }} />
             </svg>
-            <p className="absolute inset-x-0 bottom-0 text-center text-metric-sm fit:text-lg fit:@sm:text-metric-sm font-bold tracking-tight tabular-nums">{children}</p>
+            <p className="absolute inset-x-0 bottom-0 text-center text-metric-sm font-bold tracking-tight tabular-nums">{children}</p>
         </div>
     );
 }
@@ -274,12 +287,12 @@ function Track({ rows, lens, targets, byUnit, trying, ref, official, onTry, onOp
                     {there.length} dari {there.length + behind.length} {noun} {overspend ? 'sesuai anggaran' : 'sudah sampai target'}
                 </span>
             }
-            className={clsx(FULL, 'fit:col-span-1 fit:col-start-1 fit:row-start-1')}
+            className={FULL}
             fill
             action={!overspend && <TargetSlider id={lens} value={target} official={official} trying={trying} onTry={onTry} />}
         >
             <div ref={ref} tabIndex={-1} className="flex flex-col rounded-lg border border-dashed border-border-strong outline-none lg:flex-row fit:mt-2.5 fit:grow">
-                <div className="relative p-3 pt-9 lg:w-3/5 lg:pr-0 fit:pt-7 fit:pb-1.5">
+                <div className="relative p-3 pt-9 lg:w-3/5 lg:pr-0 fit:flex fit:flex-col">
                     {!overspend && behind.length > 0 && (
                         <div aria-hidden className="pointer-events-none absolute inset-y-0 right-3 left-3 text-xs text-caption-foreground tabular-nums lg:right-0">
                             {ticks.map(({ at, label }) => (
@@ -291,9 +304,9 @@ function Track({ rows, lens, targets, byUnit, trying, ref, official, onTry, onOp
                     )}
                     {overspend && behind.length > 0 && <p className="absolute top-2.5 left-4 text-xs text-caption-foreground">Melebihi anggaran, makin ke kiri makin besar</p>}
                     {behind.length ? (
-                        <ul className="relative flex flex-col gap-2 fit:gap-0.5">
+                        <ul className="relative flex flex-col gap-2 fit:grow fit:gap-1">
                             {behind.map((r) => (
-                                <li key={r.key} className="relative flex h-10 items-center fit:h-7">
+                                <li key={r.key} className="relative flex h-10 items-center fit:h-auto fit:max-h-16 fit:min-h-9 fit:grow">
                                     <span aria-hidden className="absolute inset-y-0.5 left-0 rounded-full lane-trail transition-[width] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]" style={{ width: grown ? `${place(r)}%` : 0 }} />
                                     <span className="relative flex max-w-full min-w-max justify-end transition-[width] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]" style={{ width: grown ? `${place(r)}%` : 0 }}>
                                         <Runner row={r} lens={lens} onOpen={onOpen} />
@@ -307,7 +320,7 @@ function Track({ rows, lens, targets, byUnit, trying, ref, official, onTry, onOp
                         </Empty>
                     )}
                 </div>
-                <div className="relative border-t-2 border-foreground p-3 pt-9 lg:w-2/5 lg:border-t-0 lg:border-l-2 lg:pl-5 fit:pt-5 fit:pb-1.5">
+                <div className="relative border-t-2 border-foreground p-3 pt-9 lg:w-2/5 lg:border-t-0 lg:border-l-2 lg:pl-5">
                     <span className="absolute top-0 left-3 -translate-y-1/2 rounded-md bg-inverse px-2.5 py-1 text-xs font-bold whitespace-nowrap text-inverse-foreground tabular-nums lg:left-0 lg:-translate-x-1/2">
                         {overspend ? 'Batas anggaran' : goal(lens, targets, trying)}
                     </span>
@@ -323,7 +336,7 @@ function Track({ rows, lens, targets, byUnit, trying, ref, official, onTry, onOp
                         <>
                             <p className="text-sm text-caption-foreground">Belum ada {noun} yang sampai di sini.</p>
                             {!overspend && behind.length > 0 && (
-                                <div className="mt-5 max-w-sm text-xs fit:mt-3">
+                                <div className="mt-5 max-w-sm text-xs">
                                     <h3 className="text-caption-foreground">Paling dekat ke target</h3>
                                     <ul className="mt-1">
                                         {[...behind]
@@ -361,7 +374,7 @@ function Runner({ row, lens, onOpen }: { row: Row; lens: Key; onOpen: (unit: str
     const look = {
         className: clsx(
             'group/tip relative inline-flex max-w-full items-center gap-2 rounded-full border bg-raised text-left font-medium transition-colors hover:z-10 focus-visible:z-10',
-            met ? 'min-h-8 border-border-control py-1 pr-3 pl-2 text-xs hover:border-primary-soft-border' : 'h-9 fit:h-7 fit:text-xs border-accent-border py-1 pr-1.5 pl-3 text-sm shadow-raised hover:border-accent',
+            met ? 'min-h-8 border-border-control py-1 pr-3 pl-2 text-xs hover:border-primary-soft-border' : 'h-9 border-accent-border py-1 pr-1.5 pl-3 text-sm shadow-raised hover:border-accent',
         ),
         style: { viewTransitionName: `kpi-${row.key.replace(/\W+/g, '-')}`, viewTransitionClass: 'kpi' } as CSSProperties,
     };
@@ -430,9 +443,9 @@ function Trend({ months, projects, target, note, month, onMonth }: TrendProps) {
     const active = hovered ?? month ?? latest;
     const now = data[active];
     return (
-        <Card className={clsx(WIDE, 'fit:col-span-1 fit:col-start-1 fit:row-start-2')} fill>
+        <Card className={clsx(WIDE, 'fit:grow-14!')} fill>
             <h2 className="text-base font-semibold">Tren tugas tepat waktu</h2>
-            <p className="mt-1 flex flex-wrap items-baseline gap-x-3 fit:-mt-1">
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-3">
                 <span className="text-metric font-bold tracking-tight tabular-nums">{show('on_time', now?.value ?? null)}</span>
                 <span className="text-sm text-caption-foreground tabular-nums">{now ? `${monthName(now.name)}, ${now.due ? `${now.onTime} dari ${now.due} tugas` : 'tidak ada tenggat'}` : 'Belum ada tugas yang jatuh tempo'}</span>
             </p>
@@ -535,7 +548,7 @@ function Causes({ projects, scoresOf, month, months, onClear }: CausesProps) {
                     </Button>
                 )
             }
-            className={clsx(WIDE_RIGHT, 'fit:col-span-1 fit:col-start-2 fit:row-start-2')}
+            className={clsx(WIDE_RIGHT, 'fit:grow-10!')}
             fill
             footer={
                 list.length > LISTED && (
@@ -551,7 +564,7 @@ function Causes({ projects, scoresOf, month, months, onClear }: CausesProps) {
                     {list.slice(0, expanded ? undefined : LISTED).map(({ p, text }) => {
                         const state = projectState(p);
                         return (
-                            <li key={p.id} className="relative flex grow items-center justify-between gap-4 border-t border-border-faint py-2.5 first:border-t-0 hover:bg-secondary xl:max-h-20 fit:py-1">
+                            <li key={p.id} className="relative flex grow items-center justify-between gap-4 border-t border-border-faint py-2.5 first:border-t-0 hover:bg-secondary xl:max-h-20 fit:py-1.5">
                                 <div className="min-w-0">
                                     <Link href={`/proyek/${p.id}`} className="text-sm font-semibold after:absolute after:inset-0 hover:text-primary-text">
                                         {p.name}
@@ -589,7 +602,7 @@ function Breakdown({ rows, lens, targets, byUnit, unit, onPick, onOpen }: View &
         <Card
             title={title}
             note={byUnit ? 'terjauh dari target lebih dulu' : unit}
-            className={clsx(FULL, 'fit:col-span-1 fit:col-start-2 fit:row-start-1')}
+            className={FULL}
             footer={
                 rows.length > short && (
                     <Button variant="ghost" className="-my-2 w-full text-xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
@@ -598,18 +611,18 @@ function Breakdown({ rows, lens, targets, byUnit, unit, onPick, onOpen }: View &
                 )
             }
         >
-            <div tabIndex={0} role="region" aria-label={title} className="relative overflow-x-auto rounded-md fit:overflow-visible">
-                <table className="w-full min-w-2xl text-left text-sm tabular-nums sm:min-w-3xl fit:min-w-0 fit:table-fixed">
+            <div tabIndex={0} role="region" aria-label={title} className="relative overflow-x-auto rounded-md">
+                <table className="w-full min-w-2xl text-left text-sm tabular-nums sm:min-w-3xl">
                     <thead>
                         <tr className="text-xs text-caption-foreground">
-                            <th scope="col" className="pr-4 pb-2 font-medium fit:w-[23%] fit:pr-3 fit:pb-1.5">
+                            <th scope="col" className="pr-4 pb-2 font-medium">
                                 {byUnit ? 'Unit' : 'Proyek'}
                             </th>
-                            <th scope="col" className="pr-4 pb-2 font-medium fit:pr-3 fit:pb-1.5 max-sm:hidden" style={{ width: byUnit ? '9%' : undefined }}>
+                            <th scope="col" className="pr-4 pb-2 font-medium fit:pb-1.5 max-sm:hidden">
                                 {byUnit ? 'Proyek' : 'Kondisi'}
                             </th>
                             {KEYS.map((k) => (
-                                <th key={k} scope="col" className="pr-4 pb-2 font-medium fit:pr-3 fit:pb-1.5">
+                                <th key={k} scope="col" className="pr-4 pb-2 font-medium">
                                     <button type="button" aria-pressed={k === lens} onClick={() => onPick(k)} className={clsx('text-left underline-offset-4 hover:underline', k === lens && 'font-semibold text-primary-text')}>
                                         {k === 'budget' && !byUnit ? 'Anggaran terpakai' : LABELS[k]}
                                     </button>
@@ -621,7 +634,7 @@ function Breakdown({ rows, lens, targets, byUnit, unit, onPick, onOpen }: View &
                     <tbody>
                         {sorted.slice(0, expanded ? undefined : short).map((r) => (
                             <tr key={r.key} className="border-t border-border-faint hover:bg-secondary">
-                                <th scope="row" className="py-2.5 pr-4 fit:py-1 fit:pr-3">
+                                <th scope="row" className="py-2.5 pr-4">
                                     {r.href ? (
                                         <Link href={r.href} className={name}>
                                             {r.name}
@@ -632,9 +645,9 @@ function Breakdown({ rows, lens, targets, byUnit, unit, onPick, onOpen }: View &
                                         </button>
                                     )}
                                 </th>
-                                <td className="py-2.5 pr-4 fit:py-1 fit:pr-3 max-sm:hidden">{r.about}</td>
+                                <td className="py-2.5 pr-4 max-sm:hidden">{r.about}</td>
                                 {KEYS.map((k) => (
-                                    <td key={k} className="py-2.5 pr-4 fit:py-1 fit:pr-3">
+                                    <td key={k} className="py-2.5 pr-4">
                                         <Cell row={r} id={k} target={k === 'budget' && !byUnit ? 100 : targets[k]} />
                                     </td>
                                 ))}
@@ -654,8 +667,8 @@ function Cell({ row, id, target }: { row: Row; id: Key; target: number }) {
     const Icon = met ? CheckCircle2 : TriangleAlert;
     const amount = id === 'budget' && row.used !== undefined ? row.used : value!;
     return (
-        <span className="flex items-center gap-3 fit:gap-2">
-            <span className={clsx('inline-flex w-16 fit:w-15 shrink-0 items-center gap-1.5 whitespace-nowrap', !met && 'font-semibold text-accent-text')}>
+        <span className="flex items-center gap-3">
+            <span className={clsx('inline-flex w-16 shrink-0 items-center gap-1.5 whitespace-nowrap', !met && 'font-semibold text-accent-text')}>
                 <Icon aria-hidden className={clsx('size-3.5 shrink-0', met && 'text-primary-icon')} />
                 {valueOf(row, id)}
                 <span className="sr-only">{met ? ', tercapai' : ', belum tercapai'}</span>
