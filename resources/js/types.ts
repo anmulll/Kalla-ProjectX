@@ -167,8 +167,6 @@ export type Approval = {
     initialEnd: string;
     /** Hanya untuk serah terima yang masih menunggu. */
     closing: Closing | null;
-    /** Hanya untuk rencana yang masih menunggu. budget: jumlah yang sudah dirinci. */
-    plan: { budget: number; risks: number; people: number } | null;
     /** Hanya untuk proyek baru yang masih menunggu. */
     proposal: { people: number; documents: { id: number; name: string; url: string }[] } | null;
     /** Tenggat baru yang ikut diajukan saat melanjutkan proyek. */

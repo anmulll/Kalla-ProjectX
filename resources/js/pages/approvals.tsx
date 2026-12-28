@@ -9,6 +9,7 @@ import { useUnitFilter } from '../unit-filter';
 
 const TYPES = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status' };
 const isHandover = (a: Approval) => a.type === 'status' && a.new === 'selesai';
+// Dari alur lama, hanya tersisa di riwayat.
 const isPlan = (a: Approval) => a.type === 'status' && a.old === 'persiapan' && a.new === 'berjalan';
 const typeName = (a: Approval) => (isHandover(a) ? 'Serah terima' : isPlan(a) ? 'Rencana proyek' : TYPES[a.type]);
 const STATES: Record<Approval['status'], [Tone, string]> = { menunggu: ['info', 'Menunggu'], disetujui: ['success', 'Disetujui'], ditolak: ['danger', 'Ditolak'], ditarik: ['neutral', 'Ditarik'] };
@@ -203,14 +204,7 @@ function Impact({ a, running, today }: { a: Approval; running: Running[]; today:
               [!a.closing.risks, a.closing.risks ? `${a.closing.risks} risiko masih terbuka` : 'Semua risiko ditutup'],
               [!a.closing.feedback, a.closing.feedback ? `${a.closing.feedback} feedback belum dijawab` : 'Semua feedback dijawab'],
           ]
-        : a.plan
-          ? [
-                [a.tasks > 0, a.tasks ? `${a.tasks} tugas disusun` : 'Belum ada tugas'],
-                [a.plan.people > 1, a.plan.people > 1 ? `${a.plan.people} orang di tim` : 'Belum ada anggota tim'],
-                [a.plan.budget === a.budget, a.plan.budget === a.budget ? 'Anggaran sudah dirinci' : a.plan.budget < a.budget ? `${rupiahShort(a.budget - a.plan.budget)} belum dirinci` : `Rincian lebih ${rupiahShort(a.plan.budget - a.budget)}`],
-                [a.plan.risks > 0, a.plan.risks ? `${a.plan.risks} risiko dicatat` : 'Belum ada risiko dicatat'],
-            ]
-          : [];
+        : [];
     if (checks.length)
         return (
             <Panel title="Kelengkapan" note={`${checks.filter(([ok]) => ok).length} dari ${checks.length} sudah lengkap`}>
@@ -268,13 +262,6 @@ function Decision({ approval: a, running }: { approval: Approval; running: Runni
                       ['Tenggat awal', date(a.initialEnd)],
                       ['Bukti', a.closing.unproven ? `${a.closing.unproven} tugas tanpa bukti` : 'Semua tugas punya bukti'],
                   ]
-                : a.plan
-                  ? [
-                        ['Jadwal', `${date(a.start)} – ${date(a.end)}`],
-                        ['Tugas', `${a.tasks} tugas, ${a.plan.people} orang di tim`],
-                        ['Anggaran dirinci', `${Math.round((a.plan.budget / a.budget) * 100)}% dari ${rupiahShort(a.budget)}`],
-                        ['Risiko dicatat', a.plan.risks ? `${a.plan.risks} risiko` : 'Belum ada'],
-                    ]
                   : a.type === 'status'
                     ? [['Status sekarang', statusName(a.old!)], ['Status baru', statusName(a.new!)], ...(a.newEnd ? [['Tenggat baru', `${date(a.newEnd)}, mundur ${daysBetween(a.end, a.newEnd)} hari`] as [string, string]] : [])]
                     : [
@@ -285,7 +272,7 @@ function Decision({ approval: a, running }: { approval: Approval; running: Runni
                       ];
     // Keadaan proyek sekarang, supaya bisa memutuskan tanpa membuka halamannya. Proyek baru belum punya.
     const state: [string, string][] =
-        a.type === 'proyek_baru' || a.plan
+        a.type === 'proyek_baru'
             ? []
             : [
                   ['Realisasi', `${rupiahShort(a.spent)}, ${Math.round((a.spent / a.budget) * 100)}% anggaran`],
@@ -344,7 +331,6 @@ function Decision({ approval: a, running }: { approval: Approval; running: Runni
                         Diajukan {a.requester}, {dateTime(a.requestedAt)}
                     </p>
                     {a.type === 'jadwal' && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, tenggat semua tugas yang belum selesai ikut mundur.</p>}
-                    {a.plan && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, proyek mulai berjalan dan setiap penanggung jawab dikabari. Keterlambatan diukur dari rencana ini.</p>}
                     {a.closing && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, proyek selesai dan tidak bisa diubah lagi.</p>}
                     {a.type === 'status' && a.new === 'dibatalkan' && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, pengajuan lain untuk proyek ini ikut ditarik.</p>}
                 </div>

@@ -37,7 +37,7 @@ export type ProjectProps = {
     risks: Risk[];
     people: Person[];
     canSchedule: boolean;
-    pending: (Approval['type'] | 'serah_terima' | 'rencana')[];
+    pending: (Approval['type'] | 'serah_terima')[];
     candidates: Person[];
     kinds: string[];
     canManage: boolean;

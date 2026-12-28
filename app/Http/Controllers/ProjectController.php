@@ -110,7 +110,7 @@ class ProjectController extends Controller
             'curve' => in_array($section, [null, 'timeline'], true) ? Curve::of($project) : [],
             'forecast' => Forecast::of($project),
             'risks' => $project->risks()->with('owner')->get()->map(Present::risk(...)),
-            'pending' => $project->approvals()->where('status', ApprovalStatus::Menunggu)->get()->map(fn (Approval $a) => $a->isHandover() ? 'serah_terima' : ($a->isPlan() ? 'rencana' : $a->type->value)),
+            'pending' => $project->approvals()->where('status', ApprovalStatus::Menunggu)->get()->map(fn (Approval $a) => $a->isHandover() ? 'serah_terima' : $a->type->value),
             'candidates' => $manage && $section === 'tim'
                 ? User::active()->whereIn('role', [Role::Manajer, Role::Anggota])->whereNotIn('id', $project->members->modelKeys())->orderBy('name')->get()->map(Present::person(...))
                 : [],
@@ -228,18 +228,27 @@ class ProjectController extends Controller
         return back()->with('message', 'Manajer proyek diganti.');
     }
 
-    /** Masa persiapan selesai: manajer mengajukan rencananya, lalu Kepala ICT memulai proyeknya. */
+    /** Masa persiapan selesai. Proyeknya sudah disetujui, jadi manajer memulainya sendiri. */
     public function start(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('manage', $project);
-        abort_unless($project->status === ProjectStatus::Persiapan, 403);
-        if ($problem = $project->startingProblem()) {
-            throw ValidationException::withMessages(['project' => $problem]);
-        }
-        $data = $request->validate(['reason' => 'required|string|max:1000'], attributes: ['reason' => 'catatan']);
-        Approval::submit($project, $request->user(), ApprovalType::Status, ProjectStatus::Berjalan->value, $data['reason']);
+        DB::transaction(function () use ($request, $project) {
+            $by = $request->user();
+            $project = Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
+            abort_unless($project->status === ProjectStatus::Persiapan, 403);
+            $asked = $project->approvals()->where('type', ApprovalType::Status)->where('status', ApprovalStatus::Menunggu)->exists();
+            if ($problem = $asked ? 'Masih ada pengajuan perubahan status yang menunggu keputusan.' : $project->startingProblem()) {
+                throw ValidationException::withMessages(['project' => $problem]);
+            }
+            $project->update(['status' => ProjectStatus::Berjalan]);
+            $project->log($by, 'status', 'memulai proyek');
+            Notice::send(User::heads()->get(), $by, 'proyek', "Proyek dimulai: $project->name", "Oleh $by->name", "/proyek/$project->id", $project);
+            foreach ($project->tasks()->get()->groupBy('assignee_id') as $id => $tasks) {
+                Notice::send([$id], $by, 'tugas', "Proyek dimulai: $project->name", "{$tasks->count()} tugas untuk Anda, yang pertama mulai {$tasks->min('start_date')->translatedFormat('j M Y')}", '/tugas', $project);
+            }
+        });
 
-        return back()->with('message', 'Rencana diajukan ke Kepala ICT.');
+        return back()->with('message', 'Proyek dimulai.');
     }
 
     /** Serah terima: manajer mengajukan proyeknya selesai, lalu Kepala ICT memeriksanya. */

@@ -77,25 +77,25 @@ class PreparationTest extends TestCase
         $this->actingAs($member)->get('/tugas')->assertInertia(fn (Page $page) => $page->has('people', 0));
     }
 
-    public function test_the_head_starts_the_project(): void
+    public function test_the_manager_starts_an_approved_project(): void
     {
-        $this->actingAs($this->manager)->post("$this->url/mulai", ['reason' => 'Siap'])->assertSessionHasErrors('project');
+        $this->actingAs($this->manager)->post("$this->url/mulai")->assertSessionHasErrors('project');
         $member = $this->task($this->project, ['status' => TaskStatus::Belum, 'title' => 'Ukur'])->assignee;
         $late = $this->task($this->project, ['status' => TaskStatus::Belum, 'assignee_id' => $member->id, 'due_date' => '2026-12-22']);
-        $this->post("$this->url/mulai", ['reason' => 'Siap'])->assertSessionHasErrors('project');
+        $this->post("$this->url/mulai")->assertSessionHasErrors('project');
         $late->update(['due_date' => '2027-01-05', 'planned_due_date' => '2027-01-05']);
-        $this->post("$this->url/mulai", ['reason' => 'Siap'])->assertSessionHasErrors(['project' => 'Tambahkan dokumen SRS dan Arsitektur sebelum memulai proyek.']);
+        $this->post("$this->url/mulai")->assertSessionHasErrors(['project' => 'Tambahkan dokumen SRS dan Arsitektur sebelum memulai proyek.']);
         foreach (['SRS', 'Arsitektur'] as $kind) {
             $this->post("$this->url/dokumen", ['name' => $kind, 'kind' => $kind, 'url' => 'https://example.com/a'])->assertSessionHasNoErrors();
         }
 
-        $this->post("$this->url/mulai", ['reason' => 'Siap'])->assertSessionHasNoErrors();
-        $this->assertSame(['Rencana proyek menunggu keputusan Anda'], $this->titles($this->head));
-        $this->approve($this->head, Approval::sole())->assertSessionHasNoErrors();
+        $this->post("$this->url/mulai")->assertSessionHasNoErrors();
+        $this->assertSame(0, Approval::count(), 'tidak ada persetujuan kedua');
+        $this->assertSame(["Proyek dimulai: {$this->project->name}"], $this->titles($this->head));
         $this->assertSame(ProjectStatus::Berjalan, $this->project->fresh()->status);
         $this->assertSame(["Proyek dimulai: {$this->project->name}"], $this->titles($member));
         $this->assertStringContainsString('2 tugas', Notice::where('user_id', $member->id)->sole()->body);
-        $this->assertSame(['Rencana proyek disetujui'], $this->titles($this->manager));
+        $this->post("$this->url/mulai")->assertForbidden();
     }
 
     public function test_schedule_changes_are_possible_while_preparing(): void

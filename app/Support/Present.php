@@ -194,10 +194,6 @@ class Present
             'initialEnd' => $approval->project->initial_end_date->toDateString(),
             // Kelengkapan serah terima, untuk yang memutuskan.
             'closing' => $approval->status === ApprovalStatus::Menunggu && $approval->isHandover() ? $approval->project->closing() : null,
-            // Isi rencana, untuk yang memutuskan proyek mulai berjalan.
-            'plan' => $approval->status === ApprovalStatus::Menunggu && $approval->isPlan() ? [
-                'budget' => (int) $approval->project->budgetItems()->sum('amount'), 'risks' => $approval->project->risks()->count(), 'people' => $approval->project->members()->count(),
-            ] : null,
             // Tim dan berkas terbaru proyek baru, untuk yang memutuskan.
             'proposal' => $approval->status === ApprovalStatus::Menunggu && $approval->type === ApprovalType::ProyekBaru ? [
                 'people' => $approval->project->members()->count(),

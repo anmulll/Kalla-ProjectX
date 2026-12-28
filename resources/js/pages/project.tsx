@@ -14,9 +14,9 @@ import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
 import { byUrgency, NoRisks, openRisks, RiskItem } from '../risks';
 import type { CalendarEvent, Closing, Person, Project, ProjectBudget, Risk, SharedProps, Task } from '../types';
-import { Avatar, Badge, Button, buttonClass, Card, Empty, Field, Figure, FormActions, LinkButton, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, StepBar } from '../ui';
+import { Avatar, Badge, Button, buttonClass, Card, ConfirmButton, Empty, Field, Figure, FormActions, LinkButton, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, StepBar } from '../ui';
 
-const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status', serah_terima: 'Serah terima', rencana: 'Rencana proyek' };
+const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status', serah_terima: 'Serah terima' };
 
 /** Ringkasan satu proyek. Setiap kartu menampilkan yang terpenting dan menuju halaman detailnya. */
 export default function ProjectPage({
@@ -49,7 +49,7 @@ export default function ProjectPage({
     github,
 }: ProjectProps) {
     const { today } = usePage<SharedProps>().props;
-    const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'manager' | 'close' | 'start' | null>(null);
+    const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'manager' | 'close' | null>(null);
     const close = () => setModal(null);
     const allDone = tasks.length > 0 && tasks.every((t) => t.status === 'selesai');
 
@@ -76,10 +76,17 @@ export default function ProjectPage({
                                 {canManage ? 'Ajukan perubahan' : 'Ajukan perubahan status'}
                             </Button>
                         )}
-                        {canManage && project.status === 'persiapan' && !pending.includes('rencana') && (
-                            <Button variant="primary" onClick={() => setModal('start')}>
-                                <Play /> Ajukan rencana
-                            </Button>
+                        {canManage && project.status === 'persiapan' && (
+                            <ConfirmButton
+                                variant="primary"
+                                method="post"
+                                url={`/proyek/${project.id}/mulai`}
+                                title="Mulai proyek?"
+                                body="Proyek langsung berjalan, lalu Kepala ICT dan setiap penanggung jawab tugas dikabari. Keterlambatan diukur dari rencana saat ini."
+                                confirm="Mulai proyek"
+                            >
+                                <Play /> Mulai proyek
+                            </ConfirmButton>
                         )}
                         {closing && allDone && !pending.includes('serah_terima') && (
                             <Button variant="primary" onClick={() => setModal('close')}>
@@ -104,6 +111,7 @@ export default function ProjectPage({
                     problem={tasks.find((t) => t.id === project.problem?.id)}
                     expected={forecast.end}
                     pending={pending}
+                    startProblem={startProblem}
                     highRisks={openRisks(risks).filter((r) => r.level === 'tinggi').length}
                     openFeedback={feedback.filter((f) => f.open).length}
                 />
@@ -160,7 +168,7 @@ export default function ProjectPage({
             </div>
 
             {modal === 'change' && <ChangeModal project={project} pending={pending} types={canManage ? ['jadwal', 'anggaran', 'status'] : ['status']} nextStatuses={nextStatuses} pausedAt={pausedAt} onClose={close} />}
-            {modal === 'start' && <StartModal project={project} tasks={tasks} risks={risks} budget={budget} problem={startProblem} onClose={close} />}
+
             {modal === 'close' && closing && <CloseModal project={project} closing={closing} onClose={close} />}
             {modal === 'manager' && <ManagerModal project={project} managers={managers} onClose={close} />}
             {modal === 'expense' && <ExpenseModal project={project} categories={budget.categories} today={today} onClose={close} />}
@@ -185,6 +193,7 @@ function StateCard({
     problem,
     expected,
     pending,
+    startProblem,
     highRisks,
     openFeedback,
 }: {
@@ -194,6 +203,7 @@ function StateCard({
     problem?: Task;
     expected: string | null;
     pending: ProjectProps['pending'];
+    startProblem: string | null;
     highRisks: number;
     openFeedback: number;
 }) {
@@ -212,8 +222,8 @@ function StateCard({
     const next = running && !problem && tasks.filter((t) => t.status !== 'selesai').sort((a, b) => a.due.localeCompare(b.due))[0];
     const held = problem ? heldBy(tasks, problem.id).length : 0;
     const message =
-        project.status === 'persiapan' && !pending.includes('rencana')
-            ? 'Tugas, tim, dan rincian anggaran sedang disusun. Proyek berjalan setelah rencananya disetujui.'
+        project.status === 'persiapan'
+            ? startProblem ?? 'Semua syarat sudah lengkap. Manajer bisa memulai proyek ini.'
               : running && !tasks.length
                 ? 'Belum ada tugas, jadi kemajuannya belum bisa diukur.'
                 : running && !problem && !next
@@ -676,57 +686,6 @@ function ChangeModal({ project, pending, types, nextStatuses, pausedAt, onClose 
                 <FormActions onCancel={onClose} busy={form.processing}>
                     Kirim pengajuan
                 </FormActions>
-            </form>
-        </Modal>
-    );
-}
-
-function StartModal({ project, tasks, risks, budget, problem, onClose }: { project: ProjectProps['project']; tasks: Task[]; risks: ProjectProps['risks']; budget: ProjectProps['budget']; problem: string | null; onClose: () => void }) {
-    const form = useForm({ reason: '' });
-    const errors: Record<string, string | undefined> = form.errors;
-    const planned = Object.values(budget.plan).reduce((a, b) => a + b, 0);
-    const facts: [string, string][] = [
-        ['Tugas', tasks.length ? `${tasks.length} tugas, ${new Set(tasks.map((t) => t.assigneeId)).size} orang` : 'Belum ada'],
-        ['Anggaran dirinci', `${Math.round((planned / project.budget) * 100)}% dari ${rupiahShort(project.budget)}`],
-        ['Risiko dicatat', risks.length ? `${risks.length} risiko` : 'Belum ada'],
-    ];
-    return (
-        <Modal title="Ajukan rencana" onClose={onClose}>
-            <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    form.post(`/proyek/${project.id}/mulai`, { preserveScroll: true, onSuccess: onClose });
-                }}
-            >
-                <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
-                    {facts.map(([label, value]) => (
-                        <div key={label}>
-                            <dt className="text-xs text-caption-foreground">{label}</dt>
-                            <dd className="font-semibold tabular-nums">{value}</dd>
-                        </div>
-                    ))}
-                </dl>
-                <p className="text-xs text-caption-foreground">Setelah disetujui, proyek berjalan dan setiap penanggung jawab dikabari. Keterlambatan proyek diukur dari rencana ini, juga bila tenggat tugasnya digeser kemudian.</p>
-                {!problem ? (
-                    <>
-                        <Field label="Catatan" error={errors.reason ?? errors.project ?? errors.type} hint="Dibaca Kepala ICT saat memutuskan.">
-                            {(p) => <textarea {...p} rows={3} required maxLength={1000} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} />}
-                        </Field>
-                        <FormActions onCancel={onClose} busy={form.processing}>
-                            Ajukan rencana
-                        </FormActions>
-                    </>
-                ) : (
-                    <>
-                        <p role="alert" className="text-warning-soft-foreground">
-                            {problem}
-                        </p>
-                        <div className="flex justify-end">
-                            <Button onClick={onClose}>Tutup</Button>
-                        </div>
-                    </>
-                )}
             </form>
         </Modal>
     );

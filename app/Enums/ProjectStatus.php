@@ -7,7 +7,7 @@ enum ProjectStatus: string
     /** Belum diajukan: tim, berkas, dan tugasnya masih dilengkapi. */
     case Draf = 'draf';
     case Diajukan = 'diajukan';
-    /** Sudah disetujui, tetapi tugas, tim, dan anggarannya masih disusun. */
+    /** Sudah disetujui. Manajer melengkapi berkasnya, lalu memulai proyeknya sendiri. */
     case Persiapan = 'persiapan';
     case Berjalan = 'berjalan';
     case Ditunda = 'ditunda';

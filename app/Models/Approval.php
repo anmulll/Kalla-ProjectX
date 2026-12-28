@@ -44,17 +44,10 @@ class Approval extends Model
         return $this->type === ApprovalType::Status && $this->new_value === ProjectStatus::Selesai->value;
     }
 
-    /** Rencana hasil masa persiapan, diajukan supaya proyek mulai berjalan. */
-    public function isPlan(): bool
-    {
-        return $this->type === ApprovalType::Status && $this->old_value === ProjectStatus::Persiapan->value && $this->new_value === ProjectStatus::Berjalan->value;
-    }
-
     private function label(): string
     {
         return match (true) {
             $this->isHandover() => 'serah terima proyek',
-            $this->isPlan() => 'rencana proyek',
             default => $this->type->label(),
         };
     }
@@ -140,8 +133,8 @@ class Approval extends Model
             $send($heads, $waiting, '/persetujuan');
         }
         if ($step === 'setujui' || $step === 'tolak') {
-            // Tenggat dan status baru juga menyangkut seluruh tim. Saat proyek dimulai, tim mendapat kabar tugasnya sendiri.
-            $team = $step === 'setujui' && ! $this->isPlan() && in_array($this->type, [ApprovalType::Jadwal, ApprovalType::Status], true) ? $project->members->modelKeys() : [];
+            // Tenggat dan status baru juga menyangkut seluruh tim.
+            $team = $step === 'setujui' && in_array($this->type, [ApprovalType::Jadwal, ApprovalType::Status], true) ? $project->members->modelKeys() : [];
             // Proyek buatan Kepala ICT disetujui saat dibuat, jadi bagi manajernya kabar itu berarti penugasan.
             $title = ucfirst($name).($step === 'setujui' ? ' disetujui' : ' ditolak');
             $send([$this->requested_by, $project->manager_id, ...$heads, ...$team], $title, "/proyek/$project->id");
@@ -188,9 +181,6 @@ class Approval extends Model
             }
             if ($approve && $this->type === ApprovalType::ProyekBaru && $project->end_date->lt(today())) {
                 throw ValidationException::withMessages(['approval' => 'Tenggat proyek ini sudah lewat selama menunggu. Tolak pengajuan ini supaya tanggalnya diperbaiki.']);
-            }
-            if ($approve && $this->isPlan() && ($problem = $project->startingProblem())) {
-                throw ValidationException::withMessages(['approval' => $problem]);
             }
             if ($approve && $this->isHandover() && ($problem = $project->status === ProjectStatus::Berjalan ? $project->closingProblem() : 'Proyek ini sedang tidak berjalan.')) {
                 throw ValidationException::withMessages(['approval' => $problem]);
@@ -243,13 +233,6 @@ class Approval extends Model
         $project->update(['status' => $status]);
         if ($this->new_end_date?->gt($project->end_date)) {
             self::postpone($project, $this->new_end_date, $by);
-        }
-        if ($this->isPlan()) {
-            foreach ($project->tasks()->get()->groupBy('assignee_id') as $id => $tasks) {
-                if ($id !== $project->manager_id) {
-                    Notice::send([$id], $by, 'tugas', "Proyek dimulai: $project->name", "{$tasks->count()} tugas untuk Anda, yang pertama mulai {$tasks->min('start_date')->translatedFormat('j M Y')}", '/tugas', $project);
-                }
-            }
         }
         if ($status === ProjectStatus::Dibatalkan) {
             $project->approvals()->where('status', ApprovalStatus::Menunggu)
