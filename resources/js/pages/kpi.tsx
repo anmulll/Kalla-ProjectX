@@ -130,7 +130,7 @@ export default function Kpi({ targets: official, months, projects: all, decision
                         </PageHeader>
                     </div>
                     <Gauges scores={scores} targets={targets} trial={trial} lens={lens} onPick={pick} projects={projects} decisions={decisions} waiting={waiting} query={filter.value && `?unit=${encodeURIComponent(filter.value)}`} />
-                    <div className={clsx(ROW, 'fit:flex-[1.6]')}>
+                    <div className={clsx(ROW, 'fit:grid-cols-1 fit:flex-[1.6]')}>
                         {projects.length ? (
                             <Track {...view} ref={track} official={official[lens]} onTry={(value) => setTrial(({ [lens]: _, ...rest }) => (value === official[lens] ? rest : { ...rest, [lens]: value }))} onOpen={open} />
                         ) : (
@@ -144,11 +144,11 @@ export default function Kpi({ targets: official, months, projects: all, decision
                 </Screen>
                 {projects.length > 0 && (
                     <Screen title={SECOND}>
-                        <div className={clsx(ROW, 'fit:flex-1')}>
+                        <div className={clsx(ROW, 'fit:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] fit:flex-1')}>
                             <Trend months={months} projects={projects} target={targets.on_time} note={goal('on_time', targets, 'on_time' in trial)} month={month} onMonth={setMonth} />
                             <Causes projects={projects} scoresOf={scoresOf} month={month} months={months} onClear={() => setMonth(null)} />
                         </div>
-                        <div className={clsx(ROW, 'fit:flex-[1.1]')}>
+                        <div className={clsx(ROW, 'fit:grid-cols-1 fit:flex-[1.1]')}>
                             <Breakdown {...view} unit={units[0]} onPick={pick} onOpen={open} />
                         </div>
                     </Screen>
@@ -443,7 +443,7 @@ function Trend({ months, projects, target, note, month, onMonth }: TrendProps) {
     const active = hovered ?? month ?? latest;
     const now = data[active];
     return (
-        <Card className={clsx(WIDE, 'fit:grow-14!')} fill>
+        <Card className={WIDE} fill>
             <h2 className="text-base font-semibold">Tren tugas tepat waktu</h2>
             <p className="mt-1 flex flex-wrap items-baseline gap-x-3">
                 <span className="text-metric font-bold tracking-tight tabular-nums">{show('on_time', now?.value ?? null)}</span>
@@ -548,7 +548,7 @@ function Causes({ projects, scoresOf, month, months, onClear }: CausesProps) {
                     </Button>
                 )
             }
-            className={clsx(WIDE_RIGHT, 'fit:grow-10!')}
+            className={WIDE_RIGHT}
             fill
             footer={
                 list.length > LISTED && (

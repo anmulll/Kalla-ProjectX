@@ -75,7 +75,7 @@ export function Card({ title, note, action, footer, children, className, flush, 
     return (
         <section id={id} className={clsx('rounded-xl border bg-card text-card-foreground fit:flex fit:min-h-0 fit:min-w-0 fit:flex-col', (footer || fill) && 'flex flex-col', className)}>
             {title && (
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-5 pb-4 sm:px-6 fit:gap-y-1 fit:px-5 fit:pt-3 fit:pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-5 pb-4 sm:px-6 fit:min-h-12 fit:gap-y-1 fit:px-5 fit:py-2">
                     <div className="flex flex-wrap items-baseline gap-x-3">
                         <h2 className="text-base font-semibold">{title}</h2>
                         {note && <span className="text-sm text-caption-foreground">{note}</span>}
@@ -92,7 +92,7 @@ export function Card({ title, note, action, footer, children, className, flush, 
 /** Kartu satu angka utama. */
 export function Figure({ label, value, children, className }: { label: string; value: ReactNode; children: ReactNode; className?: string }) {
     return (
-        <section aria-label={label} className={clsx('flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 sm:p-5 fit:gap-2.5 fit:px-5 fit:py-3.5', className)}>
+        <section aria-label={label} className={clsx('flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 sm:p-5 fit:justify-start fit:gap-3 fit:px-5 fit:py-3.5', className)}>
             <div>
                 <h2 className="text-sm font-medium text-caption-foreground">{label}</h2>
                 <p className="mt-1 text-metric font-bold tracking-tight tabular-nums fit:mt-0">{value}</p>

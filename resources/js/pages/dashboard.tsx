@@ -78,13 +78,13 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
                             </span>
                         </PageHeader>
                     </div>
-                    <div className={clsx(ROW, 'fit:shrink-0')}>
+                    <div className={clsx(ROW, 'fit:grid-cols-4 fit:shrink-0')}>
                         <ConditionCard projects={inUnit} value={condition} onChange={setCondition} />
                         <TaskCard projects={projects} />
                         <BudgetCard projects={projects} query={query} />
                         <WaitingCard waiting={waiting.filter(filter.matches)} decides={user!.role === 'kepala_ict'} query={query} />
                     </div>
-                    <div className={clsx(ROW, 'fit:flex-1')}>
+                    <div className={clsx(ROW, 'fit:grid-cols-2 fit:flex-1')}>
                         {projects.length ? (
                             <>
                                 {/* Di xl biasa, tabel yang pendek memakai satu baris penuh. Tabel yang panjang berpasangan dengan grafik tenggat. */}
@@ -108,10 +108,10 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
                 </Screen>
                 {projects.length > 0 && (
                     <Screen title={SECOND}>
-                        <div className={clsx(ROW, 'fit:flex-1')}>
-                            <div className="contents fit:flex fit:min-h-0 fit:grow-15! fit:flex-col fit:gap-3">
+                        <div className={clsx(ROW, 'fit:grid-cols-3 fit:*:first:col-span-2! fit:flex-1')}>
+                            <div className="contents fit:flex fit:min-h-0 fit:flex-col fit:gap-3">
                                 <ProjectTimeline projects={projects} today={today} />
-                                <div className={clsx(ROW, 'fit:flex-1')}>
+                                <div className={clsx(ROW, 'fit:grid-cols-2 fit:flex-1')}>
                                     <Workload people={people.filter((p) => p.projectIds.some((id) => ids.has(id)))} overload={overload} query={query} className={short ? LEFT : RIGHT} />
                                     <Agenda events={filtered ? events.filter((e) => e.project && ids.has(e.project.id)) : events} today={today} />
                                 </div>
@@ -128,12 +128,12 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
 function ConditionCard({ projects, value, onChange }: { projects: Project[]; value: Condition | ''; onChange: (value: Condition | '') => void }) {
     const counts = (Object.keys(CONDITIONS) as Condition[]).map((id) => [id, having(projects, id).length] as const);
     return (
-        <Figure label="Proyek berjalan" value={projects.length} className="col-span-2 md:col-span-6 xl:col-span-1 fit:grow-[1.3]!">
+        <Figure label="Proyek berjalan" value={projects.length} className="col-span-2 md:col-span-6 xl:col-span-1">
             <div className="flex grow flex-col justify-between gap-4">
                 <div aria-hidden className="flex h-2.5 gap-[3px]">
                     {counts.map(([id, n]) => n > 0 && <span key={id} className={clsx('rounded-sm transition-opacity', CONDITIONS[id].fill, value && value !== id && 'opacity-30')} style={{ flexGrow: n }} />)}
                 </div>
-                <div role="group" aria-label="Saring menurut kondisi" className="flex flex-wrap gap-2">
+                <div role="group" aria-label="Saring menurut kondisi" className="flex flex-wrap gap-2 fit:gap-1">
                     {counts.map(([id, n]) => (
                         <Pill key={id} on={value === id} dot={CONDITIONS[id].dot} count={n} disabled={!n && value !== id} onClick={() => onChange(value === id ? '' : id)}>
                             {CONDITIONS[id].label}
@@ -404,7 +404,7 @@ function WeekChart({ weeks, tasks, projects, today }: { weeks: string[]; tasks: 
         <Card
             title="Tenggat tugas"
             note="per minggu, klik batang"
-            className={clsx(WIDE_RIGHT, 'fit:grow-9!')}
+            className={WIDE_RIGHT}
             footer={
                 list.length > LISTED && (
                     <Button variant="ghost" className="-my-2 w-full text-xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>

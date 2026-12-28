@@ -76,8 +76,8 @@ export const WIDE_RIGHT = 'col-span-2 md:col-span-6 xl:col-span-2 xl:col-start-3
 export const FULL = 'col-span-2 md:col-span-6 xl:col-span-4';
 export const RIGHT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-3';
 
-/** Satu baris kartu di dalam Screen. Lebarnya dibagi menurut fit:grow-N! tiap kartu. Di layar kecil pembungkus ini hilang dan kartunya langsung mengikuti GRID. */
-export const ROW = 'contents empty:hidden! fit:flex fit:min-h-0 fit:gap-3 fit:*:basis-0 fit:*:grow';
+/** Satu baris kartu di dalam Screen. Kolomnya ditentukan baris ini, bukan kartunya: baris dalam satu Screen memakai pembagian yang sama supaya tepi kartunya sejajar. Di layar kecil pembungkus ini hilang dan kartunya langsung mengikuti GRID. */
+export const ROW = 'contents empty:hidden! fit:grid fit:auto-rows-[minmax(0,1fr)] fit:min-h-0 fit:gap-3 fit:*:col-auto! fit:*:row-auto! fit:*:only:col-span-full!';
 
 /** Halaman dua layar: isinya dua Screen. */
 export const Board = ({ children }: { children: ReactNode }) => (

@@ -106,7 +106,7 @@ export default function ProjectPage({
                             </p>
                         </PageHeader>
                     </div>
-                    <div className={clsx(ROW, 'fit:shrink-0')}>
+                    <div className={clsx(ROW, 'fit:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] fit:shrink-0')}>
                         <StateCard
                             project={project}
                             tasks={tasks}
@@ -118,19 +118,19 @@ export default function ProjectPage({
                             highRisks={openRisks(risks).filter((r) => r.level === 'tinggi').length}
                             openFeedback={feedback.filter((f) => f.open).length}
                         />
-                        <div className={clsx(FULL, 'grid gap-4 md:grid-cols-3 fit:w-5/12 fit:shrink-0 fit:gap-3')}>
+                        <div className={clsx(FULL, 'grid gap-4 md:grid-cols-3 fit:gap-3')}>
                             <ProgressCard project={project} />
                             <BudgetCard project={project} />
                             <ScheduleCard project={project} initialEnd={project.initialEnd} today={today} />
                         </div>
                     </div>
-                    <div className={clsx(ROW, 'fit:flex-1')}>
+                    <div className={clsx(ROW, 'fit:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] fit:flex-1')}>
                         {tasks.length > 0 && <PhaseCard project={project} tasks={tasks} today={today} />}
                         {curve.length > 0 && (
                             <Card
                                 title="Kurva-S"
                                 note={project.status === 'berjalan' && curveNote(curve)}
-                                className={clsx(WIDE, 'fit:grow-10!')}
+                                className={WIDE}
                                 fill
                                 action={
                                     <SectionLink project={project} section="timeline">
@@ -142,22 +142,22 @@ export default function ProjectPage({
                             </Card>
                         )}
                     </div>
-                    <div className={clsx(ROW, 'fit:flex-1')}>
+                    <div className={clsx(ROW, 'fit:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] fit:flex-1')}>
                         <TaskCard project={project} tasks={tasks} today={today} />
                         <TeamCard project={project} tasks={tasks} today={today} />
                     </div>
                 </Screen>
                 <Screen title={SECOND}>
-                    <div className={clsx(ROW, 'fit:flex-1')}>
+                    <div className={clsx(ROW, 'fit:grid-cols-3 fit:*:last:col-span-2! fit:flex-1')}>
                         <CostCard project={project} budget={budget} left={tasks.length === 0} onAdd={canRun ? () => setModal('expense') : undefined} />
                         <RiskCard project={project} risks={risks} />
                     </div>
-                    <div className={clsx(ROW, 'fit:flex-1')}>
+                    <div className={clsx(ROW, 'fit:grid-cols-3 fit:flex-1')}>
                         <MeetingCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setModal('meeting') : undefined} />
                         <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />
                         <DocumentCard project={project} documents={documents} />
                     </div>
-                    <div className={clsx(ROW, 'fit:flex-1')}>
+                    <div className={clsx(ROW, 'fit:grid-cols-3 fit:*:last:col-span-2! fit:flex-1')}>
                         {repo !== undefined && <GithubCard project={project} repo={repo} github={github} canLink={!!canLinkRepo} today={today} />}
                         <Card
                             title="Riwayat"
@@ -399,7 +399,7 @@ function PhaseCard({ project, tasks, today }: { project: Project; tasks: Task[];
     return (
         <Card
             title="Timeline"
-            className={clsx(WIDE, 'fit:grow-14!')}
+            className={WIDE}
             note="per tahap"
             action={
                 <SectionLink project={project} section="timeline">
@@ -421,7 +421,7 @@ function TaskCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
     return (
         <Card
             title="Tugas"
-            className={clsx(WIDE, 'fit:grow-14!')}
+            className={WIDE}
             note={open.length > 0 && `${open.length} belum selesai`}
             flush
             action={
@@ -495,7 +495,7 @@ function TeamCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
     return (
         <Card
             title="Tim"
-            className={clsx(RIGHT, 'fit:grow-10!')}
+            className={RIGHT}
             note={`${project.team.length} orang`}
             flush
             action={
@@ -563,7 +563,7 @@ function CostCard({ project, budget, left, onAdd }: { project: Project; budget: 
     return (
         <Card
             title="Rincian anggaran"
-            className={clsx(left ? LEFT : RIGHT, 'fit:grow-9!')}
+            className={left ? LEFT : RIGHT}
             footer={onAdd && <Button onClick={onAdd}>Catat pengeluaran</Button>}
             flush
             action={
@@ -582,7 +582,7 @@ function RiskCard({ project, risks }: { project: Project; risks: Risk[] }) {
     return (
         <Card
             title="Risiko"
-            className={clsx(FULL, 'fit:grow-15!')}
+            className={FULL}
             note={open.length > 0 && `${open.length} terbuka`}
             flush
             action={
