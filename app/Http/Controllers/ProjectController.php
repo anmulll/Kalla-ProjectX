@@ -127,9 +127,6 @@ class ProjectController extends Controller
             'pausedAt' => $project->status === ProjectStatus::Ditunda ? $project->approvals()->where(['type' => ApprovalType::Status, 'status' => ApprovalStatus::Disetujui, 'new_value' => 'ditunda'])->latest('id')->first()?->decided_at->toDateString() : null,
             'canAnswer' => $answers,
             'nextStatuses' => $user->can('changeStatus', $project) ? array_column($project->status->next(), 'value') : [],
-            'canSaveTemplate' => $user->can('saveTemplate', $project),
-            // Untuk mengisi proyek yang sudah disetujui tetapi masih kosong. Draf hanya diisi dari PRD.
-            'templates' => $tasks->isEmpty() && $manage && ! $project->isDraft() ? Present::templates($user) : [],
             'canAssignManager' => $user->can('assignManager', $project),
             'managers' => self::managersOf($user),
             'units' => self::units(),

@@ -12,7 +12,6 @@ use App\Models\CalendarEvent;
 use App\Models\Expense;
 use App\Models\Notice;
 use App\Models\Project;
-use App\Models\ProjectTemplate;
 use App\Models\Task;
 use App\Models\TaskFile;
 use App\Models\TaskLog;
@@ -281,7 +280,6 @@ class DemoData
             Notice::query()->delete();
             CalendarEvent::query()->delete();
             Project::query()->delete();
-            ProjectTemplate::whereNotNull('created_by')->delete();
             // Orang yang tidak lagi menjadi contoh. Akun yang ditambahkan sendiri memakai alamat lain.
             User::where('email', 'like', '%@projectx.test')->whereNotIn('email', self::emails())->delete();
             self::accounts(renew: false);
@@ -326,8 +324,6 @@ class DemoData
         self::costs($projects);
         History::rebuild();
         self::risks($projects, $people);
-        // Contoh template yang disimpan dari proyek yang sudah pernah dijalankan.
-        ProjectTemplate::fromProject($projects['Sistem Gudang Terpadu'], $projects['Sistem Gudang Terpadu']->manager, 'Sistem operasional unit', 'Disusun dari Sistem Gudang Terpadu, termasuk pemasangan perangkat di lokasi.');
         self::recentChanges();
     }
 

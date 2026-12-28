@@ -68,20 +68,6 @@ export type Project = {
 
 export type Unit = { id: number; name: string };
 
-/** creator null: template bawaan. start dan end: hari sejak proyek dimulai. */
-export type ProjectTemplate = {
-    id: number;
-    name: string;
-    description: string | null;
-    creator: string | null;
-    days: number;
-    tasks: number;
-    phases: { name: string; tasks: string[]; start: number; end: number }[];
-    costs: { category: string; percent: number }[];
-    risks: string[];
-    canDelete: boolean;
-};
-
 export type TaskStatus = 'belum' | 'berjalan' | 'terhambat' | 'selesai';
 
 /** Tugas lain yang bisa ditunggu. */

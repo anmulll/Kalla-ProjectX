@@ -1,13 +1,13 @@
 import { Head, Link, usePage, useRemember } from '@inertiajs/react';
 import clsx from 'clsx';
-import { Banknote, CalendarClock, FileSpreadsheet, FolderKanban, LayoutGrid, LayoutTemplate, ListChecks, Plus, Rows3, Search, SearchX, Users, type LucideIcon } from 'lucide-react';
+import { Banknote, CalendarClock, FileSpreadsheet, FolderKanban, LayoutGrid, ListChecks, Plus, Rows3, Search, SearchX, Users, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { date, daysBetween, dueIn, rupiahShort, time } from '../format';
 import { sectionUrl, TaskLink } from '../project-parts';
 import { ProposeModal } from '../propose-modal';
 import { TaskStatusControl } from '../task-status';
 import type { Person, Project, SharedProps, Task, Unit } from '../types';
-import { AvatarStack, Badge, Button, buttonClass, Card, Empty, LinkButton, PageHeader, Pill, projectState, StepBar, StepLegend, teamLabel } from '../ui';
+import { AvatarStack, Badge, Button, buttonClass, Card, Empty, PageHeader, Pill, projectState, StepBar, StepLegend, teamLabel } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 /** next: tiga tugas terbuka dengan tenggat terdekat. waiting: pengajuan yang menunggu keputusan. openFeedback: feedback yang belum dijawab manajer. */
@@ -57,9 +57,6 @@ export default function Projects({ projects, managers, units }: { projects: List
                         )}
                         {props.user!.canPropose && (
                             <>
-                                <LinkButton href="/proyek/template">
-                                    <LayoutTemplate /> Template
-                                </LinkButton>
                                 <Button variant="primary" onClick={() => setProposing(true)}>
                                     <Plus /> {props.user!.role === 'kepala_ict' ? 'Buat proyek' : 'Ajukan proyek'}
                                 </Button>

@@ -1,6 +1,5 @@
 <?php
 
-use App\Support\StandardTemplates;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +31,6 @@ return new class extends Migration
         });
         Schema::table('project_templates', fn (Blueprint $table) => $table->dropConstrainedForeignId('unit_id'));
         DB::table('project_templates')->whereNull('created_by')->delete();
-        StandardTemplates::install();
     }
 
     // Peran dan unit lama tidak disimpan, jadi kembali ke sebelumnya hanya lewat cadangan database.

@@ -11,7 +11,6 @@ import { GithubCard } from '../github';
 import { EventModal } from '../event-modal';
 import { DocumentItem, FeedbackItem, FULL, GRID, isBehind, isLate, LEFT, LogItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, sectionUrl, TaskLink, tomorrow, WIDE, type Document, type Feedback, type ProjectProps, taskUrl } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
-import { ApplyTemplateModal } from '../templates';
 import { Timeline, type Bar } from '../timeline';
 import { byUrgency, NoRisks, openRisks, RiskItem } from '../risks';
 import type { CalendarEvent, Closing, Person, Project, ProjectBudget, Risk, SharedProps, Task } from '../types';
@@ -44,13 +43,12 @@ export default function ProjectPage({
     canAssignManager,
     managers,
     units,
-    templates,
     repo,
     canLinkRepo,
     github,
 }: ProjectProps) {
     const { today } = usePage<SharedProps>().props;
-    const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'manager' | 'template' | 'close' | 'start' | null>(null);
+    const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'manager' | 'close' | 'start' | null>(null);
     const close = () => setModal(null);
     const allDone = tasks.length > 0 && tasks.every((t) => t.status === 'selesai');
 
@@ -131,7 +129,7 @@ export default function ProjectPage({
                     </Card>
                 )}
                 <CostCard project={project} budget={budget} left={tasks.length === 0} onAdd={canRun ? () => setModal('expense') : undefined} />
-                <TaskCard project={project} tasks={tasks} today={today} onTemplate={canManage && templates.length ? () => setModal('template') : undefined} />
+                <TaskCard project={project} tasks={tasks} today={today} />
                 <TeamCard project={project} tasks={tasks} today={today} />
                 <RiskCard project={project} risks={risks} />
                 <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />
@@ -164,7 +162,6 @@ export default function ProjectPage({
             {modal === 'start' && <StartModal project={project} tasks={tasks} risks={risks} budget={budget} today={today} onClose={close} />}
             {modal === 'close' && closing && <CloseModal project={project} closing={closing} onClose={close} />}
             {modal === 'manager' && <ManagerModal project={project} managers={managers} onClose={close} />}
-            {modal === 'template' && <ApplyTemplateModal project={project} templates={templates} onClose={close} />}
             {modal === 'expense' && <ExpenseModal project={project} categories={budget.categories} today={today} onClose={close} />}
             {modal === 'meeting' && <EventModal project={project} people={people} on={tomorrow(today)} onClose={close} />}
         </>
@@ -388,7 +385,7 @@ function PhaseCard({ project, tasks, today }: { project: Project; tasks: Task[];
 
 const SHOWN = 5;
 
-function TaskCard({ project, tasks, today, onTemplate }: { project: Project; tasks: Task[]; today: string; onTemplate?: () => void }) {
+function TaskCard({ project, tasks, today }: { project: Project; tasks: Task[]; today: string }) {
     // Yang lewat tenggat, lalu terhambat, lalu berjalan, lalu belum mulai.
     const rank = (t: Task) => (isLate(t, today) || isBehind(t, today) ? 0 : ['terhambat', 'berjalan', 'belum'].indexOf(t.status) + 1);
     const open = tasks.filter((t) => t.status !== 'selesai').sort((a, b) => rank(a) - rank(b) || a.due.localeCompare(b.due));
@@ -423,7 +420,7 @@ function TaskCard({ project, tasks, today, onTemplate }: { project: Project; tas
             ) : tasks.length ? (
                 <Empty icon={CheckCircle2} title="Semua tugas sudah selesai" />
             ) : (
-                <NoTasks status={project.status} onTemplate={onTemplate} />
+                <NoTasks status={project.status} />
             )}
         </Card>
     );

@@ -6,7 +6,7 @@ import { fileIcon } from './files';
 import type { GithubActivity } from './github';
 import { date, dateTime, dayNumber, daysBetween, dueIn, fileSize, fromDayNumber, longDate, shortDate, time } from './format';
 import type { CurvePoint } from './curve';
-import type { Approval, CalendarEvent, Closing, Delay, Person, Project, ProjectBudget, Log, ProjectLog, ProjectTemplate, Risk, Task, Unit } from './types';
+import type { Approval, CalendarEvent, Closing, Delay, Person, Project, ProjectBudget, Log, ProjectLog, Risk, Task, Unit } from './types';
 import { Avatar, Badge, Button, Empty, Field, FormActions, Modal } from './ui';
 
 export type Document = { id: number; name: string; kind: string; url: string; mime: string | null; size: number | null; adder: string; at: string };
@@ -45,8 +45,6 @@ export type ProjectProps = {
     canAnswer: boolean;
     nextStatuses: Project['status'][];
     canAssignManager: boolean;
-    canSaveTemplate: boolean;
-    templates: ProjectTemplate[];
     managers: Person[];
     units: Unit[];
 };
@@ -135,15 +133,10 @@ export function NavPill({ href, active, children }: { href: string; active?: boo
     );
 }
 
-/** template: nama template yang dipilih saat mengajukan. onTemplate: hanya ada bila proyek boleh diisi dari template sekarang. */
-export function NoTasks({ status, onTemplate }: { status: Project['status']; onTemplate?: () => void }) {
+export function NoTasks({ status }: { status: Project['status'] }) {
     return (
-        <Empty icon={ListChecks} title="Belum ada tugas" action={onTemplate && <Button onClick={onTemplate}>Pakai template</Button>}>
-            {status === 'diajukan'
-                ? 'Tugas bisa ditambahkan setelah Kepala ICT menyetujui proyek ini.'
-                : onTemplate
-                  ? 'Tambahkan satu per satu, impor dari Excel, atau mulai dari template.'
-                  : 'Tugas yang ditambahkan manajer proyek akan muncul di sini.'}
+        <Empty icon={ListChecks} title="Belum ada tugas">
+            {status === 'diajukan' ? 'Tugas bisa ditambahkan setelah Kepala ICT menyetujui proyek ini.' : 'Tugas yang ditambahkan manajer proyek akan muncul di sini.'}
         </Empty>
     );
 }

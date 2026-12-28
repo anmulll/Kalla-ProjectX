@@ -1,6 +1,5 @@
 <?php
 
-use App\Support\StandardTemplates;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +19,6 @@ return new class extends Migration
             $table->json('content');
             $table->timestamps();
         });
-        StandardTemplates::install();
 
         Schema::table('projects', fn (Blueprint $table) => $table->foreignId('template_id')->nullable()->constrained('project_templates')->nullOnDelete());
 

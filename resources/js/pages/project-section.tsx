@@ -15,7 +15,6 @@ import { DocumentItem, FeedbackItem, isCurrent, isLate, LogItem, MeetingItem, me
 import { byUrgency, cellOf, NoRisks, openRisks, RiskItem, RiskMap, RiskModal, type RiskCell } from '../risks';
 import { TaskModal } from '../task-modal';
 import { TaskStatusControl } from '../task-status';
-import { ApplyTemplateModal, SaveTemplateModal } from '../templates';
 import { Timeline, type Bar } from '../timeline';
 import type { CalendarEvent, Delay, Expense, Member, Person, Project, ProjectBudget, ProjectLog, Risk, SharedProps, Task } from '../types';
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, PageHeader, Pill, StepBar, StepLegend, taskStates } from '../ui';
@@ -42,11 +41,9 @@ export default function ProjectSection({
     canManage,
     canRun,
     canAnswer,
-    canSaveTemplate,
-    templates,
 }: ProjectProps & { section: Section }) {
     const { today } = usePage<SharedProps>().props;
-    const [modal, setModal] = useState<'task' | 'document' | 'import' | 'save' | 'template' | Task | null>(null);
+    const [modal, setModal] = useState<'task' | 'document' | 'import' | Task | null>(null);
     const [meeting, setMeeting] = useState<string | CalendarEvent | null>(null);
     const close = () => setModal(null);
     const addTask = canManage && (
@@ -54,7 +51,7 @@ export default function ProjectSection({
             <Plus /> Tambah tugas
         </Button>
     );
-    const noTasks = <NoTasks status={project.status} onTemplate={canManage && templates.length ? () => setModal('template') : undefined} />;
+    const noTasks = <NoTasks status={project.status} />;
     const sections: Record<Section, [string, number?]> = {
         timeline: ['Timeline'],
         tugas: ['Tugas', tasks.length],
@@ -118,7 +115,6 @@ export default function ProjectSection({
                         onEdit={setModal}
                         action={
                             <div className="flex flex-wrap gap-2">
-                                {canSaveTemplate && <Button onClick={() => setModal('save')}>Simpan sebagai template</Button>}
                                 {canManage && (
                                     <Button onClick={() => setModal('import')}>
                                         <FileSpreadsheet /> Impor Excel
@@ -142,8 +138,6 @@ export default function ProjectSection({
             {meeting && <EventModal project={project} people={people} on={meeting} onClose={() => setMeeting(null)} />}
             {modal === 'document' && <DocumentModal url={`/proyek/${project.id}/dokumen`} kinds={kinds} onClose={close} />}
             {modal === 'import' && <ImportModal projectId={project.id} what="tugas" onClose={close} />}
-            {modal === 'save' && <SaveTemplateModal project={project} onClose={close} />}
-            {modal === 'template' && <ApplyTemplateModal project={project} templates={templates} onClose={close} />}
             {modal === 'task' && <TaskModal project={project} members={project.team} phases={phasesOf(tasks)} others={tasks} onClose={close} />}
             {modal && typeof modal === 'object' && <TaskModal project={project} members={project.team} phases={phasesOf(tasks)} others={tasks} task={modal} onClose={close} />}
         </>

@@ -24,7 +24,6 @@ use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TaskDocumentController;
 use App\Http\Controllers\TaskFileController;
 use App\Http\Controllers\TaskNoteController;
-use App\Http\Controllers\TemplateController;
 use App\Http\Controllers\UnitController;
 use App\Http\Middleware\EnsureAccountReady;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -71,8 +70,6 @@ Route::middleware(['auth', EnsureAccountReady::class, TrackChanges::class])->gro
     Route::get('/kinerja', KpiController::class);
     Route::get('/proyek', [ProjectController::class, 'index']);
     Route::post('/proyek', [ProjectController::class, 'store']);
-    Route::get('/proyek/template', [TemplateController::class, 'index']);
-    Route::delete('/proyek/template/{template}', [TemplateController::class, 'destroy']);
     Route::get('/proyek/templat-prd', [DraftController::class, 'template']);
     Route::get('/proyek/ekspor', [ExcelController::class, 'projects']);
     Route::get('/cari', SearchController::class);
@@ -134,8 +131,6 @@ Route::middleware(['auth', EnsureAccountReady::class, TrackChanges::class])->gro
         Route::post('/risiko', [RiskController::class, 'store']);
         Route::patch('/risiko/{risk}', [RiskController::class, 'update']);
         Route::delete('/risiko/{risk}', [RiskController::class, 'destroy']);
-        Route::post('/template', [TemplateController::class, 'store']);
-        Route::post('/pakai-template', [TemplateController::class, 'apply']);
         Route::get('/ekspor', [ExcelController::class, 'project']);
         Route::get('/impor/{kind}', [ExcelController::class, 'blank'])->where('kind', 'pengeluaran');
         Route::post('/impor/pengeluaran', [ExcelController::class, 'expenses']);

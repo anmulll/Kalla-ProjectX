@@ -59,11 +59,6 @@ class ProjectPolicy
         return $user->role === Role::KepalaIct;
     }
 
-    public function saveTemplate(User $user, Project $project): bool
-    {
-        return ($project->isManagedBy($user) || $this->assignManager($user, $project)) && $project->tasks()->exists();
-    }
-
     public function answerFeedback(User $user, Project $project): bool
     {
         return $project->isManagedBy($user);
