@@ -238,7 +238,6 @@ function Panel({ title, note, children }: { title: string; note: string; childre
 
 function Decision({ approval: a, running }: { approval: Approval; running: Running[] }) {
     const [rejecting, setRejecting] = useState(false);
-    const form = useForm({ approve: true, note: '' });
     const { today } = usePage<SharedProps>().props;
     const waited = daysBetween(a.requestedAt, today);
     const facts: [string, string][] =
@@ -278,7 +277,6 @@ function Decision({ approval: a, running }: { approval: Approval; running: Runni
                   ['Realisasi', `${rupiahShort(a.spent)}, ${Math.round((a.spent / a.budget) * 100)}% anggaran`],
                   ['Progres', a.tasks ? `${a.progress}%, ${a.done} dari ${a.tasks} tugas` : 'Belum ada tugas'],
               ];
-    const error = Object.values(form.errors)[0];
     return (
         <Card>
             <div className="flex flex-wrap items-start justify-between gap-4">
@@ -296,12 +294,20 @@ function Decision({ approval: a, running }: { approval: Approval; running: Runni
                     </div>
                 </div>
                 <div className="flex gap-2">
-                    <Button onClick={() => setRejecting(true)} disabled={form.processing}>
+                    <Button onClick={() => setRejecting(true)}>
                         <X /> Tolak
                     </Button>
-                    <Button variant="primary" disabled={form.processing} onClick={() => form.post(`/persetujuan/${a.id}`, { preserveScroll: true })}>
+                    <ConfirmButton
+                        variant="primary"
+                        method="post"
+                        url={`/persetujuan/${a.id}`}
+                        data={{ approve: true }}
+                        title="Setujui pengajuan?"
+                        body={`${typeName(a)} untuk "${a.project}" langsung berlaku dan manajernya dikabari. Keputusan ini tidak bisa diubah.`}
+                        confirm="Setujui"
+                    >
                         <Check /> Setujui
-                    </Button>
+                    </ConfirmButton>
                 </div>
             </div>
             <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -336,11 +342,6 @@ function Decision({ approval: a, running }: { approval: Approval; running: Runni
                 </div>
                 <Impact a={a} running={running} today={today} />
             </div>
-            {error && !rejecting && (
-                <p role="alert" className="mt-3 text-destructive-text">
-                    {error}
-                </p>
-            )}
             {rejecting && <RejectModal id={a.id} project={a.project} onClose={() => setRejecting(false)} />}
         </Card>
     );

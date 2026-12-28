@@ -135,7 +135,6 @@ class Approval extends Model
         if ($step === 'setujui' || $step === 'tolak') {
             // Tenggat dan status baru juga menyangkut seluruh tim.
             $team = $step === 'setujui' && in_array($this->type, [ApprovalType::Jadwal, ApprovalType::Status], true) ? $project->members->modelKeys() : [];
-            // Proyek buatan Kepala ICT disetujui saat dibuat, jadi bagi manajernya kabar itu berarti penugasan.
             $title = ucfirst($name).($step === 'setujui' ? ' disetujui' : ' ditolak');
             $send([$this->requested_by, $project->manager_id, ...$heads, ...$team], $title, "/proyek/$project->id");
         }

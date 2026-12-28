@@ -80,7 +80,7 @@ class ProjectController extends Controller
 
         return Inertia::render($section ? 'project-section' : 'project', [
             'section' => $section,
-            'project' => Present::project($project) + ['description' => $project->description, 'managerId' => $project->manager_id, 'unitId' => $project->unit_id,
+            'project' => Present::project($project) + ['description' => $project->description, 'managerId' => $project->manager_id,
                 'initialEnd' => $project->initial_end_date->toDateString()],
             'startProblem' => $project->status === ProjectStatus::Persiapan ? $project->startingProblem() : null,
             'closing' => $user->can('run', $project) ? $project->closing() : null,
@@ -130,7 +130,6 @@ class ProjectController extends Controller
             'nextStatuses' => $user->can('changeStatus', $project) ? array_column($project->status->next(), 'value') : [],
             'canAssignManager' => $user->can('assignManager', $project),
             'managers' => self::managersOf($user),
-            'units' => self::units(),
             // Hanya orang ICT. Pengguna tidak menerima apa pun tentang repo.
             ...$section === null && $user->role !== Role::Pengguna ? [
                 'repo' => $project->github_repo,

@@ -8,7 +8,7 @@ use DOMXPath;
 use ZipArchive;
 
 /**
- * Membaca PRD yang mengikuti templat: baris "Label: isi" dan satu tabel tugas.
+ * Membaca PRD yang mengikuti templat: baris "Label: isi" atau tabel dua kolom, dan satu tabel tugas.
  * shortcut: aturan tetap tanpa AI, teks bebas tidak dibaca. Ganti isi read() bila sudah memakai model.
  */
 class Prd
@@ -24,30 +24,38 @@ class Prd
         $found = ['name' => null, 'description' => null, 'start_date' => null, 'end_date' => null, 'budget' => null, 'tasks' => []];
         $labels = ['nama proyek' => 'name', 'ringkasan' => 'description', 'tanggal mulai' => 'start_date', 'tanggal selesai' => 'end_date', 'anggaran' => 'budget'];
         $header = null;
+        $phase = 'Umum';
 
         foreach ($lines as $line) {
             $line = trim($line);
             if (str_contains($line, '|')) {
                 $cells = array_map('trim', explode('|', trim($line, '|')));
-                if ($header === null) {
+                // Isian proyek boleh juga berupa tabel dua kolom.
+                if ($header === null && isset($cells[1], $labels[$label = mb_strtolower(rtrim($cells[0], ': '))])) {
+                    $line = "$label: $cells[1]";
+                } elseif ($header === null) {
                     $names = array_map('mb_strtolower', $cells);
                     $header = in_array('tahap', $names, true) && in_array('tugas', $names, true) ? $names : null;
 
                     continue;
                 }
-                $row = array_combine($header, array_slice(array_pad($cells, count($header), ''), 0, count($header)));
-                if ($row['tugas'] === '' || trim($row['tugas'], '-: ') === '' || count($found['tasks']) >= 100) {
+                if ($header !== null) {
+                    $row = array_combine($header, array_slice(array_pad($cells, count($header), ''), 0, count($header)));
+                    // Sel tahap yang digabung hanya terisi di baris pertamanya.
+                    $phase = $row['tahap'] === '' ? $phase : mb_substr($row['tahap'], 0, 60);
+                    if ($row['tugas'] === '' || trim($row['tugas'], '-: ') === '' || count($found['tasks']) >= 100) {
+                        continue;
+                    }
+                    $role = $row['peran'] ?? '';
+                    $found['tasks'][] = [
+                        'phase' => $phase,
+                        'title' => mb_substr($row['tugas'], 0, 255),
+                        'description' => mb_substr(trim(($row['uraian'] ?? '').($role === '' ? '' : "\n\nPeran: $role")), 0, 2000) ?: null,
+                        'days' => min(365, max(1, (int) ($row['hari'] ?? 0) ?: 5)),
+                    ];
+
                     continue;
                 }
-                $role = $row['peran'] ?? '';
-                $found['tasks'][] = [
-                    'phase' => mb_substr($row['tahap'] ?: 'Umum', 0, 60),
-                    'title' => mb_substr($row['tugas'], 0, 255),
-                    'description' => mb_substr(trim(($row['uraian'] ?? '').($role === '' ? '' : "\n\nPeran: $role")), 0, 2000) ?: null,
-                    'days' => min(365, max(1, (int) ($row['hari'] ?? 0) ?: 5)),
-                ];
-
-                continue;
             }
             $header = null;
             [$label, $value] = array_map('trim', array_pad(explode(':', $line, 2), 2, ''));

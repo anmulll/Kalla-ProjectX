@@ -419,9 +419,10 @@ export function ConfirmButton({
     confirm,
     method = 'delete',
     url,
+    data = {},
     errorKey,
     ...button
-}: Omit<ComponentProps<typeof Button>, 'title' | 'onClick'> & { title: string; body: string; confirm: string; method?: 'delete' | 'post'; url: string; errorKey?: string }) {
+}: Omit<ComponentProps<typeof Button>, 'title' | 'onClick'> & { title: string; body: string; confirm: string; method?: 'delete' | 'post'; url: string; data?: Record<string, boolean>; errorKey?: string }) {
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
@@ -430,11 +431,17 @@ export function ConfirmButton({
         setError(undefined);
     };
     const run = () =>
-        router[method](
-            url,
-            {},
-            { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: close, onError: (errors) => setError((errorKey && errors[errorKey]) || Object.values(errors)[0]) },
-        );
+        router.visit(url, {
+            method,
+            data,
+            preserveScroll: true,
+            // Sama dengan router.post dan router.delete: isian lain di halaman tidak hilang.
+            preserveState: true,
+            onStart: () => setBusy(true),
+            onFinish: () => setBusy(false),
+            onSuccess: close,
+            onError: (errors) => setError((errorKey && errors[errorKey]) || Object.values(errors)[0]),
+        });
     return (
         <>
             <Button {...button} onClick={() => setOpen(true)} />

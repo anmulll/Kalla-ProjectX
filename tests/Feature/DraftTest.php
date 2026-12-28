@@ -94,6 +94,18 @@ class DraftTest extends TestCase
         $this->actingAs($this->user(Role::KepalaIct))->get('/persetujuan')->assertInertia(fn (Page $page) => $page->where('approvals.0.proposal.people', 2)->has('approvals.0.proposal.documents', 1));
     }
 
+    public function test_a_prd_with_a_details_table_and_merged_phases_is_read(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'prd');
+        Prd::write($path, [
+            [['Nama proyek', 'Portal'], ['Tanggal mulai:', '4 Januari 2027'], ['Anggaran', 'Rp 5.000.000']],
+            [Prd::COLUMNS, ['Analisis', 'Wawancara', '', 'Analis', '5'], ['', 'Observasi', '', '', '3'], ['Uji', 'Uji fungsi', '', '', '2']],
+        ]);
+        $found = Prd::read($path);
+        $this->assertSame(['Portal', '2027-01-04', 5_000_000], [$found['name'], $found['start_date'], $found['budget']]);
+        $this->assertSame(['Analisis', 'Analisis', 'Uji'], array_column($found['tasks'], 'phase'));
+    }
+
     public function test_tasks_follow_the_draft_schedule_or_stop_the_proposal(): void
     {
         $project = $this->draft();

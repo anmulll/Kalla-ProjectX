@@ -6,7 +6,7 @@ import { fileIcon } from './files';
 import type { GithubActivity } from './github';
 import { date, dateTime, dayNumber, daysBetween, dueIn, fileSize, fromDayNumber, longDate, shortDate, time } from './format';
 import type { CurvePoint } from './curve';
-import type { Approval, CalendarEvent, Closing, Delay, Person, Project, ProjectBudget, Log, ProjectLog, Risk, Task, Unit } from './types';
+import type { Approval, CalendarEvent, Closing, Delay, Person, Project, ProjectBudget, Log, ProjectLog, Risk, Task } from './types';
 import { Avatar, Badge, Button, ConfirmButton, Empty, Field, FormActions, Modal } from './ui';
 
 export type Document = { id: number; name: string; kind: string; url: string; mime: string | null; size: number | null; adder: string; at: string };
@@ -18,7 +18,7 @@ export type ProjectProps = {
     repo?: string | null;
     canLinkRepo?: boolean;
     github?: GithubActivity | null;
-    project: Project & { description: string | null; managerId: number; unitId: number | null; initialEnd: string };
+    project: Project & { description: string | null; managerId: number; initialEnd: string };
     /** null bila bukan manajernya. */
     closing: Closing | null;
     /** Yang masih kurang sebelum proyek dalam persiapan bisa dimulai. */
@@ -48,7 +48,6 @@ export type ProjectProps = {
     nextStatuses: Project['status'][];
     canAssignManager: boolean;
     managers: Person[];
-    units: Unit[];
 };
 
 export const phasesOf = (tasks: Task[]) => [...new Set(tasks.map((t) => t.phase))];

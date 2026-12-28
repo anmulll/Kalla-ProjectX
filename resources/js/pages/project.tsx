@@ -43,7 +43,6 @@ export default function ProjectPage({
     nextStatuses,
     canAssignManager,
     managers,
-    units,
     repo,
     canLinkRepo,
     github,

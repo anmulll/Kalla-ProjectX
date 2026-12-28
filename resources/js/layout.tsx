@@ -16,6 +16,8 @@ const NAV: [string, string, LucideIcon][] = [
     ['/persetujuan', 'Persetujuan', ClipboardCheck],
     ['/notifikasi', 'Notifikasi', Bell],
 ];
+/** Jarang dibutuhkan orang di luar ICT. Halamannya tetap terbuka lewat tautan di Ringkasan dan halaman proyek. */
+const ICT_ONLY = ['/tugas', '/persetujuan'];
 const ACCOUNTS: (typeof NAV)[number] = ['/akun', 'Akun', UserCog];
 
 function Count({ n, label, className }: { n: number; label: string; className: string }) {
@@ -84,7 +86,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                     <Search aria-hidden className="size-[18px] shrink-0" />
                     Cari di semua proyek
                 </Link>
-                {(user.managesAccounts ? [...NAV, ACCOUNTS] : NAV).map(([href, label, Icon]) => {
+                {(user.managesAccounts ? [...NAV, ACCOUNTS] : user.role === 'pengguna' ? NAV.filter(([href]) => !ICT_ONLY.includes(href)) : NAV).map(([href, label, Icon]) => {
                     const active = href === '/' ? path === '/' : path.startsWith(href);
                     return (
                         <Link
