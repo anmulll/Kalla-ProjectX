@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import type { LucideIcon } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { Tip } from './ui';
+import { BarValue, Tip } from './ui';
 
 type Facet<T> = { id: T; label: string; count: number; icon?: LucideIcon };
 
@@ -29,7 +29,7 @@ export function Facets<T extends string>({ label, items, value, onChange }: { la
                             <span className="font-semibold tabular-nums">{count}</span>
                         </span>
                         <span aria-hidden className="mt-1.5 hidden h-1 rounded-full bg-track xl:block">
-                            <span className={clsx('block h-full grow-in rounded-full transition-[width] duration-300', on ? 'bg-primary-icon' : 'bg-chart-3')} style={{ width: `${(count / max) * 100}%` }} />
+                            <span className={clsx('block h-full grow-in rounded-full transition-[width] duration-300', on ? 'bg-primary-icon' : 'bg-chart-1')} style={{ width: `${(count / max) * 100}%` }} />
                         </span>
                     </button>
                 );
@@ -39,7 +39,7 @@ export function Facets<T extends string>({ label, items, value, onChange }: { la
 }
 
 /** shown: nilai yang ditulis di keterangan. now: hari atau bulan ini. */
-export type Column = { id: string; label: string; under?: string; name: string; value: number; shown: string; fill?: string; now?: boolean };
+export type Column = { id: string; label: string; under?: string; name: string; value: number; shown: string; now?: boolean };
 
 /** Batang tegak yang bisa diklik. Yang kosong tetap bisa dipilih kecuali skipEmpty. */
 export function Columns({ label, items, value, onChange, skipEmpty }: { label: string; items: Column[]; value: string | null; onChange: (id: string) => void; skipEmpty?: boolean }) {
@@ -61,14 +61,16 @@ export function Columns({ label, items, value, onChange, skipEmpty }: { label: s
                     >
                         <span className="flex h-28 items-end justify-center border-b border-border-strong px-[14%]">
                             <span
-                                className={clsx('block w-full max-w-12 rise-in rounded-t-sm transition-[height] duration-300 group-hover/tip:brightness-125', c.value ? (c.fill ?? 'bg-chart-3') : 'bg-track', on && 'outline-2 outline-offset-2 outline-foreground', value && !on && 'opacity-60')}
+                                className={clsx('relative block w-full max-w-[34px] rise-in rounded-t-xl transition-[height] duration-300', c.value ? ['border border-b-0', on ? 'bar-active' : 'bar-idle group-hover/tip:bar-active'] : 'bg-track')}
                                 style={{ height: c.value ? `${Math.max(6, (c.value / max) * 100)}%` : '3px' }}
-                            />
+                            >
+                                {on && c.value > 0 && <BarValue>{c.shown}</BarValue>}
+                            </span>
                         </span>
                         <Tip title={c.name} className="-translate-x-(--at)! [&>:last-child]:left-(--at)" style={{ '--at': `${at * 100}%`, left: '50%' } as CSSProperties}>
                             {c.shown}
                         </Tip>
-                        <span className={clsx('mt-1.5 block text-xs leading-4 tabular-nums', on ? 'font-semibold' : c.now ? 'font-semibold text-accent-text' : 'text-caption-foreground')}>{c.label}</span>
+                        <span className={clsx('mt-2.5 block text-xs leading-4 tabular-nums', on ? 'font-semibold text-primary-text' : c.now ? 'font-semibold text-accent-text' : 'text-caption-foreground')}>{c.label}</span>
                         <span className="flex h-4 justify-center text-xs whitespace-nowrap text-caption-foreground">{c.under}</span>
                     </button>
                 );

@@ -116,6 +116,12 @@
     background-image: linear-gradient(color-mix(in srgb, var(--gold-500) 55%, transparent), color-mix(in srgb, var(--gold-500) 6%, transparent));
 }
 
+/* Chart Bar "Pattern" dari KALLA: tepi putus untuk yang belum terjadi. */
+@utility bar-pattern {
+    border: 1px dashed var(--color-primary-icon);
+    background-color: var(--color-primary-soft);
+}
+
 /* Jejak di belakang unit yang belum sampai target. */
 @utility lane-trail {
     background-image: linear-gradient(to right, transparent, color-mix(in srgb, var(--gold-500) 40%, transparent));

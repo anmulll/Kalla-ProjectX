@@ -89,13 +89,50 @@ export function Card({ title, note, action, footer, children, className, flush, 
     );
 }
 
+/** Nilai batang yang disorot, dari Chart Bar KALLA: pil terang berpanah di atasnya. */
+export const BarValue = ({ children }: { children: ReactNode }) => (
+    <span aria-hidden className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2.5 -translate-x-1/2 rounded-lg bg-inverse px-2.5 py-1 text-xs font-bold whitespace-nowrap text-inverse-foreground tabular-nums shadow-card">
+        {children}
+        <span className="absolute top-full left-1/2 -mt-1 size-2 -translate-x-1/2 rotate-45 bg-inverse" />
+    </span>
+);
+
+/** Sparkline KALLA: arah nilai dalam 30 hari, ujungnya bertitik terang. Merah bila turun. */
+export function Sparkline({ values, label }: { values: number[]; label: string }) {
+    const id = useId();
+    if (values.length < 2) return null;
+    const down = values[values.length - 1] < values[0];
+    const low = Math.min(...values);
+    const span = Math.max(...values) - low;
+    const x = (i: number) => 2 + (i * 104) / (values.length - 1);
+    const y = (v: number) => (span ? 38 - ((v - low) / span) * 30 : 23);
+    const line = values.map((v, i) => (i ? `C${(x(i - 1) + x(i)) / 2} ${y(values[i - 1])} ${(x(i - 1) + x(i)) / 2} ${y(v)} ${x(i)} ${y(v)}` : `M${x(0)} ${y(v)}`)).join('');
+    const color = down ? 'var(--color-destructive-text)' : 'var(--color-primary-icon)';
+    const tip = down ? 'var(--color-destructive-text)' : 'var(--color-primary-vivid)';
+    return (
+        <svg role="img" aria-label={label} width="112" height="46" viewBox="0 0 112 46" fill="none" className="ml-auto block h-auto w-full overflow-visible">
+            <title>{label}</title>
+            <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" style={{ stopColor: color, stopOpacity: 0.3 }} />
+                <stop offset="1" style={{ stopColor: color, stopOpacity: 0 }} />
+            </linearGradient>
+            <path d={`${line}L106 44L2 44Z`} fill={`url(#${id})`} />
+            <path d={line} stroke={color} strokeWidth="2.5" strokeLinecap="round" />
+            <circle cx="106" cy={y(values[values.length - 1])} r="3.5" fill={tip} style={{ filter: `drop-shadow(0 0 6px ${tip})` }} />
+        </svg>
+    );
+}
+
 /** Kartu satu angka utama. */
-export function Figure({ label, value, children, className }: { label: string; value: ReactNode; children: ReactNode; className?: string }) {
+export function Figure({ label, value, aside, children, className }: { label: string; value: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
     return (
         <section aria-label={label} className={clsx('flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 sm:p-5 fit:justify-start fit:gap-3 fit:px-5 fit:py-3.5', className)}>
-            <div>
-                <h2 className="text-sm font-medium text-caption-foreground">{label}</h2>
-                <p className="mt-1 text-metric font-bold tracking-tight tabular-nums fit:mt-0">{value}</p>
+            <div className="flex flex-wrap items-end justify-between gap-x-3">
+                <div className="shrink-0">
+                    <h2 className="text-sm font-medium text-caption-foreground">{label}</h2>
+                    <p className="mt-1 text-metric font-bold tracking-tight tabular-nums fit:mt-0">{value}</p>
+                </div>
+                {aside && <div className="max-w-28 min-w-16 flex-1">{aside}</div>}
             </div>
             {children}
         </section>

@@ -30,6 +30,18 @@ class DashboardTest extends TestCase
             ->where('projects.0.planned', 2)->where('projects.0.done', 1)->where('projects.0.tasks', 3));
     }
 
+    public function test_history_holds_five_weekly_points_per_project(): void
+    {
+        $project = $this->project(['start_date' => '2026-10-01', 'end_date' => '2027-06-30']);
+        $this->task($project, ['status' => TaskStatus::Selesai])->forceFill(['updated_at' => '2026-12-10'])->save(['timestamps' => false]);
+        $project->expenses()->create(['spent_on' => '2026-12-20', 'amount' => 500, 'category' => 'Peralatan', 'note' => 'Server', 'user_id' => $project->manager_id]);
+
+        // Titiknya 25 Nov, 2, 9, 16, dan 23 Des.
+        $this->open($this->user(Role::KepalaIct), fn (Page $page) => $page
+            ->where("history.{$project->id}.done", [0, 0, 0, 1, 1])
+            ->where("history.{$project->id}.spent", [0, 0, 0, 0, 500]));
+    }
+
     public function test_tasks_cover_ten_weeks_and_every_problem_outside_them(): void
     {
         $project = $this->project(['start_date' => '2026-10-01', 'end_date' => '2027-06-30']);

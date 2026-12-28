@@ -7,13 +7,13 @@ import { date, dayNumber, daysBetween, fromDayNumber, longDate, rupiahShort, sho
 import { Timeline, type Bar } from '../timeline';
 import { Board, FULL, LEFT, RIGHT, ROW, Screen, taskUrl, WIDE, WIDE_RIGHT } from '../project-parts';
 import type { Approval, CalendarEvent, Condition, Project, SharedProps, Task } from '../types';
-import { Avatar, Badge, Button, buttonClass, Card, Empty, Figure, LinkButton, PageHeader, Pill, Progress, projectState, StepBar, StepLegend, stepStates, Tip } from '../ui';
+import { Avatar, Badge, BarValue, Button, buttonClass, Card, Empty, Figure, LinkButton, PageHeader, Pill, Progress, projectState, Sparkline, StepBar, StepLegend, stepStates, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 type DueTask = Pick<Task, 'id' | 'projectId' | 'title' | 'assigneeId' | 'assignee' | 'due' | 'status' | 'reason'>;
 type Worker = { id: number; name: string; unit: string | null; active: number; projectIds: number[] };
 type Waiting = Pick<Approval, 'type' | 'unit' | 'sector' | 'budget' | 'canDecide'>;
-type Props = { projects: Project[]; weeks: string[]; tasks: DueTask[]; overload: number; people: Worker[]; events: CalendarEvent[]; waiting: Waiting[] };
+type Props = { projects: Project[]; weeks: string[]; tasks: DueTask[]; overload: number; people: Worker[]; events: CalendarEvent[]; waiting: Waiting[]; history: History };
 
 const CONDITIONS: Record<Condition, { label: string; full: string; fill: string; dot: string; icon?: LucideIcon }> = {
     sesuai: { label: 'Sesuai', full: 'Sesuai jadwal', fill: 'bg-primary text-primary-foreground', dot: 'bg-primary-icon' },
@@ -30,7 +30,7 @@ const byTrouble = (a: Project, b: Project) => b.daysLate - a.daysLate || b.block
 
 const SECOND = 'Jadwal dan beban kerja';
 
-export default function Dashboard({ projects: all, weeks, tasks: allTasks, overload, people, events, waiting }: Props) {
+export default function Dashboard({ projects: all, weeks, tasks: allTasks, overload, people, events, waiting, history }: Props) {
     const { user, today } = usePage<SharedProps>().props;
     const filter = useUnitFilter(all);
     const [condition, setCondition] = useRemember<Condition | ''>('', 'kondisi');
@@ -80,8 +80,8 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
                     </div>
                     <div className={clsx(ROW, 'fit:grid-cols-4 fit:shrink-0')}>
                         <ConditionCard projects={inUnit} value={condition} onChange={setCondition} />
-                        <TaskCard projects={projects} />
-                        <BudgetCard projects={projects} query={query} />
+                        <TaskCard projects={projects} history={history} />
+                        <BudgetCard projects={projects} history={history} query={query} />
                         <WaitingCard waiting={waiting.filter(filter.matches)} decides={user!.role === 'kepala_ict'} query={query} />
                     </div>
                     <div className={clsx(ROW, 'fit:grid-cols-2 fit:flex-1')}>
@@ -145,13 +145,23 @@ function ConditionCard({ projects, value, onChange }: { projects: Project[]; val
     );
 }
 
-function TaskCard({ projects }: { projects: Project[] }) {
+/** Riwayat lima minggu tiap proyek, dijumlah menurut proyek yang sedang terlihat. */
+type History = Record<number, { done: number[]; spent: number[] }>;
+const trend = (projects: Project[], history: History, key: 'done' | 'spent', whole: number) =>
+    [0, 1, 2, 3, 4].map((i) => percent(sum(projects, (p) => history[p.id]?.[key][i] ?? 0), whole));
+
+function TaskCard({ projects, history }: { projects: Project[]; history: History }) {
     const total = sum(projects, (p) => p.tasks);
     const done = sum(projects, (p) => p.done);
     const value = percent(done, total);
     const plan = percent(sum(projects, (p) => p.planned), total);
     return (
-        <Figure label="Tugas selesai" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
+        <Figure
+            label="Tugas selesai"
+            value={`${value}%`}
+            className="md:col-span-2 xl:col-span-1"
+            aside={total > 0 && <Sparkline values={trend(projects, history, 'done', total)} label={`Tugas selesai 30 hari terakhir, dari ${trend(projects, history, 'done', total)[0]}% ke ${value}%`} />}
+        >
             <div className="grow text-xs text-caption-foreground tabular-nums">
                 <StepBar steps={projects.flatMap((p) => p.steps)} plan={plan} label="Tugas selesai" className="mb-3" />
                 <p className="text-sm text-balance text-secondary-foreground">
@@ -164,13 +174,18 @@ function TaskCard({ projects }: { projects: Project[] }) {
     );
 }
 
-function BudgetCard({ projects, query }: { projects: Project[]; query: string }) {
+function BudgetCard({ projects, history, query }: { projects: Project[]; history: History; query: string }) {
     const budget = sum(projects, (p) => p.budget);
     const spent = sum(projects, (p) => p.spent);
     const over = projects.filter((p) => p.overBudget).length;
     const value = budgetPercent(spent, budget);
     return (
-        <Figure label="Anggaran terpakai" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
+        <Figure
+            label="Anggaran terpakai"
+            value={`${value}%`}
+            className="md:col-span-2 xl:col-span-1"
+            aside={budget > 0 && <Sparkline values={trend(projects, history, 'spent', budget)} label={`Anggaran terpakai 30 hari terakhir, dari ${trend(projects, history, 'spent', budget)[0]}% ke ${value}%`} />}
+        >
             <div className="grow text-xs text-caption-foreground tabular-nums">
                 <Progress value={value} tone={spent > budget ? 'danger' : 'info'} label="Anggaran terpakai" className="mb-3" />
                 <p className="text-sm text-balance text-secondary-foreground">
@@ -372,7 +387,7 @@ type Due = 'selesai' | 'lewat' | 'akan' | 'terhambat';
 const DUE: Record<Due, { label: string; fill: string; icon: LucideIcon; tone: string }> = {
     selesai: { label: 'Selesai', fill: 'bg-primary', icon: CheckCircle2, tone: 'text-primary-icon' },
     lewat: { label: 'Lewat tenggat', fill: 'bg-destructive', icon: Clock, tone: 'text-destructive-text' },
-    akan: { label: 'Akan datang', fill: 'border border-border-strong bg-linear-to-b from-bar-from to-bar-to', icon: Circle, tone: 'text-caption-foreground' },
+    akan: { label: 'Akan datang', fill: 'bar-pattern', icon: Circle, tone: 'text-caption-foreground' },
     terhambat: { label: 'Terhambat', fill: 'bg-accent', icon: TriangleAlert, tone: 'text-accent-text' },
 };
 const LIST_ORDER: Due[] = ['terhambat', 'lewat', 'akan', 'selesai'];
@@ -424,7 +439,7 @@ function WeekChart({ weeks, tasks, projects, today }: { weeks: string[]; tasks: 
             <div role="group" aria-label="Pilih minggu" className="relative mt-12 grid grid-cols-10 pl-4 fit:mt-7">
                 <div aria-hidden className="absolute inset-x-0 top-0 h-40 border-b fit:h-[clamp(9rem,36vh,20rem)] border-border-strong">
                     {lines.map((n) => (
-                        <span key={n} className="absolute inset-x-0 border-t border-dashed" style={{ bottom: `${(n / max) * 100}%` }}>
+                        <span key={n} className="absolute inset-x-0 border-t border-dashed border-border-faint" style={{ bottom: `${(n / max) * 100}%` }}>
                             <span className="absolute top-0.5 left-0 text-xs text-caption-foreground tabular-nums">{n}</span>
                         </span>
                     ))}
@@ -445,16 +460,17 @@ function WeekChart({ weeks, tasks, projects, today }: { weeks: string[]; tasks: 
                             className="group/tip relative rounded-md"
                         >
                             <span className="flex h-40 items-end justify-center px-[12%] fit:h-[clamp(9rem,36vh,20rem)]">
-                                <span className={clsx('relative flex w-full flex-col-reverse gap-0.5 rounded-t-md transition-[height] duration-300 group-hover/tip:brightness-110', on && 'outline-2 outline-foreground')} style={{ height: `${(w.items.length / max) * 100}%` }}>
-                                    {w.parts.map(([id, n]) => (
-                                        <span key={id} className={clsx('min-h-0 basis-0 rounded-xs last:rounded-t-md', DUE[id].fill)} style={{ flexGrow: n }} />
+                                <span className={clsx('relative flex w-full max-w-[34px] flex-col-reverse gap-0.5 rounded-t-xl transition-[height] duration-300 group-hover/tip:brightness-110', on && 'shadow-glow-bar')} style={{ height: `${(w.items.length / max) * 100}%` }}>
+                                    {w.parts.map(([id, n], part) => (
+                                        <span key={id} className={clsx('min-h-0 basis-0 rounded-xs', part === w.parts.length - 1 && 'rounded-t-xl', DUE[id].fill)} style={{ flexGrow: n }} />
                                     ))}
+                                    {on && <BarValue>{w.items.length} tugas</BarValue>}
                                     <Tip title={w.range} className={clsx(i < 2 && 'translate-x-[-20%]! [&>:last-child]:left-[20%]', i > 7 && 'translate-x-[-80%]! [&>:last-child]:left-[80%]')}>
                                         {detail}
                                     </Tip>
                                 </span>
                             </span>
-                            <span className={clsx('mt-1.5 block text-xs leading-4 tabular-nums', on ? 'font-semibold' : i === now ? 'font-semibold text-accent-text' : 'text-caption-foreground')}>{Number(w.start.slice(8))}</span>
+                            <span className={clsx('mt-2.5 block text-xs leading-4 tabular-nums', on ? 'font-semibold text-primary-text' : i === now ? 'font-semibold text-accent-text' : 'text-caption-foreground')}>{Number(w.start.slice(8))}</span>
                             <span className={clsx('block h-4 text-xs', i === now ? 'text-accent-text' : 'text-caption-foreground')}>{i === now ? 'Kini' : (i === 0 || w.start.slice(5, 7) !== weeks[i - 1].slice(5, 7)) && shortMonth(w.start)}</span>
                         </button>
                     );

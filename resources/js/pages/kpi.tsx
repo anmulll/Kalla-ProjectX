@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom';
 import { monthName, rupiahShort, shortMonth, thousands } from '../format';
 import { Board, FULL, ROW, Screen, WIDE, WIDE_RIGHT } from '../project-parts';
 import type { Project, SharedProps } from '../types';
-import { Badge, Button, Card, Empty, PageHeader, projectState, Tip } from '../ui';
+import { Badge, BarValue, Button, Card, Empty, PageHeader, projectState, Sparkline, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 type Measured = Pick<Project, 'id' | 'name' | 'unit' | 'sector' | 'status' | 'condition' | 'daysLate' | 'done' | 'planned' | 'budget' | 'spent' | 'overBudget'> & { due: number[]; onTime: number[] };
@@ -168,6 +168,11 @@ const valueOf = (row: Row, key: Key) => (key === 'budget' && row.used !== undefi
 type GaugesProps = { scores: Scores; targets: Targets; trial: Partial<Targets>; lens: Key; onPick: (key: Key) => void; projects: Measured[]; decisions: Decision[]; waiting: Decision[]; query: string };
 
 function Gauges({ scores, targets, trial, lens, onPick, projects, decisions, waiting, query }: GaugesProps) {
+    // Bulan tanpa tenggat dilewati, supaya garisnya tidak jatuh ke nol.
+    const monthly = (projects[0]?.due ?? []).flatMap((_, i) => {
+        const due = sum(projects, (p) => p.due[i]);
+        return due ? [percent(sum(projects, (p) => p.onTime[i]), due)!] : [];
+    });
     const now = running(projects);
     const over = now.filter((p) => p.overBudget).length;
     const facts: Record<Key, ReactNode> = {
@@ -216,6 +221,7 @@ function Gauges({ scores, targets, trial, lens, onPick, projects, decisions, wai
                                         <span>{goal(key, targets, key in trial)}</span>
                                     </div>
                                     <p>{facts[key]}</p>
+                                    {key === 'on_time' && <Sparkline values={monthly} label={`Tugas tepat waktu 6 bulan terakhir, dari ${monthly[0]}% ke ${monthly[monthly.length - 1]}%`} />}
                                     {days && waiting.length > 0 && (
                                         <Link href={`/persetujuan${query}`} className="relative z-10 text-primary-text underline-offset-4 hover:underline">
                                             {waiting.length} menunggu, terlama {Math.max(...waiting.map((w) => w.days))} hari
@@ -471,15 +477,10 @@ function Trend({ months, projects, target, note, month, onMonth }: TrendProps) {
                                 className="relative flex h-full items-end justify-center rounded-md"
                             >
                                 <span
-                                    className={clsx('relative w-3/5 max-w-12 rounded-t-lg border border-b-0 transition-[height] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]', low ? (on ? 'bar-gold' : 'bar-gold-idle') : on ? 'bar-active' : 'bar-idle', m.value === null && 'hidden')}
+                                    className={clsx('relative w-3/5 max-w-[34px] rounded-t-xl border border-b-0 transition-[height] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]', low ? (on ? 'bar-gold' : 'bar-gold-idle') : on ? 'bar-active' : 'bar-idle', m.value === null && 'hidden')}
                                     style={{ height: grown ? `${m.value}%` : 0 }}
                                 >
-                                    {on && (
-                                        <span className="absolute bottom-full left-1/2 z-10 mb-2.5 -translate-x-1/2 rounded-md bg-inverse px-2.5 py-1 text-xs font-bold text-inverse-foreground tabular-nums">
-                                            {m.value}%
-                                            <span className="absolute top-full left-1/2 -mt-1 size-2 -translate-x-1/2 rotate-45 bg-inverse" />
-                                        </span>
-                                    )}
+                                    {on && <BarValue>{m.value}%</BarValue>}
                                 </span>
                             </button>
                         );
@@ -487,9 +488,9 @@ function Trend({ months, projects, target, note, month, onMonth }: TrendProps) {
                 </div>
                 <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-foreground/60 transition-[bottom] duration-300" style={{ bottom: `${target}%` }} />
             </div>
-            <div aria-hidden className="mt-2 grid grid-cols-6 text-center text-xs text-caption-foreground tabular-nums">
+            <div aria-hidden className="mt-2.5 grid grid-cols-6 text-center text-xs text-caption-foreground tabular-nums">
                 {data.map((m, i) => (
-                    <span key={m.name} className={clsx(i === active && 'font-semibold text-foreground')}>
+                    <span key={m.name} className={clsx(i === active && ['font-semibold', m.value !== null && m.value < target ? 'text-accent-text' : 'text-primary-text'])}>
                         <span className="block">{shortMonth(m.name)}</span>
                         {show('on_time', m.value)}
                     </span>

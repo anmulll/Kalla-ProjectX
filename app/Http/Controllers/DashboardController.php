@@ -7,8 +7,10 @@ use App\Enums\ProjectStatus;
 use App\Enums\TaskStatus;
 use App\Models\Approval;
 use App\Models\CalendarEvent;
+use App\Models\Expense;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\TaskLog;
 use App\Models\User;
 use App\Support\Present;
 use Illuminate\Http\Request;
@@ -28,7 +30,18 @@ class DashboardController extends Controller
         $monday = today()->startOfWeek();
         $active = Task::activeThisWeek()->whereIn('project_id', $running)->get(['assignee_id', 'project_id'])->groupBy('assignee_id');
 
+        // Sparkline: lima titik mingguan (30 hari terakhir), per proyek supaya saringan unit ikut berlaku.
+        $days = collect(range(4, 0))->map(fn (int $n) => today()->subWeeks($n)->toDateString());
+        $finished = Task::whereIn('project_id', $running)->where('status', TaskStatus::Selesai)->get(['id', 'project_id', 'updated_at']);
+        $closed = TaskLog::finishDates($finished->modelKeys());
+        $expenses = Expense::whereIn('project_id', $running)->get(['project_id', 'spent_on', 'amount']);
+        $history = $projects->mapWithKeys(fn (Project $p) => [$p->id => [
+            'done' => $days->map(fn (string $day) => $finished->where('project_id', $p->id)->filter(fn (Task $t) => substr($closed[$t->id] ?? $t->updated_at, 0, 10) <= $day)->count()),
+            'spent' => $days->map(fn (string $day) => (int) $expenses->where('project_id', $p->id)->filter(fn (Expense $e) => $e->spent_on->toDateString() <= $day)->sum('amount')),
+        ]]);
+
         return Inertia::render('dashboard', [
+            'history' => $history,
             'projects' => $projects->map(Present::project(...)),
             // Grafik mingguan: tiga minggu lalu sampai enam minggu ke depan. Di luar itu hanya tugas yang bermasalah.
             'weeks' => collect(range(-3, 6))->map(fn (int $n) => $monday->copy()->addWeeks($n)->toDateString()),
