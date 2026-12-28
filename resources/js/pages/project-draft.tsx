@@ -61,7 +61,8 @@ export default function ProjectDraft({ project, team, candidates, documents, tas
             </div>
             {returned && (
                 <p role="alert" className="mb-4 rounded-lg bg-warning-soft px-4 py-3 text-warning-soft-foreground">
-                    Dikembalikan {returned.decider}: {returned.note ?? 'tanpa catatan'}. Perbaiki, lalu ajukan lagi.
+                    Dikembalikan {returned.decider}: {returned.note ?? 'tanpa catatan.'}
+                    <span className="block">Perbaiki, lalu ajukan lagi.</span>
                 </p>
             )}
             {!canEdit && <p className="mb-4 rounded-lg bg-secondary px-4 py-3 text-secondary-foreground">Draf ini dilengkapi oleh {project.manager}.</p>}
