@@ -16,6 +16,8 @@ type Props = {
     tasks: DraftTask[];
     units: Unit[];
     canEdit: boolean;
+    /** Hanya terisi untuk Kepala ICT. */
+    managers: Person[];
     returned: { note: string | null; decider: string | null } | null;
 };
 
@@ -27,7 +29,7 @@ const FILES = [
     ['Arsitektur', 'Boleh menyusul sebelum proyek berjalan.', DOCUMENTS],
 ] as const;
 
-export default function ProjectDraft({ project, team, candidates, documents, tasks, units, canEdit, returned }: Props) {
+export default function ProjectDraft({ project, team, candidates, documents, tasks, units, canEdit, managers, returned }: Props) {
     const url = `/proyek/${project.id}`;
     const errors = usePage<SharedProps>().props.errors as Record<string, string>;
     const hasPrd = documents.some((d) => d.kind === 'PRD');
@@ -47,6 +49,15 @@ export default function ProjectDraft({ project, team, candidates, documents, tas
             </PageHeader>
             <div className="mb-4 flex flex-wrap gap-2">
                 <NavPill href="/proyek">Semua proyek</NavPill>
+                {managers.length > 0 && (
+                    <select className="control w-auto" aria-label="Manajer proyek" value={project.managerId} onChange={(e) => router.patch(`${url}/manajer`, { manager_id: e.target.value }, { preserveScroll: true })}>
+                        {managers.map((m) => (
+                            <option key={m.id} value={m.id}>
+                                Manajer: {m.name}
+                            </option>
+                        ))}
+                    </select>
+                )}
             </div>
             {returned && (
                 <p role="alert" className="mb-4 rounded-lg bg-warning-soft px-4 py-3 text-warning-soft-foreground">

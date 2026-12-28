@@ -143,7 +143,7 @@ class Approval extends Model
             // Tenggat dan status baru juga menyangkut seluruh tim. Saat proyek dimulai, tim mendapat kabar tugasnya sendiri.
             $team = $step === 'setujui' && ! $this->isPlan() && in_array($this->type, [ApprovalType::Jadwal, ApprovalType::Status], true) ? $project->members->modelKeys() : [];
             // Proyek buatan Kepala ICT disetujui saat dibuat, jadi bagi manajernya kabar itu berarti penugasan.
-            $title = $this->type === ApprovalType::ProyekBaru && $this->requested_by === $by->id ? "Anda sekarang mengelola $project->name" : ucfirst($name).($step === 'setujui' ? ' disetujui' : ' ditolak');
+            $title = ucfirst($name).($step === 'setujui' ? ' disetujui' : ' ditolak');
             $send([$this->requested_by, $project->manager_id, ...$heads, ...$team], $title, "/proyek/$project->id");
         }
     }
@@ -200,9 +200,6 @@ class Approval extends Model
 
             if ($this->type === ApprovalType::ProyekBaru) {
                 $project->update(['status' => $approve ? ProjectStatus::Persiapan : ProjectStatus::Ditolak]);
-                if ($approve) {
-                    $project->template?->applyTo($project, $this->requester);
-                }
                 if ($approve) {
                     // Rencana dari draf sudah dibagikan. Setiap orang diberi tahu tugasnya.
                     foreach ($project->tasks()->where('assignee_id', '!=', $project->manager_id)->get()->countBy('assignee_id') as $id => $count) {

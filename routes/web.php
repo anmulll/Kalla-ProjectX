@@ -142,7 +142,6 @@ Route::middleware(['auth', EnsureAccountReady::class, TrackChanges::class])->gro
         Route::post('/mulai', [ProjectController::class, 'start']);
         Route::post('/selesai', [ProjectController::class, 'complete']);
         Route::post('/pengajuan', [ApprovalController::class, 'store']);
-        Route::post('/ajukan-ulang', [ProjectController::class, 'resubmit']);
         Route::patch('/manajer', [ProjectController::class, 'changeManager']);
         Route::patch('/repo', [ProjectController::class, 'linkRepo']);
         Route::post('/feedback', [FeedbackController::class, 'store']);

@@ -13,7 +13,6 @@ use App\Models\Document;
 use App\Models\Expense;
 use App\Models\Notice;
 use App\Models\Project;
-use App\Models\ProjectTemplate;
 use App\Models\Task;
 use App\Models\Unit;
 use App\Models\User;
@@ -23,7 +22,6 @@ use App\Support\Github;
 use App\Support\Present;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -57,7 +55,6 @@ class ProjectController extends Controller
             ]),
             'managers' => self::managersOf($user),
             'units' => self::units(),
-            'templates' => Present::templates($user),
         ]);
     }
 
@@ -75,7 +72,6 @@ class ProjectController extends Controller
         $project = Project::withHealth()->with(['unit', 'manager', 'members', 'documents.adder', 'feedback.author.unit', 'feedback.handler'])->findOrFail($project->id);
 
         $answers = $user->can('answerFeedback', $project);
-        $proposal = $project->approvals()->where('type', ApprovalType::ProyekBaru)->with('decider')->latest('id')->first();
 
         $tasks = $project->tasks->load(['assignee', 'dependencies'])->loadMax(Task::news(), 'created_at')->each(fn (Task $t) => $t->setRelation('project', $project));
 
@@ -131,11 +127,9 @@ class ProjectController extends Controller
             'pausedAt' => $project->status === ProjectStatus::Ditunda ? $project->approvals()->where(['type' => ApprovalType::Status, 'status' => ApprovalStatus::Disetujui, 'new_value' => 'ditunda'])->latest('id')->first()?->decided_at->toDateString() : null,
             'canAnswer' => $answers,
             'nextStatuses' => $user->can('changeStatus', $project) ? array_column($project->status->next(), 'value') : [],
-            'canResubmit' => $user->can('resubmit', $project),
             'canSaveTemplate' => $user->can('saveTemplate', $project),
-            'template' => $project->template?->only('id', 'name'),
-            // Untuk mengisi proyek yang masih kosong, atau memperbaiki pengajuannya.
-            'templates' => $tasks->isEmpty() && ($manage || $user->can('resubmit', $project)) ? Present::templates($user) : [],
+            // Untuk mengisi proyek yang sudah disetujui tetapi masih kosong. Draf hanya diisi dari PRD.
+            'templates' => $tasks->isEmpty() && $manage && ! $project->isDraft() ? Present::templates($user) : [],
             'canAssignManager' => $user->can('assignManager', $project),
             'managers' => self::managersOf($user),
             'units' => self::units(),
@@ -146,8 +140,6 @@ class ProjectController extends Controller
                 // Diambil belakangan supaya halaman tidak menunggu GitHub.
                 'github' => Inertia::defer(fn () => $project->github_repo ? Github::activity($project->github_repo) : null),
             ] : [],
-            // Pengajuan proyek yang terakhir, untuk menampilkan catatan penolakan dan mengisi ulang formulirnya.
-            'proposal' => $proposal ? ['reason' => $proposal->reason, 'note' => $proposal->note, 'decider' => $proposal->decider?->name] : null,
         ]);
     }
 
@@ -173,7 +165,6 @@ class ProjectController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'unit_id' => ['required', 'integer', Rule::in([0, ...Unit::pluck('id')])],
-            'template_id' => ['nullable', Rule::in(ProjectTemplate::visibleTo($user)->pluck('id'))],
             'manager_id' => $user->role === Role::KepalaIct ? self::managerRule() : 'exclude',
         ]);
         // Draf dulu. Tanggal dan anggarannya diisi dari PRD atau di halaman draf.
@@ -192,48 +183,6 @@ class ProjectController extends Controller
         return redirect("/proyek/{$project->id}")->with('message', 'Draf dibuat. Undang tim, lalu unggah PRD.');
     }
 
-    /** Memperbaiki proyek yang ditolak atau ditarik, lalu mengajukannya lagi. */
-    public function resubmit(Request $request, Project $project): RedirectResponse
-    {
-        Gate::authorize('resubmit', $project);
-        [$data, $reason] = $this->proposal($request);
-
-        DB::transaction(function () use ($project, $data, $reason, $request) {
-            $current = Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
-            if ($current->status !== $project->status) {
-                throw ValidationException::withMessages(['reason' => 'Proyek ini sudah diajukan lagi.']);
-            }
-            // Belum pernah berjalan, jadi tenggat awalnya ikut angka yang baru.
-            $current->update($data + ['initial_end_date' => $data['end_date'], 'status' => ProjectStatus::Diajukan]);
-            $current->assignManager($current->manager_id);
-
-            $this->propose($current, $request->user(), $reason);
-        });
-
-        return back()->with('message', $request->user()->role === Role::KepalaIct ? 'Proyek disetujui dan masuk masa persiapan.' : 'Proyek diajukan lagi ke Kepala ICT.');
-    }
-
-    /** @return array{array<string, mixed>, string} Isian proyek dan alasannya. Hanya Kepala ICT yang memilih manajer. */
-    private function proposal(Request $request): array
-    {
-        $user = $request->user();
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string|max:2000',
-            'start_date' => 'required|date_format:Y-m-d|after:2000-01-01',
-            'end_date' => 'required|date_format:Y-m-d|after:start_date|after_or_equal:today|before:2100-01-01',
-            'budget' => 'required|integer|min:1|max:1000000000000000',
-            'reason' => 'required|string|max:1000',
-            'template_id' => ['nullable', Rule::in(ProjectTemplate::visibleTo($user)->pluck('id'))],
-            'manager_id' => $user->role === Role::KepalaIct ? self::managerRule() : 'exclude',
-            // 0 berarti semua unit. Harus dipilih, karena menentukan siapa yang bisa melihat proyek ini.
-            'unit_id' => ['required', 'integer', Rule::in([0, ...Unit::pluck('id')])],
-        ], ['end_date.after_or_equal' => 'Tenggat proyek tidak boleh sudah lewat.']);
-
-        return [['unit_id' => $data['unit_id'] ?: null] + Arr::except($data, 'reason'), $data['reason']];
-    }
-
-    /** Kepala ICT yang memutuskan, jadi proyek yang diajukannya sendiri langsung disetujui. */
     public function propose(Project $project, User $by, string $reason): void
     {
         $approval = $project->approvals()->create([
@@ -242,9 +191,6 @@ class ProjectController extends Controller
             'new_value' => $project->budget, 'reason' => $reason, 'status' => ApprovalStatus::Menunggu,
         ]);
         $approval->record('ajukan', $by);
-        if ($by->role === Role::KepalaIct) {
-            $approval->decide($by, true, null);
-        }
     }
 
     private static function managerRule(): array

@@ -179,10 +179,11 @@ class AccessTest extends TestCase
         $this->assertOnly(['manajer'], $people, fn ($as) => $as->patch("/proyek/{$project->id}/feedback/{$feedback->id}"));
         $this->assertOnly(['kepala'], $people, fn ($as) => $as->patch("/proyek/{$project->id}/manajer"));
 
+        // Pengajuan hanya lewat halaman draf, oleh manajernya.
+        $this->assertOnly([], $people, fn ($as) => $as->post("/proyek/{$project->id}/draf/kirim"));
         $project->update(['status' => ProjectStatus::Ditolak]);
-        $this->assertOnly(['kepala', 'manajer'], $people, fn ($as) => $as->post("/proyek/{$project->id}/ajukan-ulang"));
-        $project->update(['status' => ProjectStatus::Berjalan]);
-        $this->assertOnly([], $people, fn ($as) => $as->post("/proyek/{$project->id}/ajukan-ulang"));
+        $this->assertOnly(['manajer'], $people, fn ($as) => $as->post("/proyek/{$project->id}/draf/kirim"));
+        $this->actingAs($people['manajer'])->post("/proyek/{$project->id}/pengajuan", ['type' => 'anggaran', 'new_value' => 5, 'reason' => 'x'])->assertForbidden();
     }
 
     public function test_who_creates_events(): void

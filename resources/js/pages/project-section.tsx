@@ -43,7 +43,6 @@ export default function ProjectSection({
     canRun,
     canAnswer,
     canSaveTemplate,
-    template,
     templates,
 }: ProjectProps & { section: Section }) {
     const { today } = usePage<SharedProps>().props;
@@ -55,7 +54,7 @@ export default function ProjectSection({
             <Plus /> Tambah tugas
         </Button>
     );
-    const noTasks = <NoTasks status={project.status} template={template?.name} onTemplate={canManage ? () => setModal('template') : undefined} />;
+    const noTasks = <NoTasks status={project.status} onTemplate={canManage && templates.length ? () => setModal('template') : undefined} />;
     const sections: Record<Section, [string, number?]> = {
         timeline: ['Timeline'],
         tugas: ['Tugas', tasks.length],

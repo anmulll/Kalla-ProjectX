@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
-use App\Http\Controllers\ProjectController;
 use App\Models\Notice;
 use App\Models\Project;
 use App\Models\ProjectTemplate;
@@ -35,28 +34,12 @@ class TemplateTest extends TestCase
         return ProjectTemplate::where('name', 'Gudang standar')->sole();
     }
 
-    public function test_an_approved_proposal_is_filled_from_its_template(): void
+    public function test_an_approved_empty_project_is_filled_from_a_template(): void
     {
         $template = $this->saved();
         $manager = $this->user(Role::Manajer, $this->unit());
-        $this->actingAs($manager)->post('/proyek', [
-            'name' => 'Gudang dua', 'unit_id' => 0, 'description' => 'Gudang baru', 'start_date' => '2027-01-01', 'end_date' => '2027-02-20',
-            'budget' => 2_000_000, 'manager_id' => $manager->id, 'reason' => 'Kapasitas penuh', 'template_id' => $template->id,
-        ])->assertSessionHasNoErrors();
-        $project = Project::where('name', 'Gudang dua')->sole();
-        // Diajukan tanpa PRD, supaya terlihat apa yang diisi template sendirian.
-        $project->update(['start_date' => '2027-01-01', 'end_date' => '2027-02-20', 'budget' => 2_000_000, 'status' => ProjectStatus::Diajukan]);
-        app(ProjectController::class)->propose($project, $manager, 'Kapasitas penuh');
-        $this->assertSame(0, $project->tasks()->count());
-
-        // Template yang sedang dipilih pengajuan tidak bisa dihapus.
-        $this->delete("/proyek/template/$template->id")->assertForbidden();
-        $this->actingAs($template->creator)->delete("/proyek/template/$template->id")->assertSessionHasErrors('template');
-
-        $approval = $project->approvals()->sole();
-        $this->actingAs($this->user(Role::KepalaIct))->post("/persetujuan/$approval->id", ['approve' => true])->assertRedirect();
-        $project->refresh();
-        $this->assertSame(ProjectStatus::Persiapan, $project->status);
+        $project = $this->project(['manager_id' => $manager->id, 'status' => ProjectStatus::Persiapan, 'start_date' => '2027-01-01', 'end_date' => '2027-02-20', 'budget' => 2_000_000]);
+        $this->actingAs($manager)->post("/proyek/$project->id/pakai-template", ['template_id' => $template->id])->assertSessionHasNoErrors();
         [$survey, $base] = $project->tasks()->orderBy('id')->get();
         // 100 hari dimampatkan menjadi 50 hari.
         $this->assertSame(['2027-01-01', '2027-01-11'], [$survey->start_date->toDateString(), $survey->due_date->toDateString()]);
@@ -65,10 +48,6 @@ class TemplateTest extends TestCase
         $this->assertSame([$manager->id, TaskStatus::Belum], [$survey->assignee_id, $survey->status]);
         $this->assertSame(1_200_000, $project->budgetItems()->sole()->amount);
         $this->assertSame($manager->id, $project->risks()->sole()->owner_id);
-
-        $this->actingAs($template->creator)->delete("/proyek/template/$template->id")->assertSessionHasNoErrors();
-        $this->assertNull($project->refresh()->template_id);
-        $this->assertSame(2, $project->tasks()->count());
     }
 
     public function test_a_late_start_never_schedules_tasks_in_the_past(): void

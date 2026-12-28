@@ -48,13 +48,6 @@ class ProjectPolicy
         return $project->isManagedBy($user) && $project->status->next() !== [];
     }
 
-    /** Memperbaiki proyek yang ditolak atau ditarik, lalu mengajukannya lagi. */
-    public function resubmit(User $user, Project $project): bool
-    {
-        return in_array($project->status, [ProjectStatus::Ditolak, ProjectStatus::Ditarik], true)
-            && ($project->isManagedBy($user) || $this->assignManager($user, $project));
-    }
-
     /** Memasangkan repo GitHub. Aktivitas repo hanya untuk orang ICT, lihat ProjectController::show. */
     public function linkRepo(User $user, Project $project): bool
     {

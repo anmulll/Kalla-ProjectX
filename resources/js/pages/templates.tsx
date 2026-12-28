@@ -1,18 +1,16 @@
 import { Head } from '@inertiajs/react';
 import clsx from 'clsx';
-import { ArrowLeft, LayoutTemplate, Plus, Trash2 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { ArrowLeft, LayoutTemplate, Trash2 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { NavPill } from '../project-parts';
-import { ProposeModal } from '../propose-modal';
-import type { Person, ProjectTemplate, Unit } from '../types';
-import { Badge, Button, ConfirmButton, Empty, PageHeader } from '../ui';
+import type { ProjectTemplate } from '../types';
+import { Badge, ConfirmButton, Empty, PageHeader } from '../ui';
 
-export default function Templates({ templates, managers, units }: { templates: ProjectTemplate[]; managers: Person[]; units: Unit[] }) {
-    const [chosen, setChosen] = useState<number | null>(null);
+export default function Templates({ templates }: { templates: ProjectTemplate[] }) {
     return (
         <>
             <Head title="Template proyek" />
-            <PageHeader title="Template proyek">Susunan tugas, anggaran, dan risiko yang siap dipakai saat mengajukan proyek</PageHeader>
+            <PageHeader title="Template proyek">Susunan tugas, anggaran, dan risiko yang bisa mengisi proyek yang sudah disetujui tetapi belum punya tugas</PageHeader>
             <nav aria-label="Navigasi template" className="mb-4 flex flex-wrap gap-2">
                 <NavPill href="/proyek">
                     <ArrowLeft aria-hidden className="size-3.5" /> Semua proyek
@@ -21,7 +19,7 @@ export default function Templates({ templates, managers, units }: { templates: P
             {/* Empat baris kartu memakai subgrid, supaya sejajar dengan kartu di sebelahnya. */}
             <ul className="grid gap-4 lg:grid-cols-2">
                 {templates.map((t) => (
-                    <TemplateCard key={t.id} template={t} onUse={() => setChosen(t.id)} />
+                    <TemplateCard key={t.id} template={t} />
                 ))}
                 {/* Mengisi tempat kosong di sebelah kartu terakhir bila jumlahnya ganjil. */}
                 <li className={clsx('grid place-items-center rounded-xl border border-dashed border-input', templates.length % 2 ? 'row-span-4' : 'lg:col-span-2')}>
@@ -30,12 +28,11 @@ export default function Templates({ templates, managers, units }: { templates: P
                     </Empty>
                 </li>
             </ul>
-            {chosen && <ProposeModal managers={managers} units={units} templates={templates} templateId={chosen} onClose={() => setChosen(null)} />}
         </>
     );
 }
 
-function TemplateCard({ template: t, onUse }: { template: ProjectTemplate; onUse: () => void }) {
+function TemplateCard({ template: t }: { template: ProjectTemplate }) {
     return (
         <li className="row-span-4 grid grid-rows-subgrid gap-y-0 rounded-xl border bg-card p-5 text-card-foreground">
             <div>
@@ -68,12 +65,9 @@ function TemplateCard({ template: t, onUse }: { template: ProjectTemplate; onUse
                 <Info label="Pembagian anggaran">{t.costs.length ? t.costs.map((c) => `${c.category} ${String(c.percent).replace('.', ',')}%`).join(', ') : 'Belum ada'}</Info>
                 <Info label="Risiko">{t.risks.length ? t.risks.join(', ') : 'Belum ada'}</Info>
             </dl>
-            <div className="flex items-end justify-between gap-2 border-t border-border-faint pt-4">
-                <Button variant="outline" onClick={onUse}>
-                    <Plus /> Pakai template
-                </Button>
+            <div className="flex items-end justify-end gap-2 border-t border-border-faint pt-4">
                 {t.canDelete && (
-                    <ConfirmButton variant="ghost" icon aria-label={`Hapus template ${t.name}`} url={`/proyek/template/${t.id}`} title="Hapus template?" body={`"${t.name}" tidak bisa dipilih lagi. Proyek yang sudah memakainya tidak berubah.`} confirm="Hapus template">
+                    <ConfirmButton variant="ghost" icon aria-label={`Hapus template ${t.name}`} url={`/proyek/template/${t.id}`} title="Hapus template?" body={`"${t.name}" tidak bisa dipakai lagi. Proyek yang sudah memakainya tidak berubah.`} confirm="Hapus template">
                         <Trash2 />
                     </ConfirmButton>
                 )}

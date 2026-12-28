@@ -47,6 +47,7 @@ class DraftController extends Controller
                 'id' => $t->id, 'phase' => $t->phase, 'title' => $t->title, 'start' => $t->start_date->toDateString(), 'due' => $t->due_date->toDateString(), 'assigneeId' => $t->assignee_id,
             ] + $reasons[$t->id]),
             'units' => ProjectController::units(),
+            'managers' => $user->can('assignManager', $project) ? ProjectController::managersOf($user) : [],
             'canEdit' => $edit,
             // Catatan Kepala ICT bila pengajuan sebelumnya dikembalikan.
             'returned' => $project->status === ProjectStatus::Ditolak && $last?->status === ApprovalStatus::Ditolak ? ['note' => $last->note, 'decider' => $last->decider?->name] : null,

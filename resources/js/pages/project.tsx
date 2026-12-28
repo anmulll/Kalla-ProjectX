@@ -13,7 +13,6 @@ import { DocumentItem, FeedbackItem, FULL, GRID, isBehind, isLate, LEFT, LogItem
 import { TaskStatusControl } from '../task-status';
 import { ApplyTemplateModal } from '../templates';
 import { Timeline, type Bar } from '../timeline';
-import { ProposeModal } from '../propose-modal';
 import { byUrgency, NoRisks, openRisks, RiskItem } from '../risks';
 import type { CalendarEvent, Closing, Person, Project, ProjectBudget, Risk, SharedProps, Task } from '../types';
 import { Avatar, Badge, Button, buttonClass, Card, Empty, Field, Figure, FormActions, LinkButton, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, StepBar } from '../ui';
@@ -42,19 +41,16 @@ export default function ProjectPage({
     pausedAt,
     canAnswer,
     nextStatuses,
-    canResubmit,
     canAssignManager,
     managers,
     units,
-    proposal,
-    template,
     templates,
     repo,
     canLinkRepo,
     github,
 }: ProjectProps) {
     const { today } = usePage<SharedProps>().props;
-    const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'resubmit' | 'manager' | 'template' | 'close' | 'start' | null>(null);
+    const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'manager' | 'template' | 'close' | 'start' | null>(null);
     const close = () => setModal(null);
     const allDone = tasks.length > 0 && tasks.every((t) => t.status === 'selesai');
 
@@ -74,11 +70,6 @@ export default function ProjectPage({
                         {canAssignManager && (
                             <Button variant="outline" onClick={() => setModal('manager')}>
                                 Ganti manajer
-                            </Button>
-                        )}
-                        {canResubmit && (
-                            <Button variant="primary" onClick={() => setModal('resubmit')}>
-                                Perbaiki dan ajukan ulang
                             </Button>
                         )}
                         {nextStatuses.length > 0 && (
@@ -116,7 +107,6 @@ export default function ProjectPage({
                     pending={pending}
                     highRisks={openRisks(risks).filter((r) => r.level === 'tinggi').length}
                     openFeedback={feedback.filter((f) => f.open).length}
-                    rejection={project.status === 'ditolak' ? proposal : null}
                 />
                 <div className={clsx(FULL, 'grid gap-4 md:grid-cols-3')}>
                     <ProgressCard project={project} />
@@ -141,7 +131,7 @@ export default function ProjectPage({
                     </Card>
                 )}
                 <CostCard project={project} budget={budget} left={tasks.length === 0} onAdd={canRun ? () => setModal('expense') : undefined} />
-                <TaskCard project={project} tasks={tasks} today={today} template={template?.name} onTemplate={canManage ? () => setModal('template') : undefined} />
+                <TaskCard project={project} tasks={tasks} today={today} onTemplate={canManage && templates.length ? () => setModal('template') : undefined} />
                 <TeamCard project={project} tasks={tasks} today={today} />
                 <RiskCard project={project} risks={risks} />
                 <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />
@@ -174,7 +164,6 @@ export default function ProjectPage({
             {modal === 'start' && <StartModal project={project} tasks={tasks} risks={risks} budget={budget} today={today} onClose={close} />}
             {modal === 'close' && closing && <CloseModal project={project} closing={closing} onClose={close} />}
             {modal === 'manager' && <ManagerModal project={project} managers={managers} onClose={close} />}
-            {modal === 'resubmit' && <ProposeModal managers={managers} units={units} templates={templates} draft={{ ...project, reason: proposal?.reason ?? '', templateId: template?.id ?? null }} onClose={close} />}
             {modal === 'template' && <ApplyTemplateModal project={project} templates={templates} onClose={close} />}
             {modal === 'expense' && <ExpenseModal project={project} categories={budget.categories} today={today} onClose={close} />}
             {modal === 'meeting' && <EventModal project={project} people={people} on={tomorrow(today)} onClose={close} />}
@@ -200,7 +189,6 @@ function StateCard({
     pending,
     highRisks,
     openFeedback,
-    rejection,
 }: {
     project: ProjectProps['project'];
     tasks: Task[];
@@ -210,7 +198,6 @@ function StateCard({
     pending: ProjectProps['pending'];
     highRisks: number;
     openFeedback: number;
-    rejection: ProjectProps['proposal'];
 }) {
     const state = projectState(project);
     const [Icon, color] = HEADLINES[state.tone];
@@ -229,8 +216,6 @@ function StateCard({
     const message =
         project.status === 'persiapan' && !pending.includes('rencana')
             ? 'Tugas, tim, dan rincian anggaran sedang disusun. Proyek berjalan setelah rencananya disetujui.'
-            : rejection?.note
-              ? `Catatan ${rejection.decider}: ${rejection.note}`
               : running && !tasks.length
                 ? 'Belum ada tugas, jadi kemajuannya belum bisa diukur.'
                 : running && !problem && !next
@@ -403,7 +388,7 @@ function PhaseCard({ project, tasks, today }: { project: Project; tasks: Task[];
 
 const SHOWN = 5;
 
-function TaskCard({ project, tasks, today, template, onTemplate }: { project: Project; tasks: Task[]; today: string; template?: string; onTemplate?: () => void }) {
+function TaskCard({ project, tasks, today, onTemplate }: { project: Project; tasks: Task[]; today: string; onTemplate?: () => void }) {
     // Yang lewat tenggat, lalu terhambat, lalu berjalan, lalu belum mulai.
     const rank = (t: Task) => (isLate(t, today) || isBehind(t, today) ? 0 : ['terhambat', 'berjalan', 'belum'].indexOf(t.status) + 1);
     const open = tasks.filter((t) => t.status !== 'selesai').sort((a, b) => rank(a) - rank(b) || a.due.localeCompare(b.due));
@@ -438,7 +423,7 @@ function TaskCard({ project, tasks, today, template, onTemplate }: { project: Pr
             ) : tasks.length ? (
                 <Empty icon={CheckCircle2} title="Semua tugas sudah selesai" />
             ) : (
-                <NoTasks status={project.status} template={template} onTemplate={onTemplate} />
+                <NoTasks status={project.status} onTemplate={onTemplate} />
             )}
         </Card>
     );

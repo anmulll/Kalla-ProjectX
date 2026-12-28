@@ -6,7 +6,7 @@ import { date, daysBetween, dueIn, rupiahShort, time } from '../format';
 import { sectionUrl, TaskLink } from '../project-parts';
 import { ProposeModal } from '../propose-modal';
 import { TaskStatusControl } from '../task-status';
-import type { Person, Project, ProjectTemplate, SharedProps, Task, Unit } from '../types';
+import type { Person, Project, SharedProps, Task, Unit } from '../types';
 import { AvatarStack, Badge, Button, buttonClass, Card, Empty, LinkButton, PageHeader, Pill, projectState, StepBar, StepLegend, teamLabel } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
@@ -30,7 +30,7 @@ const VIEWS = { kartu: ['Kartu', LayoutGrid], tabel: ['Tabel', Rows3] } as const
 
 const planOf = (p: Project) => (p.status === 'berjalan' && p.tasks ? Math.floor((p.planned / p.tasks) * 100) : undefined);
 
-export default function Projects({ projects, managers, units, templates }: { projects: Listed[]; managers: Person[]; units: Unit[]; templates: ProjectTemplate[] }) {
+export default function Projects({ projects, managers, units }: { projects: Listed[]; managers: Person[]; units: Unit[] }) {
     const { url, props } = usePage<SharedProps>();
     const asked = new URLSearchParams(url.split('?')[1]).get('kondisi') ?? '';
     const [condition, setCondition] = useRemember(asked in CONDITIONS ? asked : '', 'kondisi');
@@ -191,7 +191,7 @@ export default function Projects({ projects, managers, units, templates }: { pro
                 </Card>
             )}
 
-            {proposing && <ProposeModal managers={managers} units={units} templates={templates} onClose={() => setProposing(false)} />}
+            {proposing && <ProposeModal managers={managers} units={units} onClose={() => setProposing(false)} />}
         </>
     );
 }

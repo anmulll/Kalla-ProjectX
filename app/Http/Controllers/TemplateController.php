@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ProjectStatus;
 use App\Models\Project;
 use App\Models\ProjectTemplate;
 use App\Support\Present;
@@ -22,8 +21,6 @@ class TemplateController extends Controller
 
         return Inertia::render('templates', [
             'templates' => Present::templates($request->user()),
-            'managers' => ProjectController::managersOf($request->user()),
-            'units' => ProjectController::units(),
         ]);
     }
 
@@ -37,13 +34,14 @@ class TemplateController extends Controller
         }
         ProjectTemplate::fromProject($project, $request->user(), $data['name'], $data['description'] ?? null);
 
-        return back()->with('message', 'Template disimpan. Pilih template ini saat mengajukan proyek.');
+        return back()->with('message', 'Template disimpan.');
     }
 
-    /** Mengisi proyek berjalan yang belum punya tugas. */
+    /** Mengisi proyek yang sudah disetujui tetapi belum punya tugas. */
     public function apply(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('manage', $project);
+        abort_if($project->isDraft(), 403);
         $template = ProjectTemplate::visibleTo($request->user())->find($request->validate(['template_id' => 'required|integer'])['template_id']);
         if (! $template) {
             throw ValidationException::withMessages(['template_id' => 'Template ini sudah tidak tersedia.']);
@@ -62,9 +60,6 @@ class TemplateController extends Controller
     public function destroy(Request $request, ProjectTemplate $template): RedirectResponse
     {
         abort_unless($template->canDelete($request->user()), 403);
-        if (Project::where('template_id', $template->id)->where('status', ProjectStatus::Diajukan)->exists()) {
-            throw ValidationException::withMessages(['template' => 'Template ini dipilih proyek yang masih menunggu persetujuan. Hapus setelah pengajuannya diputuskan.']);
-        }
         $template->delete();
 
         return back()->with('message', 'Template dihapus.');

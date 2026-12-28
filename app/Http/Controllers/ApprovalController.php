@@ -35,6 +35,8 @@ class ApprovalController extends Controller
     {
         $type = ApprovalType::tryFrom((string) $request->input('type'));
         Gate::authorize($type === ApprovalType::Status ? 'changeStatus' : 'manage', $project);
+        // Draf hanya diajukan lewat halaman drafnya.
+        abort_if($project->isDraft(), 403);
         $planned = (int) $project->budgetItems()->sum('amount');
         $data = $request->validate([
             'type' => ['required', Rule::in([ApprovalType::Jadwal->value, ApprovalType::Anggaran->value, ApprovalType::Status->value])],

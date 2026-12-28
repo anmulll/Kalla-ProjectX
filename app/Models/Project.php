@@ -60,17 +60,10 @@ class Project extends Model
         return $this->belongsTo(User::class, 'manager_id');
     }
 
-    /** Template yang dipilih saat mengajukan. Isinya baru dipakai setelah proyek disetujui. */
-    public function template(): BelongsTo
-    {
-        return $this->belongsTo(ProjectTemplate::class);
-    }
-
-    /** Masih bisa dilengkapi: belum diajukan, atau dikembalikan dan punya PRD. */
+    /** Masih bisa dilengkapi lalu diajukan: belum pernah diajukan, dikembalikan, atau ditarik. */
     public function isDraft(): bool
     {
-        return $this->status === ProjectStatus::Draf
-            || ($this->status === ProjectStatus::Ditolak && $this->documents()->where('kind', 'PRD')->exists());
+        return in_array($this->status, [ProjectStatus::Draf, ProjectStatus::Ditolak, ProjectStatus::Ditarik], true);
     }
 
     public function isManagedBy(User $user): bool

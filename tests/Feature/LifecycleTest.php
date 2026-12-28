@@ -49,25 +49,13 @@ class LifecycleTest extends TestCase
         $this->post("/proyek/{$project->id}/pengajuan", ['type' => 'jadwal', 'new_value' => '2027-02-20', 'reason' => 'Baru'])->assertSessionHasNoErrors();
     }
 
-    public function test_a_rejected_project_is_fixed_and_sent_again(): void
+    public function test_a_rejected_project_goes_back_to_its_draft(): void
     {
         $project = $this->project(['status' => ProjectStatus::Diajukan]);
-        $first = $this->approval($project, ApprovalType::ProyekBaru);
-        $first->decide($this->user(Role::KepalaIct), false, 'Terlalu mahal');
+        $this->approval($project, ApprovalType::ProyekBaru)->decide($this->user(Role::KepalaIct), false, 'Terlalu mahal');
+
         $this->actingAs($project->manager)->get("/proyek/{$project->id}")
-            ->assertInertia(fn (Page $page) => $page->where('canResubmit', true)->where('proposal.note', 'Terlalu mahal'));
-
-        $form = ['name' => 'Gudang Kecil', 'unit_id' => 0, 'start_date' => '2027-01-01', 'end_date' => '2027-06-01', 'budget' => 500_000, 'reason' => 'Lebih hemat'];
-        $url = "/proyek/{$project->id}/ajukan-ulang";
-        $this->post($url, ['budget' => 0] + $form)->assertSessionHasErrors('budget');
-        $this->post($url, $form + ['manager_id' => $this->user(Role::Manajer)->id])->assertSessionHasNoErrors();
-
-        $again = $project->fresh();
-        $this->assertSame(['Gudang Kecil', 500_000, null, ProjectStatus::Diajukan, $project->manager_id],
-            [$again->name, $again->budget, $again->unit_id, $again->status, $again->manager_id]);
-        $this->assertSame([ApprovalStatus::Ditolak, ApprovalStatus::Menunggu], $again->approvals()->orderBy('id')->get()->map->status->all());
-        $this->assertSame('500000', $again->approvals()->latest('id')->first()->new_value);
-        $this->post($url, $form)->assertForbidden();
+            ->assertInertia(fn (Page $page) => $page->component('project-draft')->where('returned.note', 'Terlalu mahal'));
     }
 
     public function test_a_withdrawn_proposal_can_be_sent_again(): void
@@ -76,7 +64,7 @@ class LifecycleTest extends TestCase
         $approval = $this->approval($project, ApprovalType::ProyekBaru);
         $this->actingAs($project->manager)->delete("/persetujuan/{$approval->id}")->assertSessionHasNoErrors();
         $this->assertSame(ProjectStatus::Ditarik, $project->fresh()->status);
-        $this->assertTrue($project->manager->can('resubmit', $project->fresh()));
+        $this->assertTrue($project->fresh()->isDraft());
     }
 
     public function test_the_head_replaces_the_manager(): void

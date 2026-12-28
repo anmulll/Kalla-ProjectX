@@ -66,18 +66,16 @@ class ProjectTemplate extends Model
      */
     public function applyTo(Project $project, User $by): void
     {
-        // Persetujuan bisa turun setelah tanggal mulainya, jadi tugas tidak dijadwalkan ke masa lalu.
+        // Bisa dipakai setelah tanggal mulai proyek, jadi tugas tidak dijadwalkan ke masa lalu.
         $start = today()->between($project->start_date, $project->end_date) ? today() : $project->start_date;
         $scale = $start->diffInDays($project->end_date) / max(1, $this->content['days']);
         $day = fn (int $n) => $start->copy()->addDays((int) round($n * $scale))->min($project->end_date);
 
-        // Tugas dari PRD tidak ditimpa. Template tetap menambahkan rincian anggaran dan risikonya.
-        $planned = $project->tasks()->exists() ? [] : $this->content['tasks'];
         $tasks = array_map(fn (array $t) => $project->tasks()->create([
             'assignee_id' => $project->manager_id, 'phase' => $t['phase'], 'title' => $t['title'], 'description' => $t['description'],
             'start_date' => $day($t['start']), 'due_date' => $day($t['end']), 'status' => TaskStatus::Belum,
-        ]), $planned);
-        foreach ($planned as $i => $t) {
+        ]), $this->content['tasks']);
+        foreach ($this->content['tasks'] as $i => $t) {
             $tasks[$i]->dependencies()->attach(array_map(fn (int $n) => $tasks[$n]->id, $t['after']));
         }
         if (! $project->budgetItems()->exists()) {
@@ -92,9 +90,6 @@ class ProjectTemplate extends Model
         }
 
         $count = count($tasks);
-        if (! $count) {
-            return;
-        }
         $project->log($by, 'tugas', "membuat $count tugas dari template $this->name", 'Semua tugas dipegang manajer proyek sampai dibagikan.');
         Notice::send([$project->manager_id], $by, 'tugas', "$count tugas dibuat dari template $this->name", "$project->name. Tentukan penanggung jawab setiap tugas.", $project->tasksUrl(), $project);
     }

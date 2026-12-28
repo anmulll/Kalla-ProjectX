@@ -44,15 +44,11 @@ export type ProjectProps = {
     pausedAt: string | null;
     canAnswer: boolean;
     nextStatuses: Project['status'][];
-    canResubmit: boolean;
     canAssignManager: boolean;
     canSaveTemplate: boolean;
-    /** Template yang dipilih saat mengajukan. */
-    template: { id: number; name: string } | null;
     templates: ProjectTemplate[];
     managers: Person[];
     units: Unit[];
-    proposal: { reason: string; note: string | null; decider: string | null } | null;
 };
 
 export const phasesOf = (tasks: Task[]) => [...new Set(tasks.map((t) => t.phase))];
@@ -140,13 +136,11 @@ export function NavPill({ href, active, children }: { href: string; active?: boo
 }
 
 /** template: nama template yang dipilih saat mengajukan. onTemplate: hanya ada bila proyek boleh diisi dari template sekarang. */
-export function NoTasks({ status, template, onTemplate }: { status: Project['status']; template?: string; onTemplate?: () => void }) {
+export function NoTasks({ status, onTemplate }: { status: Project['status']; onTemplate?: () => void }) {
     return (
         <Empty icon={ListChecks} title="Belum ada tugas" action={onTemplate && <Button onClick={onTemplate}>Pakai template</Button>}>
             {status === 'diajukan'
-                ? template
-                    ? `Tugas dari template ${template} dibuat otomatis setelah Kepala ICT menyetujui proyek ini.`
-                    : 'Tugas bisa ditambahkan setelah Kepala ICT menyetujui proyek ini.'
+                ? 'Tugas bisa ditambahkan setelah Kepala ICT menyetujui proyek ini.'
                 : onTemplate
                   ? 'Tambahkan satu per satu, impor dari Excel, atau mulai dari template.'
                   : 'Tugas yang ditambahkan manajer proyek akan muncul di sini.'}
