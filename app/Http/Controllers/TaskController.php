@@ -197,42 +197,13 @@ class TaskController extends Controller
         }
     }
 
-    /** Ketergantungan yang berputar ditolak, karena tidak ada tugas yang bisa dimulai lebih dulu. */
-    private static function rejectLoop(Project $project, Task $task, array $before): void
-    {
-        $links = DB::table('task_dependencies')->whereIn('task_id', $project->tasks()->select('id'))->get()->groupBy('task_id')->map->pluck('depends_on_id');
-        $queue = array_map(intval(...), $before);
-        $seen = [];
-        while ($queue) {
-            $id = array_pop($queue);
-            if ($id === $task->id) {
-                throw ValidationException::withMessages(['depends_on' => 'Tugas yang dipilih sudah menunggu tugas ini, langsung atau lewat tugas lain.']);
-            }
-            if (! isset($seen[$id])) {
-                $seen[$id] = true;
-                array_push($queue, ...($links[$id] ?? []));
-            }
-        }
-    }
-
     /** task: tugas yang diubah, null untuk tugas baru. */
     private function validated(Request $request, Project $project, ?Task $task = null): array
     {
-        $data = $request->validate([
-            'depends_on' => 'array',
-            'depends_on.*' => ['integer', 'distinct', Rule::exists('tasks', 'id')->where('project_id', $project->id)],
-            'phase' => 'required|string|max:60',
-            'title' => 'required|string|max:255',
-            'description' => 'nullable|string|max:3000',
-            'assignee_id' => ['required', Rule::exists('project_member', 'user_id')->where('project_id', $project->id)],
-            'start_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$project->start_date->toDateString()],
-            'due_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date', 'before_or_equal:'.$project->end_date->toDateString()],
-        ], [
-            'start_date.after_or_equal' => 'Tanggal mulai tidak boleh sebelum proyek dimulai.',
-            'due_date.before_or_equal' => 'Tenggat melewati tenggat proyek. Ajukan perubahan jadwal lebih dulu.',
-        ]);
-        if ($task) {
-            self::rejectLoop($project, $task, $data['depends_on'] ?? []);
+        $data = $request->validate(Task::rules($project), Task::MESSAGES);
+        // Ketergantungan yang berputar ditolak, karena tidak ada tugas yang bisa dimulai lebih dulu.
+        if ($task?->loops($data['depends_on'] ?? [])) {
+            throw ValidationException::withMessages(['depends_on' => 'Tugas yang dipilih sudah menunggu tugas ini, langsung atau lewat tugas lain.']);
         }
 
         return $data;

@@ -5,12 +5,14 @@ namespace App\Models;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class Project extends Model
 {
@@ -41,6 +43,12 @@ class Project extends Model
     public function manager(): BelongsTo
     {
         return $this->belongsTo(User::class, 'manager_id');
+    }
+
+    /** Template yang dipilih saat mengajukan. Isinya baru dipakai setelah proyek disetujui. */
+    public function template(): BelongsTo
+    {
+        return $this->belongsTo(ProjectTemplate::class);
     }
 
     public function isManagedBy(User $user): bool
@@ -103,6 +111,21 @@ class Project extends Model
     public function expenses(): HasMany
     {
         return $this->hasMany(Expense::class);
+    }
+
+    /**
+     * Mengubah rencana atau pengeluaran, lalu menghitung ulang realisasinya.
+     * Proyek dikunci selama perubahan, supaya dua pencatatan bersamaan tidak saling menimpa.
+     */
+    public function changeExpenses(Closure $change): mixed
+    {
+        return DB::transaction(function () use ($change) {
+            $project = self::whereKey($this->id)->lockForUpdate()->firstOrFail();
+            $result = $change($project);
+            $project->update(['spent' => $project->expenses()->sum('amount')]);
+
+            return $result;
+        });
     }
 
     public function risks(): HasMany

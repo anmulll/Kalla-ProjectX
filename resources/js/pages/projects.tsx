@@ -1,13 +1,13 @@
 import { Head, Link, usePage, useRemember } from '@inertiajs/react';
 import clsx from 'clsx';
-import { Banknote, CalendarClock, FolderKanban, LayoutGrid, ListChecks, Plus, Rows3, Search, SearchX, Users, type LucideIcon } from 'lucide-react';
+import { Banknote, CalendarClock, FileSpreadsheet, FolderKanban, LayoutGrid, LayoutTemplate, ListChecks, Plus, Rows3, Search, SearchX, Users, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { date, dueIn, rupiahShort, time } from '../format';
 import { TaskLink } from '../project-parts';
 import { ProposeModal } from '../propose-modal';
 import { TaskStatusControl } from '../task-status';
-import type { Person, Project, SharedProps, Task } from '../types';
-import { AvatarStack, Badge, Button, Card, Empty, PageHeader, Pill, projectState, StepBar, StepLegend, teamLabel } from '../ui';
+import type { Person, Project, ProjectTemplate, SharedProps, Task } from '../types';
+import { AvatarStack, Badge, Button, buttonClass, Card, Empty, LinkButton, PageHeader, Pill, projectState, StepBar, StepLegend, teamLabel } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 /** next: tiga tugas terbuka dengan tenggat terdekat. waiting: pengajuan yang menunggu keputusan. openFeedback: feedback yang belum dijawab manajer. */
@@ -29,7 +29,7 @@ const VIEWS = { kartu: ['Kartu', LayoutGrid], tabel: ['Tabel', Rows3] } as const
 
 const planOf = (p: Project) => (p.status === 'berjalan' && p.tasks ? Math.floor((p.planned / p.tasks) * 100) : undefined);
 
-export default function Projects({ projects, managers }: { projects: Listed[]; managers: Person[] }) {
+export default function Projects({ projects, managers, templates }: { projects: Listed[]; managers: Person[]; templates: ProjectTemplate[] }) {
     const { url, props } = usePage<SharedProps>();
     const asked = new URLSearchParams(url.split('?')[1]).get('kondisi') ?? '';
     const [condition, setCondition] = useRemember(asked in CONDITIONS ? asked : '', 'kondisi');
@@ -48,11 +48,23 @@ export default function Projects({ projects, managers }: { projects: Listed[]; m
             <PageHeader
                 title="Proyek"
                 actions={
-                    props.user!.canPropose && (
-                        <Button variant="primary" onClick={() => setProposing(true)}>
-                            <Plus /> Ajukan proyek
-                        </Button>
-                    )
+                    <>
+                        {shown.length > 0 && (
+                            <a href={`/proyek/ekspor${shown.length < projects.length ? `?proyek=${shown.map((p) => p.id).join()}` : ''}`} className={buttonClass({})}>
+                                <FileSpreadsheet /> Ekspor Excel
+                            </a>
+                        )}
+                        {props.user!.canPropose && (
+                            <>
+                                <LinkButton href="/proyek/template">
+                                    <LayoutTemplate /> Template
+                                </LinkButton>
+                                <Button variant="primary" onClick={() => setProposing(true)}>
+                                    <Plus /> Ajukan proyek
+                                </Button>
+                            </>
+                        )}
+                    </>
                 }
             >
                 Status, manajer, dan tenggat setiap proyek
@@ -161,7 +173,7 @@ export default function Projects({ projects, managers }: { projects: Listed[]; m
                 </Card>
             )}
 
-            {proposing && <ProposeModal managers={managers} picksManager={props.user!.role === 'kepala_unit'} onClose={() => setProposing(false)} />}
+            {proposing && <ProposeModal managers={managers} picksManager={props.user!.role === 'kepala_unit'} templates={templates} onClose={() => setProposing(false)} />}
         </>
     );
 }

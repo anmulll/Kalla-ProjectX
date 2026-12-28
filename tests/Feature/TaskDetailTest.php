@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\ApprovalType;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
+use App\Models\Document;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskFile;
@@ -210,7 +211,7 @@ class TaskDetailTest extends TestCase
         $this->assertNotEmpty($old);
         DemoData::reset();
         $this->assertSame([], array_values(array_filter($old, Storage::exists(...))));
-        $this->assertCount(TaskFile::count(), Storage::allFiles());
+        $this->assertCount(TaskFile::count() + Document::whereNotNull('path')->count(), Storage::allFiles());
 
         foreach (Task::with(['logs' => fn ($q) => $q->orderBy('created_at')->orderBy('id'), 'files'])->get() as $task) {
             $this->assertSame($task->status->value, $task->logs->where('type', 'status')->last()?->status->value ?? 'belum', $task->title);

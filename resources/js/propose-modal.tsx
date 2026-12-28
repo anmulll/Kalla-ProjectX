@@ -1,11 +1,13 @@
 import { useForm } from '@inertiajs/react';
-import type { Person, Project } from './types';
+import { templateNote, TemplateOptions } from './templates';
+import type { Person, Project, ProjectTemplate } from './types';
 import { Field, FormActions, Modal, MoneyInput } from './ui';
 
-type Draft = Pick<Project, 'id' | 'name' | 'start' | 'end' | 'budget'> & { description: string | null; managerId: number; reason: string };
+type Draft = Pick<Project, 'id' | 'name' | 'start' | 'end' | 'budget'> & { description: string | null; managerId: number; reason: string; templateId: number | null };
 
-/** draft: proyek yang ditolak atau ditarik, untuk diperbaiki dan diajukan lagi. */
-export function ProposeModal({ managers, picksManager, draft, onClose }: { managers: Person[]; picksManager: boolean; draft?: Draft; onClose: () => void }) {
+/** draft: proyek yang ditolak atau ditarik, untuk diperbaiki dan diajukan lagi. templateId: template yang sudah dipilih di halaman Template. */
+export function ProposeModal({ managers, picksManager, draft, templates, templateId, onClose }: { managers: Person[]; picksManager: boolean; draft?: Draft; templates: ProjectTemplate[]; templateId?: number; onClose: () => void }) {
+    const initial = templates.find((t) => t.id === (draft?.templateId ?? templateId));
     const form = useForm({
         name: draft?.name ?? '',
         description: draft?.description ?? '',
@@ -14,8 +16,10 @@ export function ProposeModal({ managers, picksManager, draft, onClose }: { manag
         budget: draft ? String(draft.budget) : '',
         manager_id: managers.some((m) => m.id === draft?.managerId) ? String(draft!.managerId) : '',
         reason: draft?.reason ?? '',
+        template_id: String(initial?.id ?? ''),
     });
     const { data, setData, errors } = form;
+    const template = templates.find((t) => String(t.id) === data.template_id);
     return (
         <Modal title={draft ? 'Perbaiki dan ajukan ulang' : 'Ajukan proyek baru'} onClose={onClose}>
             <form
@@ -27,6 +31,14 @@ export function ProposeModal({ managers, picksManager, draft, onClose }: { manag
             >
                 <Field label="Nama proyek" error={errors.name}>
                     {(p) => <input {...p} required maxLength={255} value={data.name} onChange={(e) => setData('name', e.target.value)} />}
+                </Field>
+                <Field label="Template (opsional)" error={errors.template_id} hint={template ? `${templateNote(template)} Dibuat otomatis setelah disetujui, jadwalnya mengikuti tanggal di bawah.` : 'Tugas, rincian anggaran, dan risiko terisi otomatis setelah disetujui.'}>
+                    {(p) => (
+                        <select {...p} value={data.template_id} onChange={(e) => setData('template_id', e.target.value)}>
+                            <option value="">Tanpa template</option>
+                            <TemplateOptions templates={templates} />
+                        </select>
+                    )}
                 </Field>
                 <Field label="Deskripsi singkat" error={errors.description}>
                     {(p) => <textarea {...p} rows={2} maxLength={2000} value={data.description} onChange={(e) => setData('description', e.target.value)} />}

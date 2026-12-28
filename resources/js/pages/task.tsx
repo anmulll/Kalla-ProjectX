@@ -1,8 +1,9 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { ArrowLeft, CheckCircle2, FileSpreadsheet, FileText, FileUp, History, Pencil, Plus, Presentation, Trash2, Unlink, Upload, X } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, CheckCircle2, FileText, FileUp, History, Pencil, Plus, Trash2, Unlink, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { DocumentModal } from '../document-modal';
+import { DOCUMENTS, FileDrop, fileIcon } from '../files';
 import { date, dateTime, daysBetween, dueIn, fileSize, shortDate } from '../format';
 import { DocumentItem, GRID, isLate, meetingUrl, NavPill, RIGHT, taskUrl, WIDE, WIDE_RIGHT, type Document } from '../project-parts';
 import { TaskModal } from '../task-modal';
@@ -210,9 +211,7 @@ function DetailCard({ task, project, before, after }: { task: FullTask; project:
     );
 }
 
-const ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,.docx,.xlsx,.pptx';
 const MAX_FILES = 5;
-const MAX_SIZE = 10 * 1024 * 1024;
 
 function EvidenceCard({ url, files, canUpload }: { url: string; files: Evidence[]; canUpload: boolean }) {
     const images = files.filter((f) => f.mime.startsWith('image/'));
@@ -258,7 +257,7 @@ function EvidenceCard({ url, files, canUpload }: { url: string; files: Evidence[
             {others.length > 0 && (
                 <ul>
                     {others.map((f) => {
-                        const Icon = f.mime.includes('sheet') ? FileSpreadsheet : f.mime.includes('presentation') ? Presentation : FileText;
+                        const Icon = fileIcon(f.mime);
                         return (
                             <li key={f.id} className="flex items-center gap-4 border-t border-border-faint px-5 py-3 sm:px-6">
                                 <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
@@ -285,21 +284,9 @@ function EvidenceCard({ url, files, canUpload }: { url: string; files: Evidence[
 
 function UploadForm({ url }: { url: string }) {
     const form = useForm<{ files: File[]; note: string }>({ files: [], note: '' });
-    const input = useRef<HTMLInputElement>(null);
-    const [over, setOver] = useState(false);
     const [problem, setProblem] = useState<string>();
     const { files, note } = form.data;
 
-    const add = (list: FileList | null) => {
-        const picked = [...(list ?? [])];
-        const good = picked.filter((f) => f.size <= MAX_SIZE && ACCEPT.split(',').some((ext) => f.name.toLowerCase().endsWith(ext)));
-        const next = [...files, ...good];
-        setProblem(
-            good.length < picked.length ? 'Sebagian berkas dilewati. Pakai foto, PDF, Word, Excel, atau PowerPoint, paling besar 10 MB.' : next.length > MAX_FILES ? `Paling banyak ${MAX_FILES} berkas sekali unggah.` : undefined,
-        );
-        form.clearErrors();
-        form.setData('files', next.slice(0, MAX_FILES));
-    };
     const error = problem ?? Object.values(form.errors as Record<string, string>)[0];
 
     return (
@@ -311,36 +298,19 @@ function UploadForm({ url }: { url: string }) {
                 form.post(`${url}/bukti`, { preserveScroll: true, onSuccess: () => form.reset() });
             }}
         >
-            <div
-                onDragOver={(e) => {
-                    e.preventDefault();
-                    setOver(true);
+            <FileDrop
+                accept={DOCUMENTS}
+                megabytes={10}
+                multiple
+                label="Berkas bukti"
+                disabled={form.processing}
+                onPick={(picked, message) => {
+                    const next = [...files, ...picked];
+                    setProblem(message ?? (next.length > MAX_FILES ? `Paling banyak ${MAX_FILES} berkas sekali unggah.` : undefined));
+                    form.clearErrors();
+                    form.setData('files', next.slice(0, MAX_FILES));
                 }}
-                onDragLeave={() => setOver(false)}
-                onDrop={(e) => {
-                    e.preventDefault();
-                    setOver(false);
-                    add(e.dataTransfer.files);
-                }}
-                className={clsx('flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-dashed p-4 transition-colors', over ? 'border-primary bg-primary-soft' : 'border-input bg-field')}
-            >
-                <Button variant="outline" disabled={form.processing} onClick={() => input.current!.click()}>
-                    <Upload /> Pilih berkas
-                </Button>
-                <p className="min-w-0 flex-1 basis-52 text-xs text-caption-foreground">atau tarik ke sini. Foto, PDF, Word, Excel, atau PowerPoint, paling besar 10 MB per berkas.</p>
-                <input
-                    ref={input}
-                    type="file"
-                    multiple
-                    hidden
-                    accept={ACCEPT}
-                    aria-label="Berkas bukti"
-                    onChange={(e) => {
-                        add(e.target.files);
-                        e.target.value = '';
-                    }}
-                />
-            </div>
+            />
             {error && (
                 <p role="alert" className="text-xs text-destructive-text">
                     {error}

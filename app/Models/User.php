@@ -6,6 +6,7 @@ use App\Enums\Role;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
@@ -27,6 +28,12 @@ class User extends Authenticatable
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /** Proyek yang diikutinya sebagai anggota tim. Manajer proyek selalu termasuk anggota. */
+    public function projects(): BelongsToMany
+    {
+        return $this->belongsToMany(Project::class, 'project_member')->orderBy('name');
     }
 
     public function tasks(): HasMany

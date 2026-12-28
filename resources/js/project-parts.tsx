@@ -1,13 +1,14 @@
 import { Link, useForm } from '@inertiajs/react';
 import clsx from 'clsx';
-import { CalendarClock, ExternalLink, FileText, History, ListChecks } from 'lucide-react';
+import { CalendarClock, ExternalLink, FileText, History, Link2, ListChecks } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { date, dateTime, dayNumber, dueIn, fromDayNumber, longDate, time } from './format';
+import { fileIcon } from './files';
+import { date, dateTime, dayNumber, dueIn, fileSize, fromDayNumber, longDate, time } from './format';
 import type { CurvePoint } from './curve';
-import type { Approval, CalendarEvent, Delay, Person, Project, ProjectBudget, ProjectLog, Risk, Task } from './types';
+import type { Approval, CalendarEvent, Delay, Person, Project, ProjectBudget, ProjectLog, ProjectTemplate, Risk, Task } from './types';
 import { Avatar, Badge, Button, Empty, Field, FormActions, Modal } from './ui';
 
-export type Document = { id: number; name: string; kind: string; url: string; adder: string; at: string };
+export type Document = { id: number; name: string; kind: string; url: string; mime: string | null; size: number | null; adder: string; at: string };
 export type Feedback = { id: number; body: string; author: string; role: string; at: string; reply: string | null; handler: string | null; handledAt: string | null; open: boolean };
 export type Section = 'timeline' | 'tugas' | 'meeting' | 'tim' | 'anggaran' | 'risiko' | 'dokumen' | 'feedback' | 'riwayat';
 export type ProjectProps = {
@@ -35,6 +36,10 @@ export type ProjectProps = {
     nextStatuses: Project['status'][];
     canResubmit: boolean;
     canAssignManager: boolean;
+    canSaveTemplate: boolean;
+    /** Template yang dipilih saat mengajukan. */
+    template: { id: number; name: string } | null;
+    templates: ProjectTemplate[];
     managers: Person[];
     proposal: { reason: string; note: string | null; decider: string | null } | null;
 };
@@ -101,10 +106,17 @@ export function NavPill({ href, active, children }: { href: string; active?: boo
     );
 }
 
-export function NoTasks({ status }: { status: Project['status'] }) {
+/** template: nama template yang dipilih saat mengajukan. onTemplate: hanya ada bila proyek boleh diisi dari template sekarang. */
+export function NoTasks({ status, template, onTemplate }: { status: Project['status']; template?: string; onTemplate?: () => void }) {
     return (
-        <Empty icon={ListChecks} title="Belum ada tugas">
-            {status === 'diajukan' ? 'Tugas bisa ditambahkan setelah Direksi menyetujui proyek ini.' : 'Tugas yang ditambahkan manajer proyek akan muncul di sini.'}
+        <Empty icon={ListChecks} title="Belum ada tugas" action={onTemplate && <Button onClick={onTemplate}>Pakai template</Button>}>
+            {status === 'diajukan'
+                ? template
+                    ? `Tugas dari template ${template} dibuat otomatis setelah Direksi menyetujui proyek ini.`
+                    : 'Tugas bisa ditambahkan setelah Direksi menyetujui proyek ini.'
+                : onTemplate
+                  ? 'Tambahkan satu per satu, impor dari Excel, atau mulai dari template.'
+                  : 'Tugas yang ditambahkan manajer proyek akan muncul di sini.'}
         </Empty>
     );
 }
@@ -112,7 +124,7 @@ export function NoTasks({ status }: { status: Project['status'] }) {
 export function NoDocuments() {
     return (
         <Empty icon={FileText} title="Belum ada dokumen">
-            Tautan kontrak, gambar, dan laporan proyek akan terkumpul di sini.
+            Kontrak, gambar, dan laporan proyek akan terkumpul di sini.
         </Empty>
     );
 }
@@ -195,16 +207,18 @@ export function LogItem({ log: l }: { log: ProjectLog }) {
 }
 
 export function DocumentItem({ document: d, children }: { document: Document; children?: ReactNode }) {
+    const Icon = d.mime ? fileIcon(d.mime) : Link2;
     return (
         <li className="flex items-center gap-4 border-t border-border-faint px-5 py-3 sm:px-6">
-            <FileText aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+            <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1">
                 <a href={d.url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1.5 font-medium underline-offset-4 hover:underline">
                     <span className="truncate">{d.name}</span>
                     <ExternalLink aria-label="buka di tab baru" className="size-3.5 shrink-0" />
                 </a>
                 <p className="text-xs text-caption-foreground">
-                    {d.kind}, ditambahkan {d.adder}, {date(d.at)}
+                    {d.kind}
+                    {d.size !== null && `, ${fileSize(d.size)}`}, ditambahkan {d.adder}, {date(d.at)}
                 </p>
             </div>
             {children}

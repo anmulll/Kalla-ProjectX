@@ -12,6 +12,7 @@ use App\Models\CalendarEvent;
 use App\Models\Expense;
 use App\Models\Notice;
 use App\Models\Project;
+use App\Models\ProjectTemplate;
 use App\Models\Task;
 use App\Models\TaskFile;
 use App\Models\TaskLog;
@@ -419,11 +420,12 @@ class DemoData
     /** Mengembalikan proyek dan kalender. Akun tidak disentuh supaya presenter tetap masuk. */
     public static function reset(): void
     {
-        $oldFiles = Storage::directories('bukti');
+        $oldFiles = [...Storage::directories('bukti'), ...Storage::directories('dokumen')];
         DB::transaction(function () {
             Notice::query()->delete();
             CalendarEvent::query()->delete();
             Project::query()->delete();
+            ProjectTemplate::whereNotNull('unit_id')->delete();
             self::fill();
         });
         // Setelah transaksi, supaya berkas tidak hilang bila pengisian gagal.
@@ -465,6 +467,8 @@ class DemoData
         self::costs($projects);
         History::rebuild();
         self::risks($projects, $people);
+        // Contoh template milik unit, disimpan dari proyek yang sudah pernah dijalankan.
+        ProjectTemplate::fromProject($projects['Gudang Distribusi Kariango'], $projects['Gudang Distribusi Kariango']->manager, 'Gudang transit', 'Disusun dari Gudang Distribusi Kariango, termasuk pemesanan rangka baja.');
         self::recentChanges();
     }
 
@@ -546,8 +550,11 @@ class DemoData
 
         foreach ($projects as $project) {
             $slug = Str::slug($project->name);
+            $content = self::pdf(['Kerangka acuan kerja (data contoh)', '', "Proyek: $project->name", "Unit: {$project->unit->name}", "Manajer: {$project->manager->name}", "Jadwal: {$project->start_date->translatedFormat('j M Y')} sampai {$project->end_date->translatedFormat('j M Y')}", 'Anggaran: '.Present::rupiah($project->budget), '', ...explode("\n", wordwrap($project->description, 70))]);
+            $path = "dokumen/$project->id/kerangka-acuan-kerja.pdf";
+            Storage::put($path, $content);
             $project->documents()->createMany([
-                ['added_by' => $project->manager_id, 'name' => 'Kerangka acuan kerja', 'kind' => 'Kontrak', 'url' => "https://example.com/$slug/kak"],
+                ['added_by' => $project->manager_id, 'name' => 'Kerangka acuan kerja', 'kind' => 'Kontrak', 'path' => $path, 'mime' => 'application/pdf', 'size' => strlen($content)],
                 ['added_by' => $project->manager_id, 'name' => 'Laporan bulan terakhir', 'kind' => 'Laporan', 'url' => "https://example.com/$slug/laporan"],
             ]);
         }

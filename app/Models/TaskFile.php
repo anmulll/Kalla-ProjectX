@@ -8,8 +8,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** Bukti pengerjaan tugas. */
 class TaskFile extends Model
 {
-    public const TYPES = 'jpg,jpeg,png,webp,pdf,docx,xlsx,pptx';
-
     protected $guarded = [];
 
     public function task(): BelongsTo

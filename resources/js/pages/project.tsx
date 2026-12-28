@@ -1,6 +1,6 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { Check, CheckCircle2, Printer, ShieldCheck, Users } from 'lucide-react';
+import { Check, CheckCircle2, FileSpreadsheet, Printer, ShieldCheck, Users } from 'lucide-react';
 import { useState } from 'react';
 import { CostList, ExpenseModal } from '../costs';
 import { Curve, curveNote } from '../curve';
@@ -9,6 +9,7 @@ import { FeedbackForm } from '../feedback-form';
 import { EventModal } from '../event-modal';
 import { DocumentItem, FeedbackItem, FULL, GRID, isCurrent, isLate, LEFT, LogItem, MeetingItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, TaskNote, tomorrow, WIDE, type Document, type Feedback, type ProjectProps } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
+import { ApplyTemplateModal } from '../templates';
 import { Timeline, type Bar } from '../timeline';
 import { ProposeModal } from '../propose-modal';
 import { byUrgency, NoRisks, openRisks, RiskItem } from '../risks';
@@ -18,9 +19,9 @@ import { Avatar, Badge, Button, buttonClass, Card, ConfirmButton, Empty, Field, 
 const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status' };
 
 /** Ringkasan satu proyek. Setiap kartu menampilkan yang terpenting dan menuju halaman detailnya. */
-export default function ProjectPage({ project, tasks, documents, feedback, meetings, logs, logCount, budget, curve, forecast, risks, people, canSchedule, pending, canManage, canAnswer, nextStatuses, canResubmit, canAssignManager, managers, proposal }: ProjectProps) {
+export default function ProjectPage({ project, tasks, documents, feedback, meetings, logs, logCount, budget, curve, forecast, risks, people, canSchedule, pending, canManage, canAnswer, nextStatuses, canResubmit, canAssignManager, managers, proposal, template, templates }: ProjectProps) {
     const { today, user } = usePage<SharedProps>().props;
-    const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'resubmit' | 'manager' | null>(null);
+    const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'resubmit' | 'manager' | 'template' | null>(null);
     const close = () => setModal(null);
     const allDone = tasks.length > 0 && tasks.every((t) => t.status === 'selesai');
 
@@ -33,6 +34,9 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
                     <>
                         <a href={`/proyek/${project.id}/laporan`} className={buttonClass({})}>
                             <Printer /> Cetak laporan
+                        </a>
+                        <a href={`/proyek/${project.id}/ekspor`} className={buttonClass({})}>
+                            <FileSpreadsheet /> Ekspor Excel
                         </a>
                         {canAssignManager && (
                             <Button variant="outline" onClick={() => setModal('manager')}>
@@ -91,7 +95,7 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
                     </Card>
                 )}
                 <CostCard project={project} budget={budget} left={tasks.length === 0} onAdd={canManage ? () => setModal('expense') : undefined} />
-                <TaskCard project={project} tasks={tasks} delays={forecast.tasks} today={today} />
+                <TaskCard project={project} tasks={tasks} delays={forecast.tasks} today={today} template={template?.name} onTemplate={canManage ? () => setModal('template') : undefined} />
                 <TeamCard project={project} tasks={tasks} today={today} />
                 <RiskCard project={project} risks={risks} />
                 <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />
@@ -121,7 +125,8 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
 
             {modal === 'change' && <ChangeModal project={project} pending={pending} types={canManage ? ['jadwal', 'anggaran', 'status'] : ['status']} nextStatuses={nextStatuses} onClose={close} />}
             {modal === 'manager' && <ManagerModal project={project} managers={managers} onClose={close} />}
-            {modal === 'resubmit' && <ProposeModal managers={managers} picksManager={user!.role === 'kepala_unit'} draft={{ ...project, reason: proposal?.reason ?? '' }} onClose={close} />}
+            {modal === 'resubmit' && <ProposeModal managers={managers} picksManager={user!.role === 'kepala_unit'} templates={templates} draft={{ ...project, reason: proposal?.reason ?? '', templateId: template?.id ?? null }} onClose={close} />}
+            {modal === 'template' && <ApplyTemplateModal project={project} templates={templates} onClose={close} />}
             {modal === 'expense' && <ExpenseModal project={project} categories={budget.categories} today={today} onClose={close} />}
             {modal === 'meeting' && <EventModal project={project} people={people} on={tomorrow(today)} onClose={close} />}
         </>
@@ -270,7 +275,7 @@ function PhaseCard({ project, tasks, today }: { project: Project; tasks: Task[];
 
 const SHOWN = 5;
 
-function TaskCard({ project, tasks, delays, today }: { project: Project; tasks: Task[]; delays: Record<number, Delay>; today: string }) {
+function TaskCard({ project, tasks, delays, today, template, onTemplate }: { project: Project; tasks: Task[]; delays: Record<number, Delay>; today: string; template?: string; onTemplate?: () => void }) {
     const count = (status: Task['status']) => tasks.filter((t) => t.status === status).length;
     const note = (['terhambat', 'berjalan', 'belum', 'selesai'] as const).flatMap((s) => (count(s) ? `${count(s)} ${taskStates[s].label.toLowerCase()}` : [])).join(', ');
     // Yang lewat tenggat, lalu terhambat, lalu berjalan, lalu belum mulai.
@@ -311,7 +316,7 @@ function TaskCard({ project, tasks, delays, today }: { project: Project; tasks: 
             ) : tasks.length ? (
                 <Empty icon={CheckCircle2} title="Semua tugas sudah selesai" />
             ) : (
-                <NoTasks status={project.status} />
+                <NoTasks status={project.status} template={template} onTemplate={onTemplate} />
             )}
         </Card>
     );
@@ -467,7 +472,7 @@ function DocumentCard({ project, documents }: { project: Project; documents: Doc
             title="Dokumen"
             // Di tablet kartu ini tidak berpasangan, jadi memakai satu baris penuh.
             className={clsx(RIGHT, 'md:max-xl:col-span-6')}
-            note={documents.length > 0 && `${documents.length} tautan`}
+            note={documents.length > 0 && `${documents.length} dokumen`}
             flush
             action={
                 <SectionLink project={project} section="dokumen">

@@ -52,6 +52,21 @@ export type Project = {
     overBudget: boolean;
 };
 
+/** unit null: bawaan untuk semua unit. start dan end: hari sejak proyek dimulai. */
+export type ProjectTemplate = {
+    id: number;
+    name: string;
+    description: string | null;
+    unit: string | null;
+    creator: string | null;
+    days: number;
+    tasks: number;
+    phases: { name: string; tasks: string[]; start: number; end: number }[];
+    costs: { category: string; percent: number }[];
+    risks: string[];
+    canDelete: boolean;
+};
+
 export type TaskStatus = 'belum' | 'berjalan' | 'terhambat' | 'selesai';
 
 export type Task = {

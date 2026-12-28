@@ -6,6 +6,7 @@ use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\ExcelController;
 use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\MeetingController;
@@ -14,10 +15,12 @@ use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RiskController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TaskDocumentController;
 use App\Http\Controllers\TaskFileController;
 use App\Http\Controllers\TaskNoteController;
+use App\Http\Controllers\TemplateController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -34,6 +37,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/', DashboardController::class);
     Route::get('/proyek', [ProjectController::class, 'index']);
     Route::post('/proyek', [ProjectController::class, 'store']);
+    Route::get('/proyek/template', [TemplateController::class, 'index']);
+    Route::delete('/proyek/template/{template}', [TemplateController::class, 'destroy']);
+    Route::get('/proyek/ekspor', [ExcelController::class, 'projects']);
+    Route::get('/cari', SearchController::class);
     Route::get('/tugas', [TaskController::class, 'index']);
     Route::get('/kalender', [CalendarController::class, 'index']);
     Route::post('/kalender', [CalendarController::class, 'store']);
@@ -61,6 +68,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/risiko', [RiskController::class, 'store']);
         Route::patch('/risiko/{risk}', [RiskController::class, 'update']);
         Route::delete('/risiko/{risk}', [RiskController::class, 'destroy']);
+        Route::post('/template', [TemplateController::class, 'store']);
+        Route::post('/pakai-template', [TemplateController::class, 'apply']);
+        Route::get('/ekspor', [ExcelController::class, 'project']);
+        Route::get('/impor/{kind}', [ExcelController::class, 'blank'])->whereIn('kind', ['tugas', 'pengeluaran']);
+        Route::post('/impor/tugas', [ExcelController::class, 'tasks']);
+        Route::post('/impor/pengeluaran', [ExcelController::class, 'expenses']);
         Route::post('/selesai', [ProjectController::class, 'complete']);
         Route::post('/pengajuan', [ApprovalController::class, 'store']);
         Route::post('/ajukan-ulang', [ProjectController::class, 'resubmit']);
@@ -82,6 +95,7 @@ Route::middleware('auth')->group(function () {
         Route::patch('/tim/{member}', [MemberController::class, 'update']);
         Route::delete('/tim/{member}', [MemberController::class, 'destroy']);
         Route::post('/dokumen', [DocumentController::class, 'store']);
+        Route::get('/dokumen/{document}', [DocumentController::class, 'show']);
         Route::delete('/dokumen/{document}', [DocumentController::class, 'destroy']);
     });
 });

@@ -13,6 +13,7 @@ use App\Models\Document;
 use App\Models\Expense;
 use App\Models\Notice;
 use App\Models\Project;
+use App\Models\ProjectTemplate;
 use App\Models\Task;
 use App\Models\User;
 use App\Support\Curve;
@@ -53,6 +54,7 @@ class ProjectController extends Controller
                 'openFeedback' => $p->open_feedback_count,
             ]),
             'managers' => self::managersOf($user),
+            'templates' => Present::templates($user),
         ]);
     }
 
@@ -119,6 +121,10 @@ class ProjectController extends Controller
             'canAnswer' => $answers,
             'nextStatuses' => $user->can('changeStatus', $project) ? array_column($project->status->next(), 'value') : [],
             'canResubmit' => $user->can('resubmit', $project),
+            'canSaveTemplate' => $user->can('saveTemplate', $project),
+            'template' => $project->template?->only('id', 'name'),
+            // Untuk mengisi proyek yang masih kosong, atau memperbaiki pengajuannya.
+            'templates' => $tasks->isEmpty() && ($manage || $user->can('resubmit', $project)) ? Present::templates($user) : [],
             'canAssignManager' => $user->can('assignManager', $project),
             'managers' => self::managersOf($user),
             // Pengajuan proyek yang terakhir, untuk menampilkan catatan penolakan dan mengisi ulang formulirnya.
@@ -174,6 +180,7 @@ class ProjectController extends Controller
             'end_date' => 'required|date_format:Y-m-d|after:start_date|before:2100-01-01',
             'budget' => 'required|integer|min:1|max:1000000000000000',
             'reason' => 'required|string|max:1000',
+            'template_id' => ['nullable', Rule::in(ProjectTemplate::visibleTo($user)->pluck('id'))],
             'manager_id' => $user->role === Role::KepalaUnit ? self::managerRule($user) : 'exclude',
         ]);
 
@@ -199,7 +206,7 @@ class ProjectController extends Controller
     }
 
     /** Manajer di unit Kepala Unit ini, untuk pilihan di formulir. */
-    private static function managersOf(User $user): Collection
+    public static function managersOf(User $user): Collection
     {
         return $user->role === Role::KepalaUnit
             ? User::where('role', Role::Manajer)->where('unit_id', $user->unit_id)->orderBy('name')->get()->map(Present::person(...))

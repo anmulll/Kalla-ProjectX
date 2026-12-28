@@ -178,6 +178,9 @@ class Approval extends Model
 
             if ($this->type === ApprovalType::ProyekBaru) {
                 $project->update(['status' => $approve ? ProjectStatus::Berjalan : ProjectStatus::Ditolak]);
+                if ($approve && ! $project->tasks()->exists()) {
+                    $project->template?->applyTo($project, $this->requester);
+                }
             } elseif ($approve) {
                 match ($this->type) {
                     ApprovalType::Anggaran => $project->update(['budget' => (int) $this->new_value]),

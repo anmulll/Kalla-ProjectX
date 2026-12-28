@@ -194,8 +194,9 @@ class DemoTest extends TestCase
         $id = Project::where('name', 'Gudang Distribusi Kariango')->value('id');
         $task = Project::find($id)->tasks()->value('id');
         $meeting = Project::find($id)->events()->whereNotNull('minutes_at')->value('id');
+        $document = Project::find($id)->documents()->whereNotNull('path')->value('id');
         foreach (['nurhayati', 'syamsul', 'rahmat', 'irfan', 'ridwan'] as $name) {
-            foreach (['/', '/proyek', "/proyek/$id", "/proyek/$id/tim", "/proyek/$id/riwayat", "/proyek/$id/timeline", "/proyek/$id/anggaran", "/proyek/$id/risiko", "/proyek/$id/laporan", "/proyek/$id/meeting/$meeting", "/proyek/$id/tugas/$task", '/tugas', '/kalender', '/persetujuan', '/notifikasi', '/laporan'] as $url) {
+            foreach (['/', '/proyek', "/proyek/$id", "/proyek/$id/tim", "/proyek/$id/riwayat", "/proyek/$id/timeline", "/proyek/$id/anggaran", "/proyek/$id/risiko", "/proyek/$id/laporan", "/proyek/$id/meeting/$meeting", "/proyek/$id/tugas/$task", '/tugas', '/kalender', '/persetujuan', '/notifikasi', '/laporan', '/cari?q=gudang', '/proyek/ekspor', "/proyek/$id/ekspor", "/proyek/$id/dokumen/$document"] as $url) {
                 $this->as($name)->get($url)->assertOk();
             }
         }

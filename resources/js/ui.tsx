@@ -398,12 +398,12 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     );
 }
 
-export function FormActions({ onCancel, busy, children, danger }: { onCancel: () => void; busy: boolean; children: ReactNode; danger?: boolean }) {
+export function FormActions({ onCancel, busy, busyLabel = 'Menyimpan…', disabled, children, danger }: { onCancel: () => void; busy: boolean; busyLabel?: string; disabled?: boolean; children: ReactNode; danger?: boolean }) {
     return (
         <div className="flex justify-end gap-2 pt-2">
             <Button onClick={onCancel}>Batal</Button>
-            <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={busy}>
-                {busy ? 'Menyimpan…' : children}
+            <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={busy || disabled}>
+                {busy ? busyLabel : children}
             </Button>
         </div>
     );

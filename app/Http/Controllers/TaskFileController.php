@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskFile;
+use App\Support\Files;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,8 +21,7 @@ class TaskFileController extends Controller
         Gate::authorize('updateStatus', $task);
         $data = $request->validate([
             'files' => 'required|array|max:5',
-            // Isi dan nama berkas sama-sama diperiksa, supaya berkas lain tidak bisa menyamar.
-            'files.*' => 'file|max:10240|mimes:'.TaskFile::TYPES.'|extensions:'.TaskFile::TYPES,
+            'files.*' => Files::rule(10),
             'note' => 'nullable|string|max:255',
         ]);
 
@@ -46,15 +46,8 @@ class TaskFileController extends Controller
     public function show(Project $project, Task $task, TaskFile $file): StreamedResponse
     {
         Gate::authorize('view', $project);
-        abort_unless(Storage::exists($file->path), 404);
-        // Hanya gambar dan PDF yang dibuka di browser, sisanya diunduh.
-        $inline = str_starts_with($file->mime, 'image/') || $file->mime === 'application/pdf';
 
-        return Storage::response($file->path, $file->name, [
-            'Content-Type' => $file->mime,
-            'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'private, max-age=3600',
-        ], $inline ? 'inline' : 'attachment');
+        return Files::open($file->path, $file->name, $file->mime);
     }
 
     public function destroy(Request $request, Project $project, Task $task, TaskFile $file): RedirectResponse

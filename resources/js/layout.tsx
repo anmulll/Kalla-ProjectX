@@ -1,6 +1,6 @@
 import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import clsx from 'clsx';
-import { Bell, CalendarDays, CheckCircle2, ClipboardCheck, FolderKanban, LayoutGrid, ListChecks, LogOut, Menu, Moon, RotateCcw, Sun, X, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarDays, CheckCircle2, ClipboardCheck, FolderKanban, LayoutGrid, ListChecks, LogOut, Menu, Moon, RotateCcw, Search, Sun, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LogoKalla } from './logo';
 import type { Account, SharedProps } from './types';
@@ -69,6 +69,15 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     return (
         <div className="flex h-full flex-col justify-between gap-6 overflow-y-auto p-5">
             <nav aria-label="Menu utama" className="space-y-1.5">
+                <Link
+                    href="/cari"
+                    onClick={onNavigate}
+                    aria-current={path === '/cari' ? 'page' : undefined}
+                    className="mb-3! flex items-center gap-3 rounded-lg border border-input bg-field px-3.5 py-2.5 text-sm text-caption-foreground transition-colors hover:bg-muted-hover hover:text-foreground aria-[current]:border-sidebar-accent-border aria-[current]:text-foreground"
+                >
+                    <Search aria-hidden className="size-[18px] shrink-0" />
+                    Cari di semua proyek
+                </Link>
                 {NAV.map(([href, label, Icon]) => {
                     const active = href === '/' ? path === '/' : path.startsWith(href);
                     return (
@@ -211,7 +220,12 @@ export function Layout({ children }: { children: ReactNode }) {
                         <span className="font-semibold">ProjectX</span>
                     </div>
                     <div className="flex items-center gap-3">
-                        <Badge tone="warning">Data contoh</Badge>
+                        <Badge tone="warning" className="max-[26rem]:hidden">
+                            Data contoh
+                        </Badge>
+                        <LinkButton icon href="/cari" aria-label="Cari di semua proyek">
+                            <Search />
+                        </LinkButton>
                         <LinkButton icon href="/notifikasi" aria-label={unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'} className="relative">
                             <Bell />
                             {unread > 0 && <Count n={unread} label="belum dibaca" className="absolute -top-2 -right-2 px-1.5!" />}

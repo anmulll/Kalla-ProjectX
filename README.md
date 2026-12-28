@@ -30,7 +30,8 @@ Untuk masuk dengan email dan kata sandi, isi `DEMO_PASSWORD` di `.env` lalu jala
 3. **Kepala Unit**: buka Persetujuan, lalu setujui.
 4. **Direksi**: timeline sudah bergeser dan proyek tidak lagi terlambat. Di Riwayat terlihat siapa yang mengajukan dan memutuskan.
 5. **Manajer Proyek**: buka meeting terakhir proyek itu, lalu pilih Jadikan tugas pada salah satu keputusannya. Penanggung jawabnya mendapat notifikasi. Coba juga Catat pengeluaran, realisasinya langsung bertambah.
-6. **Direksi**: pilih Cetak rekap di Ringkasan, atau Cetak laporan di halaman proyek, lalu simpan sebagai PDF.
+6. **Direksi**: pilih Cetak rekap di Ringkasan, atau Cetak laporan di halaman proyek, lalu simpan sebagai PDF. Pilih Ekspor Excel bila angkanya ingin diolah lagi.
+7. **Manajer Proyek**: buka Proyek, pilih Template, lalu Ajukan proyek. Setelah Kepala Unit dan Direksi menyetujui, tugas, pembagian anggaran, dan risikonya sudah terisi.
 
 Untuk menunjukkan satu unit atau sektor saja, klik sektornya di Ringkasan, atau pakai saringan unit di Ringkasan, Proyek, Tugas, dan Persetujuan.
 
@@ -48,7 +49,7 @@ npx tsc --noEmit
 - Isi `APP_ENV=production` dan `APP_DEBUG=false`. Mode demo mati sendiri di production. Selama mode demo menyala, siapa pun yang bisa membuka alamatnya bisa masuk sebagai Direksi.
 - Jangan jalankan `db:seed`, karena isinya data contoh.
 - Batas kenaikan anggaran yang cukup diputuskan Kepala Unit ada di `config/projectx.php` (`budget_limit_percent`, sekarang 10% dari anggaran awal). Sesuaikan dengan aturan Kalla.
-- Belum ada: pengelolaan akun, SSO, notifikasi lewat email (saat ini hanya di dalam aplikasi), dan unggah dokumen proyek.
-- Bukti tugas disimpan di `storage/app/private/bukti`. Sertakan folder ini dalam cadangan bersama database, dan atur `upload_max_filesize` minimal 10M serta `post_max_size` minimal 55M di `php.ini`.
+- Belum ada: pengelolaan akun, SSO, notifikasi lewat email (saat ini hanya di dalam aplikasi).
+- Bukti tugas dan dokumen proyek disimpan di `storage/app/private` (`bukti` dan `dokumen`). Sertakan folder ini dalam cadangan bersama database, dan atur `upload_max_filesize` minimal 25M serta `post_max_size` minimal 55M di `php.ini`.
 
 Dokumen lain: [PRD](docs/PRD.md), [spesifikasi](docs/superpowers/specs/2026-12-24-projectx-design.md), [desain](DESIGN.md).

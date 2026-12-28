@@ -9,6 +9,7 @@ use App\Models\Document;
 use App\Models\Expense;
 use App\Models\Project;
 use App\Models\ProjectLog;
+use App\Models\ProjectTemplate;
 use App\Models\Risk;
 use App\Models\Task;
 use App\Models\User;
@@ -38,10 +39,37 @@ class Present
         ]);
     }
 
+    /** Template yang bisa dipakai pengguna ini, milik unitnya lebih dulu. */
+    public static function templates(User $user): Collection
+    {
+        return ProjectTemplate::visibleTo($user)->with(['unit', 'creator'])->orderByRaw('unit_id IS NULL')->orderBy('name')->get()->map(function (ProjectTemplate $t) use ($user) {
+            $tasks = collect($t->content['tasks']);
+
+            return [
+                'id' => $t->id, 'name' => $t->name, 'description' => $t->description, 'unit' => $t->unit?->name, 'creator' => $t->creator?->name,
+                'days' => $t->content['days'], 'tasks' => $tasks->count(),
+                'phases' => $tasks->groupBy('phase')->map(fn (Collection $list, string $name) => [
+                    'name' => $name, 'tasks' => $list->pluck('title'), 'start' => $list->min('start'), 'end' => $list->max('end'),
+                ])->values(),
+                'costs' => collect($t->content['costs'])->sortDesc()->map(fn ($percent, string $category) => ['category' => $category, 'percent' => $percent])->values(),
+                'risks' => array_column($t->content['risks'], 'title'),
+                'canDelete' => $t->canDelete($user),
+            ];
+        });
+    }
+
+    /** Berkas yang diunggah dibuka lewat aplikasi, supaya hak aksesnya tetap diperiksa. */
+    public static function documentUrl(Document $document): string
+    {
+        return $document->path ? "/proyek/$document->project_id/dokumen/$document->id" : $document->url;
+    }
+
     public static function document(Document $document): array
     {
         return [
-            'id' => $document->id, 'name' => $document->name, 'kind' => $document->kind, 'url' => $document->url,
+            'id' => $document->id, 'name' => $document->name, 'kind' => $document->kind, 'url' => self::documentUrl($document),
+            // null untuk tautan ke tempat lain.
+            'mime' => $document->mime, 'size' => $document->size,
             'adder' => $document->adder->name, 'at' => $document->created_at->format('Y-m-d H:i'),
         ];
     }
