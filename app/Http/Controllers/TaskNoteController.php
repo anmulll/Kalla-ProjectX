@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Models\Notice;
-use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -14,8 +13,9 @@ use Illuminate\Support\Facades\Gate;
 class TaskNoteController extends Controller
 {
     /** Semua orang ICT yang bisa melihat proyek boleh menulis. Pengguna menyampaikan pendapatnya lewat feedback proyek. */
-    public function __invoke(Request $request, Project $project, Task $task): RedirectResponse
+    public function __invoke(Request $request, Task $task): RedirectResponse
     {
+        $project = $task->project;
         Gate::authorize('view', $project);
         abort_if($request->user()->role === Role::Pengguna, 403);
         $data = $request->validate(['body' => 'required|string|max:2000'], attributes: ['body' => 'catatan']);

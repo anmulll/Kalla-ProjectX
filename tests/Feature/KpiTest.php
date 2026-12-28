@@ -119,7 +119,7 @@ class KpiTest extends TestCase
         $project = $this->project(['start_date' => '2026-10-01']);
         $task = $this->task($project, ['start_date' => '2026-11-01', 'due_date' => '2026-11-20', 'status' => TaskStatus::Selesai]);
         $form = ['phase' => 'Persiapan', 'title' => 'Judul baru', 'assignee_id' => $task->assignee_id, 'start_date' => '2026-11-01'];
-        $url = "/proyek/$project->id/tugas/$task->id";
+        $url = "/tugas/$task->id";
 
         $this->actingAs($project->manager)->put($url, $form + ['due_date' => '2027-01-20'])->assertSessionHasErrors('due_date');
         $this->assertSame('2026-11-20', $task->fresh()->due_date->toDateString());

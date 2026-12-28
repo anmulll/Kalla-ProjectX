@@ -9,7 +9,7 @@ import { FeedbackForm } from '../feedback-form';
 import { heldBy } from '../flow';
 import { GithubCard } from '../github';
 import { EventModal } from '../event-modal';
-import { DocumentItem, FeedbackItem, FULL, GRID, isBehind, isLate, LEFT, LogItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, tomorrow, WIDE, type Document, type Feedback, type ProjectProps, taskUrl } from '../project-parts';
+import { DocumentItem, FeedbackItem, FULL, GRID, isBehind, isLate, LEFT, LogItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, sectionUrl, TaskLink, tomorrow, WIDE, type Document, type Feedback, type ProjectProps, taskUrl } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
 import { ApplyTemplateModal } from '../templates';
 import { Timeline, type Bar } from '../timeline';
@@ -276,7 +276,7 @@ function StateCard({
                                 label="Akibat"
                                 value={
                                     held ? (
-                                        <Link href={`/proyek/${project.id}/tugas`} className="underline-offset-4 hover:text-primary-text hover:underline">
+                                        <Link href={sectionUrl(project.id, 'tugas')} className="underline-offset-4 hover:text-primary-text hover:underline">
                                             {held} tugas lain tertahan
                                         </Link>
                                     ) : (
@@ -753,7 +753,7 @@ function StartModal({ project, tasks, risks, budget, today, onClose }: { project
 
 /** Syarat serah terima, urutannya sama dengan pesan dari server. Tautannya ke tempat membereskannya. */
 const CHECKS: [Exclude<keyof Closing, 'unproven'>, string, string, (projectId: number) => string][] = [
-    ['tasks', 'Semua tugas selesai', 'belum selesai', (id) => `/proyek/${id}/tugas`],
+    ['tasks', 'Semua tugas selesai', 'belum selesai', (id) => sectionUrl(id, 'tugas')],
     ['unchecked', 'Semua hasil sudah diperiksa', 'belum diperiksa', () => '/tugas'],
     ['risks', 'Semua risiko ditutup', 'belum ditutup', (id) => `/proyek/${id}/risiko`],
     ['feedback', 'Semua feedback dijawab', 'belum dijawab', (id) => `/proyek/${id}/feedback`],

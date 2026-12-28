@@ -60,7 +60,7 @@ class DocumentTest extends TestCase
     public function test_a_task_can_get_an_uploaded_document(): void
     {
         $task = $this->task($this->project());
-        $this->actingAs($task->assignee)->post("/proyek/$task->project_id/tugas/$task->id/dokumen", ['name' => 'Berita acara', 'kind' => 'Laporan', 'file' => $this->pdf()])->assertSessionHasNoErrors();
+        $this->actingAs($task->assignee)->post("/tugas/$task->id/dokumen", ['name' => 'Berita acara', 'kind' => 'Laporan', 'file' => $this->pdf()])->assertSessionHasNoErrors();
         $this->assertSame('Berita acara', $task->documents()->sole()->name);
         Storage::assertExists($task->documents()->sole()->path);
     }

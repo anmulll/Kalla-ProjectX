@@ -64,8 +64,9 @@ class TaskController extends Controller
         ]);
     }
 
-    public function show(Request $request, Project $project, Task $task): Response
+    public function show(Request $request, Task $task): Response
     {
+        $project = $task->project;
         Gate::authorize('view', $project);
         $user = $request->user();
         $manage = $user->can('manage', $project);
@@ -125,8 +126,9 @@ class TaskController extends Controller
         return back()->with('message', 'Tugas ditambahkan.');
     }
 
-    public function update(Request $request, Project $project, Task $task): RedirectResponse
+    public function update(Request $request, Task $task): RedirectResponse
     {
+        $project = $task->project;
         Gate::authorize('manage', $project);
         $assignee = $task->assignee;
         $data = $this->validated($request, $project, $task);
@@ -175,25 +177,26 @@ class TaskController extends Controller
         return back()->with('message', 'Tugas diperbarui.');
     }
 
-    public function destroy(Request $request, Project $project, Task $task): RedirectResponse
+    public function destroy(Request $request, Task $task): RedirectResponse
     {
+        $project = $task->project;
         Gate::authorize('manage', $project);
         DB::transaction(function () use ($project, $task, $request) {
             Notice::where('url', $task->url())->delete();
             $task->delete();
             $project->log($request->user(), 'tugas', "menghapus tugas $task->title");
             if ($task->status !== TaskStatus::Selesai && $project->status !== ProjectStatus::Persiapan) {
-                Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas dihapus: $task->title", null, "/proyek/$project->id/tugas", $project);
+                Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas dihapus: $task->title", null, $project->tasksUrl(), $project);
             }
         });
         Storage::deleteDirectory($task->fileFolder());
 
         // Bukan back(): bila dihapus dari halaman tugas itu sendiri, alamatnya sudah tidak ada.
-        return redirect("/proyek/{$project->id}/tugas")->with('message', 'Tugas dihapus.');
+        return redirect($project->tasksUrl())->with('message', 'Tugas dihapus.');
     }
 
     /** undo: mengurungkan perubahan yang baru disimpan, jadi alasan pengembalian yang lama tetap berlaku. */
-    public function status(Request $request, Project $project, Task $task): RedirectResponse
+    public function status(Request $request, Task $task): RedirectResponse
     {
         Gate::authorize('updateStatus', $task);
         $data = $request->validate([
@@ -250,7 +253,7 @@ class TaskController extends Controller
             : $response->with('undo', ['url' => $task->url().'/status', 'data' => ['status' => $from->value, 'blocked_reason' => $reason, 'undo' => true]]);
     }
 
-    public function check(Request $request, Project $project, Task $task): RedirectResponse
+    public function check(Request $request, Task $task): RedirectResponse
     {
         Gate::authorize('check', $task);
         DB::transaction(function () use ($task, $request) {
@@ -263,8 +266,9 @@ class TaskController extends Controller
     }
 
     /** Hasil kerja yang belum cukup dikembalikan kepada penanggung jawabnya, dengan alasan. */
-    public function sendBack(Request $request, Project $project, Task $task): RedirectResponse
+    public function sendBack(Request $request, Task $task): RedirectResponse
     {
+        $project = $task->project;
         Gate::authorize('sendBack', $task);
         $data = $request->validate(['reason' => 'required|string|max:500'], attributes: ['reason' => 'alasan']);
         $by = $request->user();

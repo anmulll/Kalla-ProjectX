@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Document;
-use App\Models\Project;
 use App\Models\Task;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,8 +12,9 @@ use Illuminate\Validation\Rule;
 class TaskDocumentController extends Controller
 {
     /** Mengaitkan dokumen proyek yang sudah ada, atau menambah dokumen baru yang juga tampil di Dokumen proyek. */
-    public function store(Request $request, Project $project, Task $task): RedirectResponse
+    public function store(Request $request, Task $task): RedirectResponse
     {
+        $project = $task->project;
         Gate::authorize('updateStatus', $task);
         if ($request->filled('document_id')) {
             $data = $request->validate(['document_id' => ['integer', Rule::exists('documents', 'id')->where('project_id', $project->id)]]);
@@ -26,7 +26,7 @@ class TaskDocumentController extends Controller
         return back()->with('message', 'Dokumen dikaitkan dengan tugas.');
     }
 
-    public function destroy(Project $project, Task $task, Document $document): RedirectResponse
+    public function destroy(Task $task, Document $document): RedirectResponse
     {
         Gate::authorize('updateStatus', $task);
         $task->documents()->detach($document);

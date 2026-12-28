@@ -156,7 +156,7 @@ class AccountTest extends TestCase
         $this->get('/cari?q='.urlencode($gone->name))->assertDontSee('"id":'.$gone->id.',"title":'.json_encode($gone->name), false);
         $this->post("/proyek/$project->id/tim", ['user_id' => $idle->id])->assertSessionHasErrors('user_id');
         $dates = ['phase' => 'Akhir', 'title' => 'Serah terima', 'start_date' => '2026-12-20', 'due_date' => '2026-12-30'];
-        $this->post("/proyek/$project->id/tugas", $dates + ['assignee_id' => $gone->id])->assertSessionHasErrors('assignee_id');
+        $this->post("/tugas/proyek/$project->id", $dates + ['assignee_id' => $gone->id])->assertSessionHasErrors('assignee_id');
         $this->post("/proyek/$project->id/risiko", ['title' => 'Hujan', 'likelihood' => 2, 'impact' => 2, 'mitigation' => 'Terpal', 'owner_id' => $gone->id])->assertSessionHasErrors('owner_id');
 
         $this->actingAs($head)->get('/proyek')->assertInertia($lists('managers', $idle->id));
@@ -165,7 +165,7 @@ class AccountTest extends TestCase
         Notice::send([$gone, $head], $project->manager, 'tugas', 'Kabar', null, '/');
         $this->assertSame([$head->id], Notice::pluck('user_id')->all());
         // Namanya tetap terbaca di tugas lamanya.
-        $this->get("/proyek/$project->id/tugas")->assertSee(e($gone->name), false);
+        $this->get("/tugas/proyek/$project->id")->assertSee(e($gone->name), false);
     }
 
     public function test_managers_cannot_lock_themselves_out(): void

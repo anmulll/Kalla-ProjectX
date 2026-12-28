@@ -11,7 +11,7 @@ import { DocumentModal } from '../document-modal';
 import { TaskFlow } from '../flow';
 import { EventModal } from '../event-modal';
 import { ImportModal } from '../files';
-import { DocumentItem, FeedbackItem, isCurrent, isLate, LogItem, MeetingItem, meetingUrl, NavPill, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, TaskLink, TaskNote, taskUrl, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
+import { DocumentItem, FeedbackItem, isCurrent, isLate, LogItem, MeetingItem, meetingUrl, NavPill, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, sectionUrl, TaskLink, TaskNote, taskUrl, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
 import { byUrgency, cellOf, NoRisks, openRisks, RiskItem, RiskMap, RiskModal, type RiskCell } from '../risks';
 import { TaskModal } from '../task-modal';
 import { TaskStatusControl } from '../task-status';
@@ -20,7 +20,7 @@ import { Timeline, type Bar } from '../timeline';
 import type { CalendarEvent, Delay, Expense, Member, Person, Project, ProjectBudget, ProjectLog, Risk, SharedProps, Task } from '../types';
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, PageHeader, Pill, StepBar, StepLegend, taskStates } from '../ui';
 
-/** Halaman detail satu bagian proyek: /proyek/22/tugas dan seterusnya. */
+/** Halaman detail satu bagian proyek: /proyek/22/tim, atau /tugas/proyek/22 untuk tugasnya. */
 export default function ProjectSection({
     section,
     project,
@@ -75,11 +75,16 @@ export default function ProjectSection({
                 Pengguna: {project.unit}. Manajer: {project.manager}
             </PageHeader>
             <nav aria-label="Bagian proyek" className="mb-4 flex flex-wrap gap-2">
+                {section === 'tugas' && (
+                    <NavPill href="/tugas">
+                        <ArrowLeft aria-hidden className="size-3.5" /> Tugas
+                    </NavPill>
+                )}
                 <NavPill href={`/proyek/${project.id}`}>
                     <ArrowLeft aria-hidden className="size-3.5" /> Ringkasan proyek
                 </NavPill>
                 {Object.entries(sections).map(([id, [label, count]]) => (
-                    <NavPill key={id} href={`/proyek/${project.id}/${id}`} active={id === section}>
+                    <NavPill key={id} href={sectionUrl(project.id, id as Section)} active={id === section}>
                         {label}
                         {count !== undefined && <span className="tabular-nums">{count}</span>}
                     </NavPill>
@@ -235,7 +240,7 @@ function PhaseTasks({ name, project, tasks, delays, today, canManage, onEdit, al
                                             variant="ghost"
                                             icon
                                             aria-label={`Hapus ${t.title}`}
-                                            url={`/proyek/${project.id}/tugas/${t.id}`}
+                                            url={taskUrl(t)}
                                             title="Hapus tugas?"
                                             body={`"${t.title}" beserta bukti dan riwayatnya akan hilang dari proyek dan dari daftar tugas ${t.assignee}.`}
                                             confirm="Hapus tugas"

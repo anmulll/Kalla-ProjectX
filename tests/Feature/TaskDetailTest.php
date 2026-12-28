@@ -30,7 +30,7 @@ class TaskDetailTest extends TestCase
         parent::setUp();
         $this->project = $this->project();
         $this->task = $this->task($this->project);
-        $this->url = "/proyek/{$this->project->id}/tugas/{$this->task->id}";
+        $this->url = "/tugas/{$this->task->id}";
     }
 
     private function upload(User $by, ?UploadedFile $file = null): TaskFile
@@ -98,7 +98,7 @@ class TaskDetailTest extends TestCase
 
         // Alamat tugas lain tidak membuka bukti ini.
         $other = $this->task($this->project, ['assignee_id' => $this->task->assignee_id]);
-        $this->get("/proyek/{$this->project->id}/tugas/{$other->id}/bukti/{$image->id}")->assertNotFound();
+        $this->get("/tugas/{$other->id}/bukti/{$image->id}")->assertNotFound();
     }
 
     public function test_only_safe_file_types_and_sizes_are_accepted(): void
@@ -137,7 +137,7 @@ class TaskDetailTest extends TestCase
     public function test_deleting_a_task_removes_its_evidence(): void
     {
         $file = $this->upload($this->task->assignee);
-        $this->actingAs($this->project->manager)->delete($this->url)->assertRedirect("/proyek/{$this->project->id}/tugas");
+        $this->actingAs($this->project->manager)->delete($this->url)->assertRedirect("/tugas/proyek/{$this->project->id}");
         Storage::assertMissing($file->path);
         $this->assertModelMissing($file);
     }
@@ -229,5 +229,11 @@ class TaskDetailTest extends TestCase
         $this->assertNull($reminder->fresh()->read_at);
         $this->patch("{$this->task->url()}/status", ['status' => 'selesai'])->assertSessionHasNoErrors();
         $this->assertNotNull($reminder->fresh()->read_at);
+    }
+
+    public function test_old_project_addresses_lead_to_the_task_pages(): void
+    {
+        $this->actingAs($this->project->manager)->get("/proyek/{$this->project->id}/tugas")->assertRedirect("/tugas/proyek/{$this->project->id}");
+        $this->get("/proyek/{$this->project->id}/tugas/{$this->task->id}")->assertRedirect($this->url);
     }
 }

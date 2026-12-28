@@ -167,7 +167,7 @@ class ExcelController extends Controller
                 // Selama persiapan, penanggung jawab baru dikabari saat proyeknya mulai.
                 foreach ($project->status === ProjectStatus::Persiapan ? [] : collect($created)->groupBy('assignee_id') as $id => $list) {
                     /** @var Collection<int, Task> $list */
-                    Notice::send([$id], $request->user(), 'tugas', $list->count() === 1 ? "Tugas baru: {$list[0]->title}" : "{$list->count()} tugas baru untuk Anda", $project->name, $list->count() === 1 ? $list[0]->url() : "/proyek/$project->id/tugas", $project);
+                    Notice::send([$id], $request->user(), 'tugas', $list->count() === 1 ? "Tugas baru: {$list[0]->title}" : "{$list->count()} tugas baru untuk Anda", $project->name, $list->count() === 1 ? $list[0]->url() : $project->tasksUrl(), $project);
                 }
             }
 

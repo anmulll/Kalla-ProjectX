@@ -70,8 +70,7 @@ export function Brand() {
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     const { url, props } = usePage<SharedProps>();
     const user = props.user!;
-    const [path, query] = url.split('?');
-    const fromTasks = new URLSearchParams(query).get('dari') === 'tugas';
+    const [path] = url.split('?');
     const [password, setPassword] = useState(false);
     return (
         <div className="flex h-full flex-col justify-between gap-6 overflow-y-auto p-5">
@@ -86,7 +85,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                     Cari di semua proyek
                 </Link>
                 {(user.managesAccounts ? [...NAV, ACCOUNTS] : NAV).map(([href, label, Icon]) => {
-                    const active = href === '/' ? path === '/' : (fromTasks ? '/tugas' : path).startsWith(href);
+                    const active = href === '/' ? path === '/' : path.startsWith(href);
                     return (
                         <Link
                             key={href}

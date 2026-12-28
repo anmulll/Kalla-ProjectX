@@ -48,6 +48,12 @@ class Project extends Model
         return $this->belongsTo(Unit::class)->withDefault(['name' => 'Semua unit', 'sector' => 'Seluruh grup']);
     }
 
+    /** Daftar tugas proyek ini, di bawah /tugas. */
+    public function tasksUrl(): string
+    {
+        return "/tugas/proyek/$this->id";
+    }
+
     public function manager(): BelongsTo
     {
         return $this->belongsTo(User::class, 'manager_id');

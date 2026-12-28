@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { Banknote, CalendarClock, FileSpreadsheet, FolderKanban, LayoutGrid, LayoutTemplate, ListChecks, Plus, Rows3, Search, SearchX, Users, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { date, daysBetween, dueIn, rupiahShort, time } from '../format';
-import { TaskLink } from '../project-parts';
+import { sectionUrl, TaskLink } from '../project-parts';
 import { ProposeModal } from '../propose-modal';
 import { TaskStatusControl } from '../task-status';
 import type { Person, Project, ProjectTemplate, SharedProps, Task, Unit } from '../types';
@@ -267,7 +267,7 @@ function ProjectCard({ project: p, today, brief }: { project: Listed; today: str
                         <p className="py-3 text-xs text-caption-foreground">{p.tasks ? 'Semua tugas sudah selesai.' : 'Belum ada tugas.'}</p>
                     )}
                     {p.tasks > 0 && (
-                        <Link href={`/proyek/${p.id}/tugas`} className="inline-block rounded-md py-2.5 text-xs font-medium text-primary-text underline-offset-4 hover:underline">
+                        <Link href={sectionUrl(p.id, 'tugas')} className="inline-block rounded-md py-2.5 text-xs font-medium text-primary-text underline-offset-4 hover:underline">
                             Lihat semua {p.tasks} tugas
                         </Link>
                     )}

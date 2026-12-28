@@ -62,7 +62,7 @@ export function FileDrop({ accept, megabytes, multiple, label, disabled, onPick 
 export function ImportModal({ projectId, what, onClose }: { projectId: number; what: 'tugas' | 'pengeluaran'; onClose: () => void }) {
     const form = useForm<{ file: File | null }>({ file: null });
     const [problem, setProblem] = useState<string>();
-    const url = `/proyek/${projectId}/impor/${what}`;
+    const url = what === 'tugas' ? `/tugas/proyek/${projectId}/impor/tugas` : `/proyek/${projectId}/impor/${what}`;
     const { file } = form.data;
     const error = problem ?? form.errors.file;
     return (

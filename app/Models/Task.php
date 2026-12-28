@@ -143,7 +143,7 @@ class Task extends Model
 
     public function url(): string
     {
-        return "/proyek/$this->project_id/tugas/$this->id";
+        return "/tugas/$this->id";
     }
 
     /** Hanya tugas selesai dan terhambat yang masuk riwayat proyek. Perubahan lain cukup di riwayat tugasnya. */

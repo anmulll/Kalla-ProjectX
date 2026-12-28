@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskFile;
 use App\Support\Files;
@@ -16,7 +15,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TaskFileController extends Controller
 {
-    public function store(Request $request, Project $project, Task $task): RedirectResponse
+    public function store(Request $request, Task $task): RedirectResponse
     {
         Gate::authorize('updateStatus', $task);
         $data = $request->validate([
@@ -43,14 +42,15 @@ class TaskFileController extends Controller
         return back()->with('message', count($data['files']) > 1 ? count($data['files']).' bukti diunggah.' : 'Bukti diunggah.');
     }
 
-    public function show(Project $project, Task $task, TaskFile $file): StreamedResponse
+    public function show(Task $task, TaskFile $file): StreamedResponse
     {
+        $project = $task->project;
         Gate::authorize('view', $project);
 
         return Files::open($file->path, $file->name, $file->mime);
     }
 
-    public function destroy(Request $request, Project $project, Task $task, TaskFile $file): RedirectResponse
+    public function destroy(Request $request, Task $task, TaskFile $file): RedirectResponse
     {
         Gate::authorize('delete', $file);
         DB::transaction(function () use ($request, $task, $file) {

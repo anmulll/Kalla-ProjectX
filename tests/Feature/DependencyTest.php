@@ -31,22 +31,22 @@ class DependencyTest extends TestCase
         $first = $this->task($project, ['title' => 'Pondasi']);
         $second = $this->task($project, ['title' => 'Izin', 'due_date' => '2027-01-05']);
         $next = $this->task($project, ['title' => 'Rangka', 'status' => TaskStatus::Belum]);
-        $url = "/proyek/$project->id/tugas";
-        $this->put("$url/$next->id", $this->form($next, [$first->id, $second->id]))->assertSessionHasNoErrors();
+        $url = "/tugas/proyek/$project->id";
+        $this->put("/tugas/$next->id", $this->form($next, [$first->id, $second->id]))->assertSessionHasNoErrors();
         $this->assertSame('Menunggu Izin, Pondasi', $project->logs()->sole()->detail);
 
         foreach (['berjalan', 'selesai'] as $status) {
-            $this->patch("$url/$next->id/status", ['status' => $status])->assertSessionHasErrors('status');
+            $this->patch("/tugas/$next->id/status", ['status' => $status])->assertSessionHasErrors('status');
         }
-        $this->patch("$url/$next->id/status", ['status' => 'terhambat', 'blocked_reason' => 'Hujan'])->assertSessionHasNoErrors();
-        $this->patch("$url/$next->id/status", ['status' => 'belum'])->assertSessionHasNoErrors();
+        $this->patch("/tugas/$next->id/status", ['status' => 'terhambat', 'blocked_reason' => 'Hujan'])->assertSessionHasNoErrors();
+        $this->patch("/tugas/$next->id/status", ['status' => 'belum'])->assertSessionHasNoErrors();
 
         $told = fn () => Notice::where('user_id', $next->assignee_id)->where('title', 'Tugas bisa dimulai: Rangka')->count();
-        $this->patch("$url/$first->id/status", ['status' => 'selesai'])->assertSessionHasNoErrors();
+        $this->patch("/tugas/$first->id/status", ['status' => 'selesai'])->assertSessionHasNoErrors();
         $this->assertSame(0, $told());
-        $this->patch("$url/$second->id/status", ['status' => 'selesai'])->assertSessionHasNoErrors();
+        $this->patch("/tugas/$second->id/status", ['status' => 'selesai'])->assertSessionHasNoErrors();
         $this->assertSame(1, $told());
-        $this->patch("$url/$next->id/status", ['status' => 'berjalan'])->assertSessionHasNoErrors();
+        $this->patch("/tugas/$next->id/status", ['status' => 'berjalan'])->assertSessionHasNoErrors();
     }
 
     public function test_tasks_cannot_wait_for_each_other(): void
@@ -54,7 +54,7 @@ class DependencyTest extends TestCase
         $project = $this->project();
         $this->actingAs($project->manager);
         [$a, $b, $c] = [$this->task($project), $this->task($project), $this->task($project)];
-        $save = fn (Task $task, array $before) => $this->put("/proyek/$project->id/tugas/$task->id", $this->form($task, $before));
+        $save = fn (Task $task, array $before) => $this->put("/tugas/$task->id", $this->form($task, $before));
 
         $save($b, [$a->id])->assertSessionHasNoErrors();
         $save($c, [$b->id])->assertSessionHasNoErrors();
@@ -64,7 +64,7 @@ class DependencyTest extends TestCase
         $this->assertSame([], $a->dependencies()->pluck('tasks.id')->all());
 
         // Formulir tanpa ketergantungan tidak menghapus yang sudah ada, daftar kosong menghapusnya.
-        $this->put("/proyek/$project->id/tugas/$c->id", collect($this->form($c, []))->except('depends_on')->all())->assertSessionHasNoErrors();
+        $this->put("/tugas/$c->id", collect($this->form($c, []))->except('depends_on')->all())->assertSessionHasNoErrors();
         $this->assertSame(1, $c->dependencies()->count());
         $save($c, [])->assertSessionHasNoErrors();
         $this->assertSame(0, $c->dependencies()->count());

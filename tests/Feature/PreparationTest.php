@@ -64,7 +64,7 @@ class PreparationTest extends TestCase
         $form = ['phase' => 'Awal', 'title' => 'Ukur', 'assignee_id' => $member->id, 'start_date' => '2026-12-24', 'due_date' => '2026-12-30'];
         $this->actingAs($this->manager)->post("$this->url/tim", ['user_id' => $member->id])->assertSessionHasNoErrors();
         $before = count($this->titles($member));
-        $this->post("$this->url/tugas", $form)->assertSessionHasNoErrors();
+        $this->post($this->project->tasksUrl(), $form)->assertSessionHasNoErrors();
         $task = $this->project->tasks()->sole();
         $this->put($task->url(), ['due_date' => '2027-01-08'] + $form)->assertSessionHasNoErrors();
         $this->assertSame('2027-01-08', $task->fresh()->planned_due_date->toDateString(), 'rencana belum dikunci');

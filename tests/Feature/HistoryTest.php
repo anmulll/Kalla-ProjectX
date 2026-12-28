@@ -56,14 +56,14 @@ class HistoryTest extends TestCase
         $this->post("$url/pengeluaran", ['category' => 'Material', 'amount' => 250, 'spent_on' => '2026-12-22', 'note' => 'Semen']);
         $this->post("$url/tim", ['user_id' => $member->id, 'duty' => 'Teknisi']);
         $form = ['phase' => 'Konstruksi', 'title' => 'Pondasi', 'assignee_id' => $member->id, 'start_date' => '2026-12-23', 'due_date' => '2026-12-30'];
-        $this->post("$url/tugas", $form)->assertSessionHasNoErrors();
+        $this->post("/tugas/proyek/$project->id", $form)->assertSessionHasNoErrors();
         $task = $project->tasks()->sole();
-        $this->put("$url/tugas/$task->id", ['due_date' => '2026-12-31', 'assignee_id' => $manager->id] + $form);
-        $this->patch("$url/tugas/$task->id/status", ['status' => 'selesai']);
-        $this->patch("$url/tugas/$task->id/status", ['status' => 'berjalan']);
+        $this->put("/tugas/$task->id", ['due_date' => '2026-12-31', 'assignee_id' => $manager->id] + $form);
+        $this->patch("/tugas/$task->id/status", ['status' => 'selesai']);
+        $this->patch("/tugas/$task->id/status", ['status' => 'berjalan']);
         $this->post("$url/dokumen", ['name' => 'Kontrak', 'kind' => 'Kontrak', 'url' => 'https://example.com/a']);
         $this->delete("$url/dokumen/".$project->documents()->sole()->id);
-        $this->delete("$url/tugas/$task->id");
+        $this->delete("/tugas/$task->id");
 
         $this->assertSame([
             'mencatat pengeluaran', "menambahkan $member->name ke tim", 'menambahkan tugas Pondasi', 'mengubah tugas Pondasi',

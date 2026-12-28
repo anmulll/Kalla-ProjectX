@@ -67,7 +67,7 @@ export const isCurrent = (t: Task, today: string) => t.status !== 'selesai' && (
 
 export function SectionLink({ project, section, children }: { project: Project; section: Section; children: ReactNode }) {
     return (
-        <Link href={`/proyek/${project.id}/${section}`} className="-my-2 rounded-md py-2 text-sm font-medium text-primary-text underline-offset-4 hover:underline">
+        <Link href={sectionUrl(project.id, section)} className="-my-2 rounded-md py-2 text-sm font-medium text-primary-text underline-offset-4 hover:underline">
             {children}
         </Link>
     );
@@ -81,14 +81,15 @@ export const WIDE_RIGHT = 'col-span-2 md:col-span-6 xl:col-span-2 xl:col-start-3
 export const FULL = 'col-span-2 md:col-span-6 xl:col-span-4';
 export const RIGHT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-3';
 
-/** fromTasks: dibuka dari halaman Tugas, jadi menu dan tombol kembalinya tetap Tugas. */
-export const taskUrl = (t: Pick<Task, 'id' | 'projectId'>, fromTasks?: boolean) => `/proyek/${t.projectId}/tugas/${t.id}${fromTasks ? '?dari=tugas' : ''}`;
+export const taskUrl = (t: Pick<Task, 'id'>) => `/tugas/${t.id}`;
+/** Halaman satu bagian proyek. Daftar tugasnya berakar di /tugas. */
+export const sectionUrl = (projectId: number, section: Section) => (section === 'tugas' ? `/tugas/proyek/${projectId}` : `/proyek/${projectId}/${section}`);
 
 export const meetingUrl = (projectId: number, id: number) => `/proyek/${projectId}/meeting/${id}`;
 
-export function TaskLink({ task, fromTasks }: { task: Task; fromTasks?: boolean }) {
+export function TaskLink({ task }: { task: Task }) {
     return (
-        <Link href={taskUrl(task, fromTasks)} className="font-medium underline-offset-4 hover:text-primary-text hover:underline">
+        <Link href={taskUrl(task)} className="font-medium underline-offset-4 hover:text-primary-text hover:underline">
             {task.title}
         </Link>
     );

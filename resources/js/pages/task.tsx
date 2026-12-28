@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { DocumentModal } from '../document-modal';
 import { DOCUMENTS, FileDrop, fileIcon } from '../files';
 import { date, dateTime, daysBetween, dueIn, fileSize, shortDate } from '../format';
-import { DocumentItem, GRID, isLate, meetingUrl, NavPill, RIGHT, taskUrl, WIDE, WIDE_RIGHT, type Document } from '../project-parts';
+import { DocumentItem, GRID, isLate, meetingUrl, NavPill, RIGHT, sectionUrl, taskUrl, WIDE, WIDE_RIGHT, type Document } from '../project-parts';
 import { TaskModal } from '../task-modal';
 import { CheckButtons, TaskStatusPicker } from '../task-status';
 import type { Delay, Member, SharedProps, Task, TaskChoice, TaskStatus } from '../types';
@@ -33,11 +33,9 @@ type Props = {
     canManage: boolean;
 };
 
-/** Satu tugas: /proyek/22/tugas/7. Grid dan urutannya sama dengan halaman proyek. */
+/** Satu tugas: /tugas/7. Grid dan urutannya sama dengan halaman proyek. */
 export default function TaskPage({ task, project, files, logs, documents, available, kinds, phaseTasks, phases, before, after, forecast, others, canManage }: Props) {
-    const { url: address, props } = usePage<SharedProps>();
-    const { today } = props;
-    const fromTasks = new URLSearchParams(address.split('?')[1]).get('dari') === 'tugas';
+    const { today } = usePage<SharedProps>().props;
     const [modal, setModal] = useState<'edit' | 'document' | null>(null);
     const close = () => setModal(null);
     const url = taskUrl(task);
@@ -67,14 +65,10 @@ export default function TaskPage({ task, project, files, logs, documents, availa
             </PageHeader>
 
             <nav aria-label="Navigasi tugas" className="mb-4 flex flex-wrap gap-2">
-                {fromTasks && (
-                    <NavPill href="/tugas">
-                        <ArrowLeft aria-hidden className="size-3.5" /> Tugas
-                    </NavPill>
-                )}
-                <NavPill href={`/proyek/${project.id}/tugas`}>
-                    {!fromTasks && <ArrowLeft aria-hidden className="size-3.5" />} Semua tugas proyek
+                <NavPill href="/tugas">
+                    <ArrowLeft aria-hidden className="size-3.5" /> Tugas
                 </NavPill>
+                <NavPill href={sectionUrl(project.id, 'tugas')}>Semua tugas proyek</NavPill>
             </nav>
 
             <div className={GRID}>
@@ -83,7 +77,7 @@ export default function TaskPage({ task, project, files, logs, documents, availa
                 <EvidenceCard url={url} files={files} canUpload={task.canUpdate} />
                 <TimeCard task={task} today={today} delay={forecast} />
                 <AssigneeCard task={task} project={project} />
-                <DetailCard task={task} project={project} before={before} after={after} fromTasks={fromTasks} />
+                <DetailCard task={task} project={project} before={before} after={after} />
                 <Card
                     title="Dokumen terkait"
                     note={documents.length > 0 && `${documents.length} tautan`}
@@ -109,8 +103,8 @@ export default function TaskPage({ task, project, files, logs, documents, availa
                         </Empty>
                     )}
                 </Card>
-                <HistoryCard url={url} logs={logs} canWrite={props.user!.role !== 'pengguna'} />
-                <PhaseCard task={task} tasks={phaseTasks} today={today} fromTasks={fromTasks} />
+                <HistoryCard url={url} logs={logs} canWrite={usePage<SharedProps>().props.user!.role !== 'pengguna'} />
+                <PhaseCard task={task} tasks={phaseTasks} today={today} />
             </div>
 
             {modal === 'edit' && <TaskModal project={project} members={project.team} phases={phases} others={others} task={task} onClose={close} />}
@@ -194,12 +188,12 @@ function AssigneeCard({ task, project }: { task: Task; project: Props['project']
     );
 }
 
-function DetailCard({ task, project, before, after, fromTasks }: { task: FullTask; project: Props['project']; before: Linked[]; after: Linked[]; fromTasks: boolean }) {
+function DetailCard({ task, project, before, after }: { task: FullTask; project: Props['project']; before: Linked[]; after: Linked[] }) {
     const links = (list: Linked[]) => (
         <ul className="space-y-1">
             {list.map((t) => (
                 <li key={t.id}>
-                    <Link href={taskUrl({ id: t.id, projectId: project.id }, fromTasks)} className="text-primary-text underline-offset-4 hover:underline">
+                    <Link href={taskUrl(t)} className="text-primary-text underline-offset-4 hover:underline">
                         {t.title}
                     </Link>
                     {t.done && <span className="text-caption-foreground">, selesai</span>}
@@ -438,7 +432,7 @@ function LogItem({ log: l }: { log: Log }) {
     );
 }
 
-function PhaseCard({ task, tasks, today, fromTasks }: { task: Task; tasks: Task[]; today: string; fromTasks: boolean }) {
+function PhaseCard({ task, tasks, today }: { task: Task; tasks: Task[]; today: string }) {
     const done = tasks.filter((t) => t.status === 'selesai').length;
     return (
         <Card title={`Tahap ${task.phase}`} note={`${done} dari ${tasks.length} selesai`} className={RIGHT} flush>
@@ -447,7 +441,7 @@ function PhaseCard({ task, tasks, today, fromTasks }: { task: Task; tasks: Task[
                     const current = t.id === task.id;
                     return (
                         <li key={t.id} className="border-t border-border-faint">
-                            <Link href={taskUrl(t, fromTasks)} aria-current={current ? 'page' : undefined} className={clsx('flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted-hover sm:px-6', current && 'bg-secondary')}>
+                            <Link href={taskUrl(t)} aria-current={current ? 'page' : undefined} className={clsx('flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted-hover sm:px-6', current && 'bg-secondary')}>
                                 <span className="min-w-0 flex-1">
                                     <span className="block font-medium">{t.title}</span>
                                     <span className="block text-xs text-caption-foreground">

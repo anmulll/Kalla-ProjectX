@@ -153,7 +153,7 @@ class TaskFlowTest extends TestCase
 
         $this->delete($this->url);
         $removed = Notice::where('user_id', $next->id)->sole();
-        $this->assertSame(['Tugas dihapus: Survei tanah', "/proyek/{$this->project->id}/tugas"], [$removed->title, $removed->url]);
+        $this->assertSame(['Tugas dihapus: Survei tanah', "/tugas/proyek/{$this->project->id}"], [$removed->title, $removed->url]);
     }
 
     public function test_everyone_in_the_conversation_hears_a_reply(): void

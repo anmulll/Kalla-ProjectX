@@ -87,10 +87,36 @@ Route::middleware(['auth', EnsureAccountReady::class, TrackChanges::class])->gro
     Route::post('/persetujuan/{approval}', [ApprovalController::class, 'decide']);
     Route::delete('/persetujuan/{approval}', [ApprovalController::class, 'withdraw']);
 
-    // scopeBindings: tugas, anggota, dan dokumen harus milik proyek di alamatnya.
+    // Semua yang menyangkut tugas berakar di /tugas.
+    Route::prefix('/tugas/proyek/{project}')->group(function () {
+        Route::get('/', [ProjectController::class, 'show'])->defaults('section', 'tugas');
+        Route::post('/', [TaskController::class, 'store']);
+        Route::get('/impor/{kind}', [ExcelController::class, 'blank'])->where('kind', 'tugas');
+        Route::post('/impor/tugas', [ExcelController::class, 'tasks']);
+    });
+    // scopeBindings: bukti dan dokumen harus milik tugas di alamatnya.
+    Route::prefix('/tugas/{task}')->whereNumber('task')->scopeBindings()->group(function () {
+        Route::get('/', [TaskController::class, 'show']);
+        Route::put('/', [TaskController::class, 'update']);
+        Route::delete('/', [TaskController::class, 'destroy']);
+        Route::patch('/status', [TaskController::class, 'status']);
+        Route::post('/terima', [TaskController::class, 'check']);
+        Route::post('/kembalikan', [TaskController::class, 'sendBack']);
+        Route::post('/catatan', TaskNoteController::class);
+        Route::post('/bukti', [TaskFileController::class, 'store']);
+        Route::get('/bukti/{file}', [TaskFileController::class, 'show']);
+        Route::delete('/bukti/{file}', [TaskFileController::class, 'destroy']);
+        Route::post('/dokumen', [TaskDocumentController::class, 'store']);
+        Route::delete('/dokumen/{document}', [TaskDocumentController::class, 'destroy']);
+    });
+    // Alamat lama di bawah proyek, dari penanda halaman dan tautan yang sudah dibagikan.
+    Route::get('/proyek/{project}/tugas', fn (int $project) => redirect("/tugas/proyek/$project"))->whereNumber('project');
+    Route::get('/proyek/{project}/tugas/{task}', fn (int $project, int $task) => redirect("/tugas/$task"))->whereNumber(['project', 'task']);
+
+    // scopeBindings: anggota dan dokumen harus milik proyek di alamatnya.
     Route::prefix('/proyek/{project}')->scopeBindings()->group(function () {
         // Tanpa bagian: ringkasan proyek. Dengan bagian: halaman detailnya.
-        Route::get('/{section?}', [ProjectController::class, 'show'])->whereIn('section', ['timeline', 'tugas', 'meeting', 'tim', 'anggaran', 'risiko', 'dokumen', 'feedback', 'riwayat']);
+        Route::get('/{section?}', [ProjectController::class, 'show'])->whereIn('section', ['timeline', 'meeting', 'tim', 'anggaran', 'risiko', 'dokumen', 'feedback', 'riwayat']);
         Route::get('/laporan', [ReportController::class, 'project']);
         Route::get('/meeting/{event}', [MeetingController::class, 'show']);
         Route::patch('/meeting/{event}/notulen', [MeetingController::class, 'minutes']);
@@ -104,8 +130,7 @@ Route::middleware(['auth', EnsureAccountReady::class, TrackChanges::class])->gro
         Route::post('/template', [TemplateController::class, 'store']);
         Route::post('/pakai-template', [TemplateController::class, 'apply']);
         Route::get('/ekspor', [ExcelController::class, 'project']);
-        Route::get('/impor/{kind}', [ExcelController::class, 'blank'])->whereIn('kind', ['tugas', 'pengeluaran']);
-        Route::post('/impor/tugas', [ExcelController::class, 'tasks']);
+        Route::get('/impor/{kind}', [ExcelController::class, 'blank'])->where('kind', 'pengeluaran');
         Route::post('/impor/pengeluaran', [ExcelController::class, 'expenses']);
         Route::post('/mulai', [ProjectController::class, 'start']);
         Route::post('/selesai', [ProjectController::class, 'complete']);
@@ -115,19 +140,6 @@ Route::middleware(['auth', EnsureAccountReady::class, TrackChanges::class])->gro
         Route::patch('/repo', [ProjectController::class, 'linkRepo']);
         Route::post('/feedback', [FeedbackController::class, 'store']);
         Route::patch('/feedback/{feedback}', [FeedbackController::class, 'answer']);
-        Route::post('/tugas', [TaskController::class, 'store']);
-        Route::get('/tugas/{task}', [TaskController::class, 'show']);
-        Route::put('/tugas/{task}', [TaskController::class, 'update']);
-        Route::delete('/tugas/{task}', [TaskController::class, 'destroy']);
-        Route::patch('/tugas/{task}/status', [TaskController::class, 'status']);
-        Route::post('/tugas/{task}/terima', [TaskController::class, 'check']);
-        Route::post('/tugas/{task}/kembalikan', [TaskController::class, 'sendBack']);
-        Route::post('/tugas/{task}/catatan', TaskNoteController::class);
-        Route::post('/tugas/{task}/bukti', [TaskFileController::class, 'store']);
-        Route::get('/tugas/{task}/bukti/{file}', [TaskFileController::class, 'show']);
-        Route::delete('/tugas/{task}/bukti/{file}', [TaskFileController::class, 'destroy']);
-        Route::post('/tugas/{task}/dokumen', [TaskDocumentController::class, 'store']);
-        Route::delete('/tugas/{task}/dokumen/{document}', [TaskDocumentController::class, 'destroy']);
         Route::post('/tim', [MemberController::class, 'store']);
         Route::patch('/tim/{member}', [MemberController::class, 'update']);
         Route::delete('/tim/{member}', [MemberController::class, 'destroy']);

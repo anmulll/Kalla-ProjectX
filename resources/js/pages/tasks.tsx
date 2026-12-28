@@ -63,7 +63,7 @@ function Problems({ tasks, all, today }: { tasks: Task[]; all: Task[]; today: st
                     <li key={t.id} className="grid gap-x-8 gap-y-2 border-t border-border-faint px-5 py-4 sm:px-6 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-center">
                         <div className="min-w-0">
                             <p className="text-base">
-                                <TaskLink task={t} fromTasks />
+                                <TaskLink task={t} />
                             </p>
                             <p className="text-secondary-foreground">{t.reason ?? (t.waitingFor.length ? `Menunggu ${t.waitingFor.join(', ')}` : 'Alasannya belum dicatat')}</p>
                         </div>
@@ -111,7 +111,7 @@ function DueCard({ tasks, names, today }: { tasks: Task[]; names: boolean; today
                         {list.map((t) => (
                             <li key={t.id} className="flex items-center justify-between gap-3 border-t border-border-faint py-2">
                                 <div className="min-w-0">
-                                    <TaskLink task={t} fromTasks />
+                                    <TaskLink task={t} />
                                     <p className="truncate text-sm text-caption-foreground">
                                         {names && `${t.assignee}, `}
                                         {t.project}
@@ -178,7 +178,7 @@ function UncheckedTasks({ tasks }: { tasks: Unchecked[] }) {
                 {tasks.map((t) => (
                     <li key={t.id} className="grid gap-x-5 gap-y-2 border-t border-border-faint px-5 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-6 xl:grid-cols-[minmax(0,1fr)_9rem_16.5rem]">
                         <div className="min-w-0">
-                            <TaskLink task={t} fromTasks />
+                            <TaskLink task={t} />
                             <p className="text-xs text-caption-foreground">
                                 {t.assignee}, {t.project}
                             </p>
@@ -216,7 +216,7 @@ function TaskRow({ task, today, doneAt, quick }: { task: Task; today: string; do
     return (
         <li className={clsx('grid gap-x-5 gap-y-2 border-t border-border-faint px-5 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-6', quick ? 'xl:grid-cols-[minmax(0,1fr)_9rem_16.5rem]' : 'xl:grid-cols-[minmax(0,1fr)_9rem_9.5rem]')}>
             <div className="min-w-0">
-                <TaskLink task={task} fromTasks />
+                <TaskLink task={task} />
                 <Link href={`/proyek/${task.projectId}`} className="block w-fit text-xs text-primary-text underline-offset-4 hover:underline">
                     {task.project}
                 </Link>

@@ -22,7 +22,7 @@ export function TaskModal({ project, members, phases, others, task, from, onClos
     });
     const { data, setData, errors } = form;
     const finished = task?.status === 'selesai';
-    const url = `/proyek/${project.id}/tugas`;
+    const url = `/tugas/proyek/${project.id}`;
     const choices = others.filter((t) => t.id !== task?.id);
     // Tugas yang ditunggu tetapi jatuh temponya belum lewat saat tugas ini mulai. Diperingatkan saja, karena jadwalnya bisa memang begitu.
     const clash = data.start_date ? choices.filter((t) => data.depends_on.includes(t.id) && t.status !== 'selesai' && t.due >= data.start_date).sort((a, b) => b.due.localeCompare(a.due))[0] : undefined;
@@ -36,7 +36,7 @@ export function TaskModal({ project, members, phases, others, task, from, onClos
                 onSubmit={(e) => {
                     e.preventDefault();
                     const options = { preserveScroll: true, onSuccess: onClose };
-                    if (task) form.put(`${url}/${task.id}`, options);
+                    if (task) form.put(`/tugas/${task.id}`, options);
                     else form.post(url, options);
                 }}
             >

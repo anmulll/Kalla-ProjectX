@@ -69,18 +69,18 @@ class WorkflowTest extends TestCase
     {
         $project = $this->project();
         $form = ['phase' => 'Awal', 'title' => 'Ukur', 'assignee_id' => $project->manager_id, 'start_date' => '2026-12-05', 'due_date' => '2027-01-31'];
-        $this->actingAs($project->manager)->post("/proyek/{$project->id}/tugas", $form)->assertSessionHasNoErrors();
-        $this->post("/proyek/{$project->id}/tugas", ['due_date' => '2027-02-01'] + $form)->assertSessionHasErrors('due_date');
-        $this->post("/proyek/{$project->id}/tugas", ['due_date' => '2026-12-04'] + $form)->assertSessionHasErrors('due_date');
-        $this->post("/proyek/{$project->id}/tugas", ['start_date' => '2026-11-30'] + $form)->assertSessionHasErrors('start_date');
-        $this->post("/proyek/{$project->id}/tugas", ['assignee_id' => $this->user(Role::Anggota)->id] + $form)->assertSessionHasErrors('assignee_id');
+        $this->actingAs($project->manager)->post("/tugas/proyek/{$project->id}", $form)->assertSessionHasNoErrors();
+        $this->post("/tugas/proyek/{$project->id}", ['due_date' => '2027-02-01'] + $form)->assertSessionHasErrors('due_date');
+        $this->post("/tugas/proyek/{$project->id}", ['due_date' => '2026-12-04'] + $form)->assertSessionHasErrors('due_date');
+        $this->post("/tugas/proyek/{$project->id}", ['start_date' => '2026-11-30'] + $form)->assertSessionHasErrors('start_date');
+        $this->post("/tugas/proyek/{$project->id}", ['assignee_id' => $this->user(Role::Anggota)->id] + $form)->assertSessionHasErrors('assignee_id');
         $this->assertSame(1, $project->tasks()->count());
     }
 
     public function test_blocked_needs_a_reason_and_clears_it_afterwards(): void
     {
         $task = $this->task($project = $this->project());
-        $url = "/proyek/{$project->id}/tugas/{$task->id}/status";
+        $url = "/tugas/{$task->id}/status";
         $this->actingAs($task->assignee)->patch($url, ['status' => 'terhambat'])->assertSessionHasErrors('blocked_reason');
         $this->patch($url, ['status' => 'terhambat', 'blocked_reason' => 'Izin'])->assertSessionHasNoErrors();
         $this->assertSame('Izin', $task->fresh()->blocked_reason);

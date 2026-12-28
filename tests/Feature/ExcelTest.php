@@ -74,7 +74,7 @@ class ExcelTest extends TestCase
 
         $to = $this->project(['name' => 'Gudang dua', 'manager_id' => $manager->id]);
         $to->members()->attach($member);
-        $this->post("/proyek/$to->id/impor/tugas", ['file' => $file])->assertSessionHasNoErrors()->assertSessionHas('message', '2 tugas diimpor.');
+        $this->post("/tugas/proyek/$to->id/impor/tugas", ['file' => $file])->assertSessionHasNoErrors()->assertSessionHas('message', '2 tugas diimpor.');
         [$survey, $base] = $to->tasks()->orderBy('id')->get();
         // Urutannya mengikuti tanggal mulai, bukan urutan dibuatnya.
         $this->assertSame('Survei', $survey->title);
@@ -82,7 +82,7 @@ class ExcelTest extends TestCase
         $this->assertSame([$member->id, TaskStatus::Belum, '2026-12-10'], [$base->assignee_id, $base->status, $base->start_date->toDateString()]);
         $this->assertSame('2 tugas baru untuk Anda', Notice::where('user_id', $member->id)->where('project_id', $to->id)->sole()->title);
 
-        $this->post("/proyek/$to->id/impor/tugas", ['file' => $file])->assertSessionHas('message', 'Tidak ada tugas baru. 2 dilewati karena sudah ada.');
+        $this->post("/tugas/proyek/$to->id/impor/tugas", ['file' => $file])->assertSessionHas('message', 'Tidak ada tugas baru. 2 dilewati karena sudah ada.');
         $this->assertSame(2, $to->tasks()->count());
     }
 
@@ -90,7 +90,7 @@ class ExcelTest extends TestCase
     {
         $project = $this->project();
         $name = $project->manager->name;
-        $this->actingAs($project->manager)->post("/proyek/$project->id/impor/tugas", ['file' => $this->file(
+        $this->actingAs($project->manager)->post("/tugas/proyek/$project->id/impor/tugas", ['file' => $this->file(
             ['Rencana kerja'],
             [],
             self::TASK,
@@ -112,9 +112,9 @@ class ExcelTest extends TestCase
         $project = $this->project();
         $email = $project->manager->email;
         $row = fn (string $title, string $after) => ['Persiapan', $title, null, $email, '23/12/2026', '24/12/2026', $after];
-        $this->actingAs($project->manager)->post("/proyek/$project->id/impor/tugas", ['file' => $this->file(self::TASK, $row('A', 'B'), $row('B', 'A'))])->assertSessionHasErrors('file');
+        $this->actingAs($project->manager)->post("/tugas/proyek/$project->id/impor/tugas", ['file' => $this->file(self::TASK, $row('A', 'B'), $row('B', 'A'))])->assertSessionHasErrors('file');
         $this->assertStringContainsString('menunggu dirinya sendiri', session('errors')->first('file'));
-        $this->post("/proyek/$project->id/impor/tugas", ['file' => $this->file(self::TASK, $row('A', 'Hilang'))])->assertSessionHasErrors('file');
+        $this->post("/tugas/proyek/$project->id/impor/tugas", ['file' => $this->file(self::TASK, $row('A', 'Hilang'))])->assertSessionHasErrors('file');
         $this->assertStringContainsString('"Hilang" di kolom Menunggu tidak ditemukan', session('errors')->first('file'));
         $this->assertSame(0, $project->tasks()->count());
     }
@@ -154,7 +154,7 @@ class ExcelTest extends TestCase
     public function test_broken_or_foreign_files_give_a_clear_message(): void
     {
         $project = $this->project();
-        $url = "/proyek/$project->id/impor/tugas";
+        $url = "/tugas/proyek/$project->id/impor/tugas";
         $this->actingAs($project->manager)->post($url)->assertSessionHasErrors('file');
         $this->post($url, ['file' => UploadedFile::fake()->createWithContent('data.xlsx', 'bukan excel')])->assertSessionHasErrors(['file' => 'Berkas ini tidak bisa dibaca. Buka di Excel, simpan ulang sebagai .xlsx, lalu coba lagi.']);
         $this->post($url, ['file' => UploadedFile::fake()->createWithContent('data.csv', 'a,b')])->assertSessionHasErrors('file');
@@ -190,21 +190,21 @@ class ExcelTest extends TestCase
         $this->assertSame(['Milik saya'], $names('/proyek/ekspor'));
         $this->assertSame([], $names("/proyek/ekspor?proyek=$other->id"));
         $this->get("/proyek/$other->id/ekspor")->assertForbidden();
-        $this->get("/proyek/$other->id/impor/tugas")->assertForbidden();
-        $this->post("/proyek/$other->id/impor/tugas")->assertForbidden();
+        $this->get("/tugas/proyek/$other->id/impor/tugas")->assertForbidden();
+        $this->post("/tugas/proyek/$other->id/impor/tugas")->assertForbidden();
         $this->post("/proyek/$other->id/impor/pengeluaran")->assertForbidden();
 
         // Pengguna boleh mengekspor, tidak boleh mengimpor.
         $this->actingAs($this->user(Role::Pengguna));
         $this->assertSame(['Milik saya'], $names('/proyek/ekspor'));
-        $this->post("/proyek/$mine->id/impor/tugas")->assertForbidden();
+        $this->post("/tugas/proyek/$mine->id/impor/tugas")->assertForbidden();
     }
 
     public function test_blank_files_carry_the_columns_the_import_reads(): void
     {
         $project = $this->project();
         $this->actingAs($project->manager);
-        $this->assertSame(self::TASK, $this->values($this->sheets($this->get("/proyek/$project->id/impor/tugas"))['Tugas'][0]));
+        $this->assertSame(self::TASK, $this->values($this->sheets($this->get("/tugas/proyek/$project->id/impor/tugas"))['Tugas'][0]));
         $this->assertSame(self::EXPENSE, $this->values($this->sheets($this->get("/proyek/$project->id/impor/pengeluaran"))['Pengeluaran'][0]));
         $this->get("/proyek/$project->id/impor/lain")->assertNotFound();
         $this->assertSame(1, Project::count());

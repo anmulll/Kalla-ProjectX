@@ -37,7 +37,7 @@ class MeetingTest extends TestCase
             ->where('meeting.minutes', 'Material terlambat.')->where('meeting.decisions', ['Pesan baja baru', 'Tambah regu'])
             ->where('meeting.canDelete', false)->has('tasks', 0));
 
-        $this->post("/proyek/$project->id/tugas", [
+        $this->post("/tugas/proyek/$project->id", [
             'phase' => 'Konstruksi', 'title' => 'Pesan baja baru', 'assignee_id' => $member->id, 'start_date' => '2026-12-23', 'due_date' => '2026-12-30',
             'event_id' => $meeting->id, 'decision' => 'Pesan baja baru',
         ])->assertSessionHasNoErrors();
@@ -87,7 +87,7 @@ class MeetingTest extends TestCase
     {
         $project = $this->project();
         $meeting = $this->meeting($this->project(), ['minutes_at' => now()]);
-        $this->actingAs($project->manager)->post("/proyek/$project->id/tugas", [
+        $this->actingAs($project->manager)->post("/tugas/proyek/$project->id", [
             'phase' => 'A', 'title' => 'B', 'assignee_id' => $project->manager_id, 'start_date' => '2026-12-23', 'due_date' => '2026-12-30', 'event_id' => $meeting->id,
         ])->assertSessionHasErrors('event_id');
     }

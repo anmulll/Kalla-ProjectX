@@ -54,9 +54,10 @@ class AccessTest extends TestCase
         [$project, , $people] = $this->cast();
         $allowed = ['kepala', 'pengguna', 'manajer', 'anggota'];
 
-        foreach (['', '/timeline', '/tugas', '/meeting', '/tim', '/dokumen', '/feedback'] as $section) {
+        foreach (['', '/timeline', '/meeting', '/tim', '/dokumen', '/feedback'] as $section) {
             $this->assertOnly($allowed, $people, fn ($as) => $as->get("/proyek/{$project->id}$section"));
         }
+        $this->assertOnly($allowed, $people, fn ($as) => $as->get("/tugas/proyek/{$project->id}"));
         $this->get("/proyek/{$project->id}/lainnya")->assertNotFound();
         foreach ($people as $name => $person) {
             $this->assertSame(in_array($name, $allowed), Project::visibleTo($person)->exists(), $name);
@@ -77,8 +78,8 @@ class AccessTest extends TestCase
         $expense = $project->expenses()->create(['user_id' => $project->manager_id, 'category' => 'Material', 'amount' => 1, 'spent_on' => today(), 'note' => 'Semen'])->id;
         $risk = $project->risks()->create(['title' => 'Hujan', 'likelihood' => 1, 'impact' => 1, 'mitigation' => 'Terpal', 'owner_id' => $project->manager_id])->id;
         $requests = [
-            fn ($as) => $as->post("$base/tugas"),
-            fn ($as) => $as->put("$base/tugas/{$task->id}"),
+            fn ($as) => $as->post("/tugas/proyek/{$project->id}"),
+            fn ($as) => $as->put("/tugas/{$task->id}"),
             fn ($as) => $as->post("$base/tim"),
             fn ($as) => $as->post("$base/dokumen"),
             fn ($as) => $as->put("$base/anggaran"),
@@ -97,11 +98,11 @@ class AccessTest extends TestCase
 
         // Manajer terakhir, karena setelah itu tugasnya sudah tidak ada.
         foreach (collect($people)->except('manajer') as $person) {
-            $this->actingAs($person)->delete("$base/tugas/{$task->id}")->assertForbidden();
+            $this->actingAs($person)->delete("/tugas/{$task->id}")->assertForbidden();
             $this->delete("$base/pengeluaran/$expense")->assertForbidden();
             $this->delete("$base/risiko/$risk")->assertForbidden();
         }
-        $this->actingAs($people['manajer'])->delete("$base/tugas/{$task->id}")->assertRedirect();
+        $this->actingAs($people['manajer'])->delete("/tugas/{$task->id}")->assertRedirect();
         $this->assertModelMissing($task);
     }
 
@@ -109,7 +110,7 @@ class AccessTest extends TestCase
     {
         [$project, $task, $people] = $this->cast();
         $this->assertOnly(['manajer', 'anggota'], $people,
-            fn ($as) => $as->patch("/proyek/{$project->id}/tugas/{$task->id}/status", ['status' => 'berjalan']));
+            fn ($as) => $as->patch("/tugas/{$task->id}/status", ['status' => 'berjalan']));
     }
 
     public function test_who_proposes_projects(): void
@@ -227,9 +228,8 @@ class AccessTest extends TestCase
     public function test_items_cannot_be_reached_through_another_project(): void
     {
         [$project] = $this->cast();
-        $mine = $this->project(['manager_id' => $project->manager_id]);
         $task = $this->task($project);
-        $this->actingAs($project->manager)->delete("/proyek/{$mine->id}/tugas/{$task->id}")->assertNotFound();
+        $this->actingAs($this->project()->manager)->delete("/tugas/{$task->id}")->assertForbidden();
         $this->assertModelExists($task);
     }
 
@@ -258,8 +258,8 @@ class AccessTest extends TestCase
     {
         $project = $this->project(['status' => ProjectStatus::Selesai]);
         $task = $this->task($project, ['status' => TaskStatus::Selesai]);
-        $this->actingAs($project->manager)->post("/proyek/{$project->id}/tugas")->assertForbidden();
-        $this->actingAs($task->assignee)->patch("/proyek/{$project->id}/tugas/{$task->id}/status", ['status' => 'belum'])->assertForbidden();
+        $this->actingAs($project->manager)->post("/tugas/proyek/{$project->id}")->assertForbidden();
+        $this->actingAs($task->assignee)->patch("/tugas/{$task->id}/status", ['status' => 'belum'])->assertForbidden();
     }
 
     public function test_role_cannot_be_mass_assigned(): void
@@ -271,7 +271,7 @@ class AccessTest extends TestCase
     {
         $project = $this->project();
         $task = $this->task($project, ['status' => TaskStatus::Selesai]);
-        $url = "/proyek/{$project->id}/tugas/{$task->id}";
+        $url = "/tugas/{$task->id}";
         $this->actingAs($project->manager)->delete("/proyek/{$project->id}/tim/{$task->assignee_id}")->assertSessionHasNoErrors();
 
         $this->actingAs($task->assignee)->patch("$url/status", ['status' => 'berjalan'])->assertForbidden();

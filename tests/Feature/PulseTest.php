@@ -20,7 +20,7 @@ class PulseTest extends TestCase
         $project = $this->project();
         $task = $this->task($project);
         $head = $this->user(Role::KepalaIct);
-        $url = "/proyek/$project->id/tugas/$task->id/status";
+        $url = "/tugas/$task->id/status";
 
         $before = $this->pulse($head);
         $this->assertSame($before, $this->get('/')->viewData('page')['props']['pulse']);

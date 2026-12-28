@@ -82,7 +82,7 @@ function useStatusChange(task: Task) {
     const [asking, setAsking] = useState<'blocked' | 'back' | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
-    const url = `/proyek/${task.projectId}/tugas/${task.id}/status`;
+    const url = `/tugas/${task.id}/status`;
     const close = () => setAsking(null);
     const change = (status: TaskStatus) => {
         setError(undefined);
@@ -137,7 +137,7 @@ export function CheckButtons({ task }: { task: Task }) {
                     variant="primary"
                     disabled={busy}
                     aria-label={`Terima ${task.title}`}
-                    onClick={() => router.post(`/proyek/${task.projectId}/tugas/${task.id}/terima`, {}, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) })}
+                    onClick={() => router.post(`/tugas/${task.id}/terima`, {}, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) })}
                 >
                     <Check /> Terima
                 </Button>
@@ -167,7 +167,7 @@ function SendBackModal({ task, onClose }: { task: Task; onClose: () => void }) {
                 className="space-y-4"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    form.post(`/proyek/${task.projectId}/tugas/${task.id}/kembalikan`, { preserveScroll: true, onSuccess: onClose });
+                    form.post(`/tugas/${task.id}/kembalikan`, { preserveScroll: true, onSuccess: onClose });
                 }}
             >
                 <p className="text-caption-foreground">"{task.title}" kembali berjalan. Tugas lain yang menunggunya ikut diberi tahu.</p>
