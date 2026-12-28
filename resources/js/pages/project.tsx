@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { Check, CheckCircle2, CircleDashed, Clock, FileSpreadsheet, Info, Play, Printer, ShieldCheck, TriangleAlert, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { CostList, ExpenseModal } from '../costs';
-import { Curve, curveNote, type CurvePoint } from '../curve';
+import { Curve, curveNote } from '../curve';
 import { date, dayNumber, daysBetween, dueIn, fromDayNumber, rupiah, rupiahShort, shortDate, time } from '../format';
 import { FeedbackForm } from '../feedback-form';
 import { heldBy } from '../flow';
@@ -14,7 +14,7 @@ import { TaskStatusControl } from '../task-status';
 import { Timeline, type Bar } from '../timeline';
 import { byUrgency, NoRisks, openRisks, RiskItem } from '../risks';
 import type { CalendarEvent, Closing, Person, Project, ProjectBudget, Risk, SharedProps, Task } from '../types';
-import { Avatar, Badge, Button, buttonClass, Card, ConfirmButton, Empty, Field, Figure, FormActions, LinkButton, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, Sparkline, StepBar } from '../ui';
+import { Avatar, Badge, Button, buttonClass, Card, ConfirmButton, Empty, Field, Figure, FormActions, LinkButton, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, StepBar } from '../ui';
 
 const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status', serah_terima: 'Serah terima' };
 
@@ -119,8 +119,8 @@ export default function ProjectPage({
                             openFeedback={feedback.filter((f) => f.open).length}
                         />
                         <div className={clsx(FULL, 'grid gap-4 md:grid-cols-3 fit:gap-3')}>
-                            <ProgressCard project={project} curve={curve} />
-                            <BudgetCard project={project} curve={curve} />
+                            <ProgressCard project={project} />
+                            <BudgetCard project={project} />
                             <ScheduleCard project={project} initialEnd={project.initialEnd} today={today} />
                         </div>
                     </div>
@@ -326,25 +326,22 @@ function Point({ label, value, children }: { label: string; value: ReactNode; ch
     );
 }
 
-/** Lima titik mingguan terakhir Kurva-S, sekitar 30 hari. */
-const recent = (curve: CurvePoint[], key: 'done' | 'spent') => curve.flatMap((p) => p[key] ?? []).slice(-5);
-
-function ProgressCard({ project, curve }: { project: Project; curve: CurvePoint[] }) {
+function ProgressCard({ project }: { project: Project }) {
     const plan = project.tasks ? Math.floor((project.planned / project.tasks) * 100) : 0;
     const running = project.status === 'berjalan';
     return (
-        <Figure label="Tugas selesai" value={`${project.done} dari ${project.tasks}`} aside={<Sparkline values={recent(curve, 'done')} label="Persen pekerjaan selesai, 30 hari terakhir" />}>
+        <Figure label="Tugas selesai" value={`${project.done} dari ${project.tasks}`}>
             <StepBar steps={project.steps} plan={running ? plan : undefined} label="Tugas selesai" className="h-2.5!" />
             <p className="text-sm text-secondary-foreground tabular-nums">{!running ? `${project.progress}% dari semua tugas` : project.planned > project.done ? `Seharusnya sudah ${project.planned}` : 'Sesuai rencana hari ini'}</p>
         </Figure>
     );
 }
 
-function BudgetCard({ project, curve }: { project: Project; curve: CurvePoint[] }) {
+function BudgetCard({ project }: { project: Project }) {
     const value = Math.round((project.spent / project.budget) * 100);
     const left = project.budget - project.spent;
     return (
-        <Figure label="Anggaran terpakai" value={`${value}%`} aside={<Sparkline values={recent(curve, 'spent')} label="Persen anggaran terpakai, 30 hari terakhir" />}>
+        <Figure label="Anggaran terpakai" value={`${value}%`}>
             <Progress value={value} tone={project.overBudget ? 'danger' : 'info'} label="Anggaran terpakai" className="h-2.5!" />
             <p className={clsx('text-sm tabular-nums', left < 0 ? 'font-semibold text-destructive-text' : 'text-secondary-foreground')}>
                 {left < 0 ? `Lebih ${rupiahShort(-left)}` : `Sisa ${rupiahShort(left)}`} dari {rupiahShort(project.budget)}

@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom';
 import { monthName, rupiahShort, shortMonth, thousands } from '../format';
 import { Board, FULL, ROW, Screen, WIDE, WIDE_RIGHT } from '../project-parts';
 import type { Project, SharedProps } from '../types';
-import { Badge, BarValue, Button, Card, Empty, PageHeader, projectState, Sparkline, Tip } from '../ui';
+import { Badge, BarValue, Button, Card, Empty, PageHeader, projectState, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 type Measured = Pick<Project, 'id' | 'name' | 'unit' | 'sector' | 'status' | 'condition' | 'daysLate' | 'done' | 'planned' | 'budget' | 'spent' | 'overBudget'> & { due: number[]; onTime: number[] };
@@ -168,11 +168,6 @@ const valueOf = (row: Row, key: Key) => (key === 'budget' && row.used !== undefi
 type GaugesProps = { scores: Scores; targets: Targets; trial: Partial<Targets>; lens: Key; onPick: (key: Key) => void; projects: Measured[]; decisions: Decision[]; waiting: Decision[]; query: string };
 
 function Gauges({ scores, targets, trial, lens, onPick, projects, decisions, waiting, query }: GaugesProps) {
-    // Bulan tanpa tenggat dilewati, supaya garisnya tidak jatuh ke nol.
-    const monthly = (projects[0]?.due ?? []).flatMap((_, i) => {
-        const due = sum(projects, (p) => p.due[i]);
-        return due ? [percent(sum(projects, (p) => p.onTime[i]), due)!] : [];
-    });
     const now = running(projects);
     const over = now.filter((p) => p.overBudget).length;
     const facts: Record<Key, ReactNode> = {
@@ -221,7 +216,6 @@ function Gauges({ scores, targets, trial, lens, onPick, projects, decisions, wai
                                         <span>{goal(key, targets, key in trial)}</span>
                                     </div>
                                     <p>{facts[key]}</p>
-                                    {key === 'on_time' && <Sparkline values={monthly} label={`Tugas tepat waktu 6 bulan terakhir, dari ${monthly[0]}% ke ${monthly[monthly.length - 1]}%`} />}
                                     {days && waiting.length > 0 && (
                                         <Link href={`/persetujuan${query}`} className="relative z-10 text-primary-text underline-offset-4 hover:underline">
                                             {waiting.length} menunggu, terlama {Math.max(...waiting.map((w) => w.days))} hari

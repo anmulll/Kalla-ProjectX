@@ -7,13 +7,13 @@ import { date, dayNumber, daysBetween, fromDayNumber, longDate, rupiahShort, sho
 import { Timeline, type Bar } from '../timeline';
 import { Board, FULL, LEFT, RIGHT, ROW, Screen, taskUrl, WIDE, WIDE_RIGHT } from '../project-parts';
 import type { Approval, CalendarEvent, Condition, Project, SharedProps, Task } from '../types';
-import { Avatar, Badge, BarValue, Button, buttonClass, Card, Empty, Figure, LinkButton, PageHeader, Pill, Progress, projectState, Sparkline, StepBar, StepLegend, stepStates, Tip } from '../ui';
+import { Avatar, Badge, BarValue, Button, buttonClass, Card, Empty, Figure, LinkButton, PageHeader, Pill, Progress, projectState, StepBar, StepLegend, stepStates, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 type DueTask = Pick<Task, 'id' | 'projectId' | 'title' | 'assigneeId' | 'assignee' | 'due' | 'status' | 'reason'>;
 type Worker = { id: number; name: string; unit: string | null; active: number; projectIds: number[] };
 type Waiting = Pick<Approval, 'type' | 'unit' | 'sector' | 'budget' | 'canDecide'>;
-type Props = { projects: Project[]; weeks: string[]; tasks: DueTask[]; overload: number; people: Worker[]; events: CalendarEvent[]; waiting: Waiting[]; history: History };
+type Props = { projects: Project[]; weeks: string[]; tasks: DueTask[]; overload: number; people: Worker[]; events: CalendarEvent[]; waiting: Waiting[] };
 
 const CONDITIONS: Record<Condition, { label: string; full: string; fill: string; dot: string; icon?: LucideIcon }> = {
     sesuai: { label: 'Sesuai', full: 'Sesuai jadwal', fill: 'bg-primary text-primary-foreground', dot: 'bg-primary-icon' },
@@ -30,7 +30,7 @@ const byTrouble = (a: Project, b: Project) => b.daysLate - a.daysLate || b.block
 
 const SECOND = 'Jadwal dan beban kerja';
 
-export default function Dashboard({ projects: all, weeks, tasks: allTasks, overload, people, events, waiting, history }: Props) {
+export default function Dashboard({ projects: all, weeks, tasks: allTasks, overload, people, events, waiting }: Props) {
     const { user, today } = usePage<SharedProps>().props;
     const filter = useUnitFilter(all);
     const [condition, setCondition] = useRemember<Condition | ''>('', 'kondisi');
@@ -80,8 +80,8 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
                     </div>
                     <div className={clsx(ROW, 'fit:grid-cols-4 fit:shrink-0')}>
                         <ConditionCard projects={inUnit} value={condition} onChange={setCondition} />
-                        <TaskCard projects={projects} history={history} />
-                        <BudgetCard projects={projects} history={history} query={query} />
+                        <TaskCard projects={projects} />
+                        <BudgetCard projects={projects} query={query} />
                         <WaitingCard waiting={waiting.filter(filter.matches)} decides={user!.role === 'kepala_ict'} query={query} />
                     </div>
                     <div className={clsx(ROW, 'fit:grid-cols-2 fit:flex-1')}>
@@ -145,23 +145,13 @@ function ConditionCard({ projects, value, onChange }: { projects: Project[]; val
     );
 }
 
-/** Riwayat lima minggu tiap proyek, dijumlah menurut proyek yang sedang terlihat. */
-type History = Record<number, { done: number[]; spent: number[] }>;
-const trend = (projects: Project[], history: History, key: 'done' | 'spent', whole: number) =>
-    [0, 1, 2, 3, 4].map((i) => percent(sum(projects, (p) => history[p.id]?.[key][i] ?? 0), whole));
-
-function TaskCard({ projects, history }: { projects: Project[]; history: History }) {
+function TaskCard({ projects }: { projects: Project[] }) {
     const total = sum(projects, (p) => p.tasks);
     const done = sum(projects, (p) => p.done);
     const value = percent(done, total);
     const plan = percent(sum(projects, (p) => p.planned), total);
     return (
-        <Figure
-            label="Tugas selesai"
-            value={`${value}%`}
-            className="md:col-span-2 xl:col-span-1"
-            aside={total > 0 && <Sparkline values={trend(projects, history, 'done', total)} label={`Tugas selesai 30 hari terakhir, dari ${trend(projects, history, 'done', total)[0]}% ke ${value}%`} />}
-        >
+        <Figure label="Tugas selesai" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
             <div className="grow text-xs text-caption-foreground tabular-nums">
                 <StepBar steps={projects.flatMap((p) => p.steps)} plan={plan} label="Tugas selesai" className="mb-3" />
                 <p className="text-sm text-balance text-secondary-foreground">
@@ -174,18 +164,13 @@ function TaskCard({ projects, history }: { projects: Project[]; history: History
     );
 }
 
-function BudgetCard({ projects, history, query }: { projects: Project[]; history: History; query: string }) {
+function BudgetCard({ projects, query }: { projects: Project[]; query: string }) {
     const budget = sum(projects, (p) => p.budget);
     const spent = sum(projects, (p) => p.spent);
     const over = projects.filter((p) => p.overBudget).length;
     const value = budgetPercent(spent, budget);
     return (
-        <Figure
-            label="Anggaran terpakai"
-            value={`${value}%`}
-            className="md:col-span-2 xl:col-span-1"
-            aside={budget > 0 && <Sparkline values={trend(projects, history, 'spent', budget)} label={`Anggaran terpakai 30 hari terakhir, dari ${trend(projects, history, 'spent', budget)[0]}% ke ${value}%`} />}
-        >
+        <Figure label="Anggaran terpakai" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
             <div className="grow text-xs text-caption-foreground tabular-nums">
                 <Progress value={value} tone={spent > budget ? 'danger' : 'info'} label="Anggaran terpakai" className="mb-3" />
                 <p className="text-sm text-balance text-secondary-foreground">
