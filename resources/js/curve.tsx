@@ -98,7 +98,7 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
 
     return (
         <div className="flex grow flex-col">
-            <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-caption-foreground tabular-nums">
+            <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-caption-foreground tabular-nums fit:gap-x-3 fit:gap-y-0.5">
                 {SERIES.map((s) => (
                     <li key={s.key} className="inline-flex items-center gap-2 whitespace-nowrap">
                         <Key series={s} />
@@ -106,7 +106,7 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
                     </li>
                 ))}
             </ul>
-            <div className="relative mt-6 min-h-56 grow text-xs text-caption-foreground">
+            <div className="relative mt-6 min-h-56 grow fit:mt-3 fit:min-h-24 text-xs text-caption-foreground">
                 {Array.from({ length: top / 25 + 1 }, (_, i) => i * 25).map((v) => (
                     <span key={v} aria-hidden>
                         <span className="absolute left-0 w-9 -translate-y-1/2 text-right tabular-nums" style={{ top: `${y(v)}%` }}>

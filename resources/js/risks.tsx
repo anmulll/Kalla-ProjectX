@@ -69,7 +69,7 @@ export function RiskMap({ risks, value, onChange }: { risks: Risk[]; value: Risk
 export function RiskItem({ risk: r, children }: { risk: Risk; children?: ReactNode }) {
     const [tone, label] = LEVELS[r.level];
     return (
-        <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-2 border-t border-border-faint px-5 py-3 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_9rem_auto]">
+        <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-2 border-t border-border-faint px-5 py-3 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_9rem_auto] fit:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_7rem] fit:gap-x-3">
             <div className="min-w-0">
                 <p className="font-medium break-words">{r.title}</p>
                 <p className="text-xs text-caption-foreground">{r.owner}</p>

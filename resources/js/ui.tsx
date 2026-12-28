@@ -73,9 +73,9 @@ export const taskStates: Record<TaskStatus, { tone: Tone; label: string }> = {
 /** fill: isi kartu memakai seluruh tinggi kartu, supaya daftarnya bisa merenggang mengikuti kartu di sebelahnya. */
 export function Card({ title, note, action, footer, children, className, flush, fill, id }: { id?: string; title?: string; note?: ReactNode; action?: ReactNode; footer?: ReactNode; children: ReactNode; className?: string; flush?: boolean; fill?: boolean }) {
     return (
-        <section id={id} className={clsx('rounded-xl border bg-card text-card-foreground', (footer || fill) && 'flex flex-col', className)}>
+        <section id={id} className={clsx('rounded-xl border bg-card text-card-foreground fit:flex fit:min-h-0 fit:min-w-0 fit:flex-col', (footer || fill) && 'flex flex-col', className)}>
             {title && (
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-5 pb-4 sm:px-6">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-5 pb-4 sm:px-6 fit:gap-y-1 fit:px-4 fit:pt-2.5 fit:pb-2">
                     <div className="flex flex-wrap items-baseline gap-x-3">
                         <h2 className="text-base font-semibold">{title}</h2>
                         {note && <span className="text-sm text-caption-foreground">{note}</span>}
@@ -83,8 +83,8 @@ export function Card({ title, note, action, footer, children, className, flush, 
                     {action}
                 </div>
             )}
-            <div className={clsx(!flush && 'px-5 pb-5 sm:px-6 sm:pb-6', !flush && !title && 'pt-5 sm:pt-6', fill && 'flex grow flex-col')}>{children}</div>
-            {footer && <div className="mt-auto border-t border-border-faint px-5 py-4 sm:px-6">{footer}</div>}
+            <div className={clsx('fit:min-h-0 fit:grow fit:basis-0 fit:overflow-y-auto fit:[scrollbar-width:thin]', flush ? 'fit:*:[ul]:*:px-4 fit:*:[ul]:*:py-1 fit:*:[p]:px-4' : 'px-5 pb-5 sm:px-6 sm:pb-6 fit:px-4 fit:pb-3', !flush && !title && 'pt-5 sm:pt-6 fit:pt-3', fill && 'flex grow flex-col')}>{children}</div>
+            {footer && <div className="mt-auto border-t border-border-faint px-5 py-4 sm:px-6 fit:px-4 fit:py-1.5">{footer}</div>}
         </section>
     );
 }
@@ -92,10 +92,10 @@ export function Card({ title, note, action, footer, children, className, flush, 
 /** Kartu satu angka utama. */
 export function Figure({ label, value, children, className }: { label: string; value: ReactNode; children: ReactNode; className?: string }) {
     return (
-        <section aria-label={label} className={clsx('flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 sm:p-5', className)}>
+        <section aria-label={label} className={clsx('flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 sm:p-5 fit:gap-2 fit:px-4 fit:py-3', className)}>
             <div>
                 <h2 className="text-sm font-medium text-caption-foreground">{label}</h2>
-                <p className="mt-1 text-metric font-bold tracking-tight tabular-nums">{value}</p>
+                <p className="mt-1 text-metric font-bold tracking-tight tabular-nums fit:mt-0">{value}</p>
             </div>
             {children}
         </section>
@@ -104,15 +104,15 @@ export function Figure({ label, value, children, className }: { label: string; v
 
 export function PageHeader({ title, scope, children, actions }: { title: string; scope?: string; children?: ReactNode; actions?: ReactNode }) {
     return (
-        <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
+        <header className="mb-6 flex flex-wrap items-start justify-between gap-4 fit:mb-0 fit:flex-nowrap fit:items-center">
+            <div className="min-w-0 fit:flex fit:flex-wrap fit:items-baseline fit:gap-x-4">
                 <h1 className="text-xl font-semibold tracking-tight text-balance">
                     {title}
                     {scope && <span className="font-normal text-muted-foreground"> • {scope}</span>}
                 </h1>
-                {children && <div className="mt-1 text-sm text-caption-foreground">{children}</div>}
+                {children && <div className="mt-1 text-sm text-caption-foreground fit:mt-0">{children}</div>}
             </div>
-            {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+            {actions && <div className="flex flex-wrap gap-2 fit:shrink-0">{actions}</div>}
         </header>
     );
 }
@@ -233,7 +233,7 @@ export function Pill({ on, dot, count, children, ...props }: { on: boolean; dot?
             type="button"
             aria-pressed={on}
             className={clsx(
-                'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50',
+                'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 fit:min-h-7 fit:gap-1 fit:px-2 text-xs font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50',
                 on ? 'border-primary-soft-border bg-primary-soft text-primary-text' : 'border-border-control bg-secondary text-secondary-foreground hover:bg-muted-hover hover:text-foreground',
             )}
             {...props}
@@ -253,6 +253,8 @@ export function Tip({ title, children, className, style, step, at = 0.5 }: { tit
     return (
         <span
             aria-hidden
+            // Yang letaknya ditentukan pemanggil (linimasa) tidak dipindahkan.
+            data-tip={style ? undefined : ''}
             style={step ? { translate: `${-at * 100}% 0` } : style}
             className={clsx(
                 'pointer-events-none absolute bottom-full z-20 mb-1.5 hidden w-max max-w-64 -translate-x-1/2 flex-col rounded-md bg-inverse px-3 py-2 text-left text-xs font-normal text-inverse-muted shadow-card',
@@ -300,8 +302,8 @@ export const teamLabel = (p: Pick<Project, 'name' | 'team'>) => `Tim ${p.name}: 
 
 export function Empty({ icon: Icon, title, children, action }: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) {
     return (
-        <div className="flex flex-col items-center px-4 py-10 text-center">
-            <span className="mb-3 flex size-10 items-center justify-center rounded-lg border border-primary-soft-border bg-primary-soft text-primary-icon">
+        <div className="flex flex-col items-center px-4 py-10 text-center fit:my-auto fit:py-1">
+            <span className="mb-3 flex size-10 fit:hidden items-center justify-center rounded-lg border border-primary-soft-border bg-primary-soft text-primary-icon">
                 <Icon className="size-5" aria-hidden />
             </span>
             <p className="font-semibold">{title}</p>

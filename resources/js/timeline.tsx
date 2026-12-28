@@ -163,7 +163,7 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
             <span className="absolute inset-y-0 w-px bg-accent" style={{ left: `${at(today)}%` }} />
         </>
     );
-    const row = clsx('grid', px ? 'grid-cols-[var(--track)] md:grid-cols-[13rem_var(--track)]' : 'md:grid-cols-[minmax(13rem,17rem)_minmax(0,1fr)] md:gap-x-5');
+    const row = clsx('grid', px ? 'grid-cols-[var(--track)] md:grid-cols-[13rem_var(--track)]' : 'md:grid-cols-[minmax(13rem,17rem)_minmax(0,1fr)] md:gap-x-5 fit:grid-cols-[12.5rem_minmax(0,1fr)] fit:gap-x-3');
     /** Kolom nama tetap terlihat saat sumbunya digeser. */
     const stuck = px ? 'sticky left-0 z-[5] bg-card md:pr-5' : '';
 
@@ -172,7 +172,7 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
             <div className="mb-1 flex flex-wrap items-center gap-1.5">
                 <div role="group" aria-label="Skala waktu" className="flex gap-1">
                     {zooms.map((z, i) => (
-                        <Button key={z.label} variant="ghost" aria-pressed={zoom === i} onClick={() => zoomTo(i)} className={clsx(zoom === i && 'bg-primary-soft! text-primary-text!')}>
+                        <Button key={z.label} variant="ghost" aria-pressed={zoom === i} onClick={() => zoomTo(i)} className={clsx('fit:min-h-7 fit:px-2.5 fit:py-0.5 fit:text-xs', zoom === i && 'bg-primary-soft! text-primary-text!')}>
                             {z.label}
                         </Button>
                     ))}
@@ -195,7 +195,7 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
                 tabIndex={px ? 0 : undefined}
                 role={px ? 'region' : undefined}
                 aria-label={px ? 'Linimasa, bisa digeser' : undefined}
-                className={clsx(px && 'max-h-[70vh] cursor-grab overflow-auto overscroll-x-contain select-none active:cursor-grabbing')}
+                className={clsx(px && 'max-h-[70vh] fit:max-h-none cursor-grab overflow-auto overscroll-x-contain select-none active:cursor-grabbing')}
                 onPointerDown={drag}
                 onPointerMove={hover}
                 onPointerLeave={() => setCursor(null)}
@@ -211,7 +211,7 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
             <div className={clsx(px && 'w-max min-w-full')} style={px ? ({ '--track': `minmax(${span * px}px, 1fr)`, '--tip': cursor === null ? undefined : `${at(fromDayNumber(cursor))}%` } as CSSProperties) : undefined}>
             <div className={clsx(row, 'sticky top-0 z-10 bg-card')} aria-hidden>
                 <span className={clsx('hidden md:block', stuck)} />
-                <div ref={track} className={clsx('@container relative border-b text-xs text-caption-foreground', px ? 'h-[4.5rem]' : 'h-12')}>
+                <div ref={track} className={clsx('@container relative border-b text-xs text-caption-foreground', px ? 'h-[4.5rem]' : 'h-12 fit:h-10')}>
                     {px === 0 &&
                         months.map((m, i) => i % every === 0 && at(m) < 95 && (
                             <span key={m} className="absolute bottom-1.5 pl-1.5" style={{ left: `${at(m)}%` }}>
@@ -266,7 +266,7 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
             </div>
             </div>
             {deadline && (
-                <p className="mt-4 flex items-center gap-2 text-xs text-caption-foreground">
+                <p className="mt-4 flex items-center gap-2 text-xs text-caption-foreground fit:mt-1.5">
                     <span aria-hidden className="h-4 border-l border-dashed border-foreground/50" /> Tenggat proyek {date(deadline)}
                 </p>
             )}
@@ -279,19 +279,19 @@ function BarRow({ bar, row, at, today, lines, percent, stuck }: { bar: Bar; row:
     const width = at(bar.end) - left;
     const body = (
         <>
-            <div className={clsx('min-w-0 py-2', stuck, stuck && 'max-md:w-fit max-md:pr-3')}>
+            <div className={clsx('min-w-0 py-2 fit:py-0.5 fit:*:leading-4', stuck, stuck && 'max-md:w-fit max-md:pr-3')}>
                 <p className={clsx('text-sm font-medium', bar.href && 'group-hover:text-primary-text')}>{bar.label}</p>
                 <p className="text-xs text-caption-foreground">{bar.note}</p>
             </div>
-            <div className="relative flex min-h-11 items-center">
+            <div className="relative flex min-h-11 items-center fit:min-h-8">
                 <span aria-hidden>{lines}</span>
-                <span aria-hidden className={clsx('absolute h-7 min-w-2 border', !bar.steps && 'overflow-hidden', barTones[bar.tone], bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%` }}>
+                <span aria-hidden className={clsx('absolute h-7 min-w-2 border fit:h-5.5', !bar.steps && 'overflow-hidden', barTones[bar.tone], bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%` }}>
                     {bar.steps ? <Steps steps={bar.steps} axis={{ left, width, openEnd: bar.lateSince === bar.end }} /> : bar.fill && <span className={clsx('block h-full', stepStates[bar.fill].fill)} />}
                 </span>
                 {bar.lateSince && (
                     <span
                         aria-hidden
-                        className={clsx('late-hatch pointer-events-none absolute h-7', bar.lateSince === bar.end && 'rounded-r-full border border-l-0 border-destructive-hover/45')}
+                        className={clsx('late-hatch pointer-events-none absolute h-7 fit:h-5.5', bar.lateSince === bar.end && 'rounded-r-full border border-l-0 border-destructive-hover/45')}
                         style={{ left: `${at(bar.lateSince)}%`, width: `${at(today) - at(bar.lateSince)}%` }}
                     />
                 )}

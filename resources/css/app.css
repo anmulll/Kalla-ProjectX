@@ -5,6 +5,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Halaman satu layar (kelas `board`): di layar yang cukup besar halamannya tidak digulir, daftar panjang digulir di dalam kartunya. */
+@custom-variant fit {
+    @media (width >= 90rem) and (height >= 45rem) {
+        &:is(.board, .board *) {
+            @slot;
+        }
+    }
+}
+
 @theme {
     --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 }
@@ -166,6 +175,45 @@
     height: 100%;
     object-fit: none;
     object-position: left;
+}
+
+@utility board {
+    @media (width >= 90rem) and (height >= 45rem) {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        --skala: 1;
+        zoom: var(--skala);
+        height: calc(100dvh / var(--skala));
+        /* Menutup jarak tepi bawaan <main>. */
+        margin: calc(-2rem / var(--skala)) calc(-2rem / var(--skala)) calc(-4rem / var(--skala));
+        padding: 1rem 1.25rem;
+
+        /* Laptop 14 inci: isinya sedikit diperkecil supaya tetap muat. */
+        @media (width < 100rem) or (height < 52rem) {
+            --skala: 0.88;
+        }
+
+        /* Kartu yang digulir memotong isinya, jadi keterangan ditempatkan terhadap layar. Tanpa dukungan browser, letaknya seperti biasa. */
+        @supports (position-area: top) {
+            & :has(> [data-tip]) {
+                anchor-name: --tip;
+                anchor-scope: --tip;
+            }
+
+            & [data-tip] {
+                position: fixed;
+                position-anchor: --tip;
+                position-area: top;
+                inset: auto;
+                translate: none !important;
+
+                & > :last-child {
+                    display: none;
+                }
+            }
+        }
+    }
 }
 
 @utility control {
