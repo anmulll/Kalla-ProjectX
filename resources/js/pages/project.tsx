@@ -6,6 +6,7 @@ import { CostList, ExpenseModal } from '../costs';
 import { Curve, curveNote } from '../curve';
 import { date, dayNumber, daysBetween, fromDayNumber, rupiah, rupiahShort, shortDate } from '../format';
 import { FeedbackForm } from '../feedback-form';
+import { GithubCard } from '../github';
 import { EventModal } from '../event-modal';
 import { DocumentItem, FeedbackItem, FULL, GRID, isBehind, isCurrent, isLate, LEFT, LogItem, MeetingItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, TaskNote, tomorrow, WIDE, type Document, type Feedback, type ProjectProps } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
@@ -19,7 +20,7 @@ import { Avatar, Badge, Button, buttonClass, Card, Empty, Field, Figure, FormAct
 const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status', serah_terima: 'Serah terima', rencana: 'Rencana proyek' };
 
 /** Ringkasan satu proyek. Setiap kartu menampilkan yang terpenting dan menuju halaman detailnya. */
-export default function ProjectPage({ project, tasks, documents, feedback, meetings, logs, logCount, budget, curve, forecast, risks, people, canSchedule, pending, closing, canManage, canRun, pausedAt, canAnswer, nextStatuses, canResubmit, canAssignManager, managers, units, proposal, template, templates }: ProjectProps) {
+export default function ProjectPage({ project, tasks, documents, feedback, meetings, logs, logCount, budget, curve, forecast, risks, people, canSchedule, pending, closing, canManage, canRun, pausedAt, canAnswer, nextStatuses, canResubmit, canAssignManager, managers, units, proposal, template, templates, repo, canLinkRepo, github }: ProjectProps) {
     const { today } = usePage<SharedProps>().props;
     const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'resubmit' | 'manager' | 'template' | 'close' | 'start' | null>(null);
     const close = () => setModal(null);
@@ -98,6 +99,7 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
                 <RiskCard project={project} risks={risks} />
                 <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />
                 <DocumentCard project={project} documents={documents} />
+                {repo !== undefined && <GithubCard project={project} repo={repo} github={github} canLink={!!canLinkRepo} today={today} />}
                 <Card
                     title="Riwayat"
                     className={FULL}

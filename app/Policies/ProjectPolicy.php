@@ -55,6 +55,12 @@ class ProjectPolicy
             && ($project->isManagedBy($user) || $this->assignManager($user, $project));
     }
 
+    /** Memasangkan repo GitHub. Aktivitas repo hanya untuk orang ICT, lihat ProjectController::show. */
+    public function linkRepo(User $user, Project $project): bool
+    {
+        return $project->isManagedBy($user) || $user->role === Role::KepalaIct;
+    }
+
     public function assignManager(User $user, Project $project): bool
     {
         return $user->role === Role::KepalaIct;

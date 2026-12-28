@@ -19,6 +19,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Support\Curve;
 use App\Support\Forecast;
+use App\Support\Github;
 use App\Support\Present;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -135,9 +136,31 @@ class ProjectController extends Controller
             'canAssignManager' => $user->can('assignManager', $project),
             'managers' => self::managersOf($user),
             'units' => self::units(),
+            // Hanya orang ICT. Pengguna tidak menerima apa pun tentang repo.
+            ...$section === null && $user->role !== Role::Pengguna ? [
+                'repo' => $project->github_repo,
+                'canLinkRepo' => $user->can('linkRepo', $project),
+                // Diambil belakangan supaya halaman tidak menunggu GitHub.
+                'github' => Inertia::defer(fn () => $project->github_repo ? Github::activity($project->github_repo) : null),
+            ] : [],
             // Pengajuan proyek yang terakhir, untuk menampilkan catatan penolakan dan mengisi ulang formulirnya.
             'proposal' => $proposal ? ['reason' => $proposal->reason, 'note' => $proposal->note, 'decider' => $proposal->decider?->name] : null,
         ]);
+    }
+
+    public function linkRepo(Request $request, Project $project): RedirectResponse
+    {
+        Gate::authorize('linkRepo', $project);
+        // Boleh ditempel sebagai alamat lengkap; yang disimpan hanya "pemilik/nama".
+        $repo = preg_replace('~^(https?://)?(www\.)?github\.com/|(\.git)?/?$~i', '', trim((string) $request->input('repo')));
+        $request->merge(['repo' => $repo ?: null]);
+        $data = $request->validate(
+            ['repo' => ['nullable', 'max:140', 'regex:~^[A-Za-z0-9-]+/(?!\.\.?$)[A-Za-z0-9._-]+$~']],
+            ['repo.regex' => 'Tulis alamat repo GitHub, misalnya https://github.com/pemilik/nama.'],
+        );
+        $project->update(['github_repo' => $data['repo']]);
+
+        return back()->with('message', $data['repo'] ? 'Repo dipasangkan.' : 'Repo dilepas.');
     }
 
     public function store(Request $request): RedirectResponse

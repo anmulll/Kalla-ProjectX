@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { CalendarClock, ExternalLink, FileText, History, Link2, ListChecks } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { fileIcon } from './files';
+import type { GithubActivity } from './github';
 import { date, dateTime, dayNumber, daysBetween, dueIn, fileSize, fromDayNumber, longDate, shortDate, time } from './format';
 import type { CurvePoint } from './curve';
 import type { Approval, CalendarEvent, Closing, Delay, Person, Project, ProjectBudget, Log, ProjectLog, ProjectTemplate, Risk, Task, Unit } from './types';
@@ -13,6 +14,10 @@ export type Feedback = { id: number; body: string; author: string; role: string;
 export type Section = 'timeline' | 'tugas' | 'meeting' | 'tim' | 'anggaran' | 'risiko' | 'dokumen' | 'feedback' | 'riwayat';
 export type ProjectProps = {
     section: Section | null;
+    /** Tiga isian repo hanya ada di ringkasan proyek, untuk orang ICT. github menyusul setelah halaman tampil. */
+    repo?: string | null;
+    canLinkRepo?: boolean;
+    github?: GithubActivity | null;
     project: Project & { description: string | null; managerId: number; unitId: number | null; initialEnd: string };
     /** null bila bukan manajernya. */
     closing: Closing | null;
