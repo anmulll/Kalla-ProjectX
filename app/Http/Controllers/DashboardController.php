@@ -32,19 +32,20 @@ class DashboardController extends Controller
             'projects' => $projects->map(Present::project(...)),
             // Grafik mingguan: tiga minggu lalu sampai enam minggu ke depan. Di luar itu hanya tugas yang bermasalah.
             'weeks' => collect(range(-3, 6))->map(fn (int $n) => $monday->copy()->addWeeks($n)->toDateString()),
+            // Tenggat rencana, sama dengan ukuran keterlambatan proyeknya.
             'tasks' => Task::whereIn('project_id', $running)
                 ->where(fn ($q) => $q
-                    ->whereBetween('due_date', [$monday->copy()->subWeeks(3), $monday->copy()->addWeeks(6)->endOfWeek()])
+                    ->whereBetween('planned_due_date', [$monday->copy()->subWeeks(3), $monday->copy()->addWeeks(6)->endOfWeek()])
                     ->orWhere('status', TaskStatus::Terhambat)
-                    ->orWhere(fn ($late) => $late->where('status', '!=', TaskStatus::Selesai)->where('due_date', '<', today())))
-                ->with('assignee')->orderBy('due_date')->orderBy('id')->get()
+                    ->orWhere(fn ($late) => $late->where('status', '!=', TaskStatus::Selesai)->where('planned_due_date', '<', today())))
+                ->with('assignee')->orderBy('planned_due_date')->orderBy('id')->get()
                 ->map(fn (Task $t) => [
                     'id' => $t->id,
                     'projectId' => $t->project_id,
                     'title' => $t->title,
                     'assigneeId' => $t->assignee_id,
                     'assignee' => $t->assignee->name,
-                    'due' => $t->due_date->toDateString(),
+                    'due' => $t->planned_due_date->toDateString(),
                     'status' => $t->status->value,
                     'reason' => $t->blocked_reason,
                 ]),
@@ -64,7 +65,7 @@ class DashboardController extends Controller
                 ->with(['project', 'creator', 'attendees'])->orderBy('starts_at')->get()
                 ->map(fn (CalendarEvent $e) => Present::event($e, $user)),
             'waiting' => Approval::where('status', ApprovalStatus::Menunggu)
-                ->whereIn('project_id', (clone $visible)->select('id'))->with(['project.unit', 'requester'])->get()
+                ->whereIn('project_id', (clone $visible)->select('id'))->with(['project.unit.heads', 'requester'])->get()
                 ->map(fn (Approval $a) => [
                     'type' => $a->type->value,
                     'unit' => $a->project->unit->name,

@@ -6,6 +6,7 @@ use App\Enums\ApprovalType;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Models\Document;
+use App\Models\Notice;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskFile;
@@ -165,9 +166,9 @@ class TaskDetailTest extends TestCase
 
     public function test_an_approved_schedule_change_is_in_the_history(): void
     {
-        $approval = $this->approval($this->project, ApprovalType::Jadwal, '2027-02-10');
+        $approval = $this->approval($this->project, ApprovalType::Jadwal, '2027-02-05');
         $this->actingAs($this->user(Role::KepalaUnit, $this->project->unit))->post("/persetujuan/{$approval->id}", ['approve' => true])->assertSessionHasNoErrors();
-        $this->assertStringContainsString('mundur 10 hari menjadi 20 Jan 2027', $this->task->logs()->sole()->body);
+        $this->assertStringContainsString('mundur 5 hari menjadi 15 Jan 2027', $this->task->logs()->sole()->body);
     }
 
     public function test_documents_are_shared_with_the_project(): void
@@ -218,5 +219,16 @@ class TaskDetailTest extends TestCase
             $this->assertTrue($task->logs->every(fn ($l) => $l->created_at->lte(now())), $task->title);
         }
         $this->assertStringStartsWith('%PDF-', Storage::get(TaskFile::first()->path));
+    }
+
+    public function test_finishing_a_task_clears_its_reminder(): void
+    {
+        $this->task->update(['due_date' => '2026-12-20']);
+        $this->actingAs($this->task->assignee)->get('/');
+        $reminder = Notice::where('kind', 'tenggat')->sole();
+        $this->patch("{$this->task->url()}/status", ['status' => 'terhambat', 'blocked_reason' => 'Hujan']);
+        $this->assertNull($reminder->fresh()->read_at);
+        $this->patch("{$this->task->url()}/status", ['status' => 'selesai'])->assertSessionHasNoErrors();
+        $this->assertNotNull($reminder->fresh()->read_at);
     }
 }

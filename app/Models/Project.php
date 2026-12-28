@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Enums\ApprovalStatus;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
+use App\Support\Present;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 
 class Project extends Model
 {
@@ -20,7 +24,10 @@ class Project extends Model
 
     protected static function booted(): void
     {
-        static::creating(fn (Project $p) => $p->initial_budget ??= $p->budget);
+        static::creating(function (Project $p) {
+            $p->initial_budget ??= $p->budget;
+            $p->initial_end_date ??= $p->end_date;
+        });
     }
 
     protected function casts(): array
@@ -29,6 +36,7 @@ class Project extends Model
             'status' => ProjectStatus::class,
             'start_date' => 'date',
             'end_date' => 'date',
+            'initial_end_date' => 'date',
             'budget' => 'integer',
             'initial_budget' => 'integer',
             'spent' => 'integer',
@@ -61,6 +69,13 @@ class Project extends Model
     {
         $this->update(['manager_id' => $id]);
         $this->members()->syncWithoutDetaching([$id]);
+    }
+
+    /** Aturan isian untuk memilih orang dari tim proyek ini. Akun nonaktif tidak bisa dipilih. */
+    public function memberRule(): Exists
+    {
+        return Rule::exists('project_member', 'user_id')->where('project_id', $this->id)
+            ->where(fn ($q) => $q->whereIn('user_id', User::active()->select('id')));
     }
 
     public function members(): BelongsToMany
@@ -114,18 +129,33 @@ class Project extends Model
     }
 
     /**
-     * Mengubah rencana atau pengeluaran, lalu menghitung ulang realisasinya.
+     * Mengubah rencana atau pengeluaran, lalu menghitung ulang realisasinya dan mengabarkan bila mendekati atau melebihi anggaran.
      * Proyek dikunci selama perubahan, supaya dua pencatatan bersamaan tidak saling menimpa.
      */
-    public function changeExpenses(Closure $change): mixed
+    public function changeExpenses(User $by, Closure $change): mixed
     {
-        return DB::transaction(function () use ($change) {
+        return DB::transaction(function () use ($by, $change) {
             $project = self::whereKey($this->id)->lockForUpdate()->firstOrFail();
             $result = $change($project);
+            $before = $project->spent;
             $project->update(['spent' => $project->expenses()->sum('amount')]);
+            $project->announceSpending($by, $before);
 
             return $result;
         });
+    }
+
+    /** Hanya saat batasnya baru terlewati, supaya tidak berulang di setiap pengeluaran berikutnya. Pencatatannya tidak ditahan, karena uangnya sudah keluar. */
+    private function announceSpending(User $by, int $before): void
+    {
+        $near = $this->budget * config('projectx.budget_warning_percent') / 100;
+        $over = $this->overBudget() && $before <= $this->budget;
+        if (! $over && ! ($this->spent >= $near && $before < $near)) {
+            return;
+        }
+        $to = [$this->manager_id, ...$this->unit->heads->modelKeys(), ...($over ? User::where('role', Role::Direksi)->pluck('id') : [])];
+        $title = $over ? 'Melebihi anggaran' : 'Anggaran terpakai '.intdiv($this->spent * 100, $this->budget).'%';
+        Notice::send($to, $by, 'anggaran', "$title: $this->name", Present::rupiah($this->spent).' dari '.Present::rupiah($this->budget), "/proyek/$this->id/anggaran", $this);
     }
 
     public function risks(): HasMany
@@ -151,7 +181,10 @@ class Project extends Model
         };
     }
 
-    /** Memuat angka untuk progress(), daysLate(), dan condition(), serta tugas menurut urutan mulainya untuk batang progres. */
+    /**
+     * Memuat angka untuk progress(), daysLate(), dan condition(), serta tugas menurut urutan mulainya untuk batang progres.
+     * Memakai tenggat rencana, supaya keterlambatan tidak hilang saat manajer menggeser tenggat tugas.
+     */
     public function scopeWithHealth(Builder $query): void
     {
         $query
@@ -160,9 +193,9 @@ class Project extends Model
                 'tasks',
                 'tasks as done_count' => fn (Builder $q) => $q->where('status', TaskStatus::Selesai),
                 'tasks as blocked_count' => fn (Builder $q) => $q->where('status', TaskStatus::Terhambat),
-                'tasks as planned_count' => fn (Builder $q) => $q->where('due_date', '<=', today()),
+                'tasks as planned_count' => fn (Builder $q) => $q->where('planned_due_date', '<=', today()),
             ])
-            ->withMin(['tasks as oldest_due' => fn (Builder $q) => $q->where('status', '!=', TaskStatus::Selesai)], 'due_date');
+            ->withMin(['tasks as oldest_due' => fn (Builder $q) => $q->where('status', '!=', TaskStatus::Selesai)], 'planned_due_date');
     }
 
     /** Cukup untuk progress(), tanpa memuat semua tugas. */
@@ -176,13 +209,79 @@ class Project extends Model
         return $this->tasks_count ? (int) floor($this->done_count / $this->tasks_count * 100) : 0;
     }
 
+    /**
+     * Kemajuan menurut bobot tugas, dalam persen. Tugas yang lebih lama lebih berarti daripada yang singkat. Butuh relasi tasks.
+     *
+     * @return array{done: int, plan: int}
+     */
+    public function work(): array
+    {
+        $total = max(1, $this->tasks->sum('weight'));
+        $share = fn ($tasks) => intdiv($tasks->sum('weight') * 100, $total);
+
+        return ['done' => $share($this->tasks->where('status', TaskStatus::Selesai)), 'plan' => $share($this->tasks->filter(fn (Task $t) => $t->planned_due_date->lte(today())))];
+    }
+
     /** Anggaran tertinggi yang cukup disetujui Kepala Unit. Dihitung dari anggaran awal, supaya kenaikan besar tidak bisa dipecah. */
     public function budgetLimit(): int
     {
         return max($this->budget, intdiv($this->initial_budget * (100 + config('projectx.budget_limit_percent')), 100));
     }
 
-    /** Selisih hari terbesar antara hari ini dan tenggat proyek atau tugas yang terlewati. */
+    /** Tenggat terjauh yang cukup disetujui Kepala Unit. Dihitung dari tenggat awal, supaya mundur sedikit berkali-kali tetap terjumlah. */
+    public function scheduleLimit(): Carbon
+    {
+        $days = intdiv((int) $this->start_date->diffInDays($this->initial_end_date) * config('projectx.schedule_limit_percent'), 100);
+
+        return $this->initial_end_date->copy()->addDays($days)->max($this->end_date);
+    }
+
+    /**
+     * Yang masih harus dibereskan sebelum serah terima. unproven, tugas selesai tanpa bukti, hanya keterangan.
+     *
+     * @return array{tasks: int, unchecked: int, risks: int, feedback: int, pending: int, unproven: int}
+     */
+    public function closing(): array
+    {
+        $finished = fn () => $this->tasks()->where('status', TaskStatus::Selesai);
+
+        return [
+            'tasks' => $this->tasks()->where('status', '!=', TaskStatus::Selesai)->count(),
+            'unchecked' => $finished()->whereNull('checked_at')->count(),
+            'risks' => $this->risks()->where('status', '!=', 'ditutup')->count(),
+            'feedback' => $this->openFeedback()->count(),
+            'pending' => $this->approvals()->where('status', ApprovalStatus::Menunggu)->get()->reject->isHandover()->count(),
+            'unproven' => $finished()->doesntHave('files')->count(),
+        ];
+    }
+
+    /** null bila proyek siap diserahterimakan. */
+    public function closingProblem(): ?string
+    {
+        if (! $this->tasks()->exists()) {
+            return 'Proyek ini belum punya tugas.';
+        }
+        $left = array_filter($this->closing());
+        $labels = ['tasks' => 'tugas belum selesai', 'unchecked' => 'tugas belum diperiksa', 'risks' => 'risiko belum ditutup', 'feedback' => 'feedback belum dijawab', 'pending' => 'pengajuan menunggu keputusan'];
+        $problems = collect($labels)->intersectByKeys($left)->map(fn (string $label, string $key) => "$left[$key] $label");
+
+        return $problems->isEmpty() ? null : 'Belum bisa diserahterimakan: '.$problems->implode(', ').'.';
+    }
+
+    /** null bila rencananya siap dijalankan. */
+    public function startingProblem(): ?string
+    {
+        $late = $this->tasks()->where('due_date', '<', today())->count();
+
+        return match (true) {
+            ! $this->tasks()->exists() => 'Tambahkan minimal satu tugas sebelum memulai proyek.',
+            $late > 0 => "$late tugas sudah lewat tenggat sebelum proyek dimulai. Atur ulang tanggalnya.",
+            $this->end_date->lt(today()) => 'Tenggat proyek sudah lewat. Ajukan perubahan jadwal lebih dulu.',
+            default => null,
+        };
+    }
+
+    /** Selisih hari terbesar antara hari ini dan tenggat proyek atau tenggat rencana tugas yang terlewati. */
     public function daysLate(): int
     {
         if ($this->status !== ProjectStatus::Berjalan) {
@@ -197,13 +296,13 @@ class Project extends Model
         return max(0, (int) $earliest->diffInDays(today()));
     }
 
-    /** terlambat, berisiko, sesuai, atau null bila proyek tidak sedang berjalan. */
+    /** terlambat, berisiko, sesuai, atau null bila proyek tidak sedang berjalan. Tanpa tugas ikut berisiko, karena kemajuannya tidak bisa diukur. */
     public function condition(): ?string
     {
         return match (true) {
             $this->status !== ProjectStatus::Berjalan => null,
             $this->daysLate() > 0 => 'terlambat',
-            $this->blocked_count > 0 => 'berisiko',
+            $this->blocked_count > 0 || ! $this->tasks_count => 'berisiko',
             default => 'sesuai',
         };
     }

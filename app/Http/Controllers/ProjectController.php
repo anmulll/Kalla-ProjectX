@@ -71,14 +71,16 @@ class ProjectController extends Controller
         $answers = $user->can('answerFeedback', $project);
         $proposal = $project->approvals()->where('type', ApprovalType::ProyekBaru)->with('decider')->latest('id')->first();
 
-        $tasks = $project->tasks->load(['assignee', 'dependencies'])->each(fn (Task $t) => $t->setRelation('project', $project));
+        $tasks = $project->tasks->load(['assignee', 'dependencies'])->loadMax(Task::news(), 'created_at')->each(fn (Task $t) => $t->setRelation('project', $project));
 
         $logs = $project->logs()->with('user')->latest()->latest('id');
         $logCount = (clone $logs)->count();
 
         return Inertia::render($section ? 'project-section' : 'project', [
             'section' => $section,
-            'project' => Present::project($project) + ['description' => $project->description, 'managerId' => $project->manager_id, 'budgetLimit' => $project->budgetLimit()],
+            'project' => Present::project($project) + ['description' => $project->description, 'managerId' => $project->manager_id, 'budgetLimit' => $project->budgetLimit(),
+                'initialEnd' => $project->initial_end_date->toDateString(), 'scheduleLimit' => $project->scheduleLimit()->toDateString()],
+            'closing' => $user->can('run', $project) ? $project->closing() : null,
             'tasks' => $tasks->map(fn (Task $t) => Present::task($t, $user)),
             'documents' => $project->documents->sortByDesc('id')->values()->map(Present::document(...)),
             'feedback' => $project->feedback->sortByDesc('id')->values()->map(fn ($f) => [
@@ -91,8 +93,8 @@ class ProjectController extends Controller
             // Nama proyek sudah tampil di halamannya. Tanpa relasi ini, Present tidak memeriksa akses proyek satu per satu.
             'meetings' => CalendarEvent::where('project_id', $project->id)->where('type', 'meeting')
                 ->with(['creator', 'attendees'])->orderBy('starts_at')->get()
-                ->map(fn (CalendarEvent $e) => ['canUpdate' => $schedule && $e->created_by === $user->id] + Present::event($e->setRelation('project', null), $user)),
-            'people' => $schedule && in_array($section, [null, 'meeting'], true) ? User::orderBy('name')->get()->map(Present::person(...)) : [],
+                ->map(fn (CalendarEvent $e) => Present::event($e->setRelation('project', $project), $user)),
+            'people' => $schedule && in_array($section, [null, 'meeting'], true) ? User::active()->orderBy('name')->get()->map(Present::person(...)) : [],
             'canSchedule' => $schedule,
             'budget' => [
                 'categories' => Expense::CATEGORIES,
@@ -105,9 +107,9 @@ class ProjectController extends Controller
             'curve' => in_array($section, [null, 'timeline'], true) ? Curve::of($project) : [],
             'forecast' => Forecast::of($project),
             'risks' => $project->risks()->with('owner')->get()->map(Present::risk(...)),
-            'pending' => $project->approvals()->where('status', ApprovalStatus::Menunggu)->pluck('type'),
+            'pending' => $project->approvals()->where('status', ApprovalStatus::Menunggu)->get()->map(fn (Approval $a) => $a->isHandover() ? 'serah_terima' : ($a->isPlan() ? 'rencana' : $a->type->value)),
             'candidates' => $manage && $section === 'tim'
-                ? User::whereIn('role', [Role::Manajer, Role::Anggota])->whereNotIn('id', $project->members->modelKeys())->orderBy('name')->get()->map(Present::person(...))
+                ? User::active()->whereIn('role', [Role::Manajer, Role::Anggota])->whereNotIn('id', $project->members->modelKeys())->orderBy('name')->get()->map(Present::person(...))
                 : [],
             // Riwayat lengkap hanya dikirim ke halamannya sendiri.
             'logs' => (match ($section) {
@@ -118,6 +120,9 @@ class ProjectController extends Controller
             'logCount' => $logCount,
             'kinds' => Document::KINDS,
             'canManage' => $manage,
+            'canRun' => $user->can('run', $project),
+            // Untuk mengusulkan tenggat baru saat proyek dilanjutkan.
+            'pausedAt' => $project->status === ProjectStatus::Ditunda ? $project->approvals()->where(['type' => ApprovalType::Status, 'status' => ApprovalStatus::Disetujui, 'new_value' => 'ditunda'])->latest('id')->first()?->decided_at->toDateString() : null,
             'canAnswer' => $answers,
             'nextStatuses' => $user->can('changeStatus', $project) ? array_column($project->status->next(), 'value') : [],
             'canResubmit' => $user->can('resubmit', $project),
@@ -159,8 +164,8 @@ class ProjectController extends Controller
             if ($current->status !== $project->status) {
                 throw ValidationException::withMessages(['reason' => 'Proyek ini sudah diajukan lagi.']);
             }
-            // Belum pernah berjalan, jadi anggaran awalnya ikut angka yang baru.
-            $current->update($data + ['initial_budget' => $data['budget'], 'status' => ProjectStatus::Diajukan]);
+            // Belum pernah berjalan, jadi anggaran dan tenggat awalnya ikut angka yang baru.
+            $current->update($data + ['initial_budget' => $data['budget'], 'initial_end_date' => $data['end_date'], 'status' => ProjectStatus::Diajukan]);
             $current->assignManager($current->manager_id);
 
             return $this->propose($current, $request->user(), $reason);
@@ -177,12 +182,12 @@ class ProjectController extends Controller
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:2000',
             'start_date' => 'required|date_format:Y-m-d|after:2000-01-01',
-            'end_date' => 'required|date_format:Y-m-d|after:start_date|before:2100-01-01',
+            'end_date' => 'required|date_format:Y-m-d|after:start_date|after_or_equal:today|before:2100-01-01',
             'budget' => 'required|integer|min:1|max:1000000000000000',
             'reason' => 'required|string|max:1000',
             'template_id' => ['nullable', Rule::in(ProjectTemplate::visibleTo($user)->pluck('id'))],
             'manager_id' => $user->role === Role::KepalaUnit ? self::managerRule($user) : 'exclude',
-        ]);
+        ], ['end_date.after_or_equal' => 'Tenggat proyek tidak boleh sudah lewat.']);
 
         return [Arr::except($data, 'reason'), $data['reason']];
     }
@@ -202,14 +207,14 @@ class ProjectController extends Controller
 
     private static function managerRule(User $head): array
     {
-        return ['required', Rule::exists('users', 'id')->where('role', Role::Manajer->value)->where('unit_id', $head->unit_id)];
+        return ['required', Rule::exists('users', 'id')->where('role', Role::Manajer->value)->where('unit_id', $head->unit_id)->whereNull('disabled_at')];
     }
 
     /** Manajer di unit Kepala Unit ini, untuk pilihan di formulir. */
     public static function managersOf(User $user): Collection
     {
         return $user->role === Role::KepalaUnit
-            ? User::where('role', Role::Manajer)->where('unit_id', $user->unit_id)->orderBy('name')->get()->map(Present::person(...))
+            ? User::active()->where('role', Role::Manajer)->where('unit_id', $user->unit_id)->orderBy('name')->get()->map(Present::person(...))
             : collect();
     }
 
@@ -231,22 +236,30 @@ class ProjectController extends Controller
         return back()->with('message', 'Manajer proyek diganti.');
     }
 
-    public function complete(Request $request, Project $project): RedirectResponse
+    /** Masa persiapan selesai: manajer mengajukan rencananya, lalu Kepala Unit memulai proyeknya. */
+    public function start(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('manage', $project);
-        if (! $project->tasks()->exists() || $project->tasks()->where('status', '!=', TaskStatus::Selesai)->exists()) {
-            throw ValidationException::withMessages(['project' => 'Selesaikan semua tugas sebelum menutup proyek.']);
+        abort_unless($project->status === ProjectStatus::Persiapan, 403);
+        if ($problem = $project->startingProblem()) {
+            throw ValidationException::withMessages(['project' => $problem]);
         }
-        if ($project->approvals()->where('status', ApprovalStatus::Menunggu)->exists()) {
-            throw ValidationException::withMessages(['project' => 'Masih ada pengajuan yang menunggu keputusan.']);
-        }
-        DB::transaction(function () use ($project, $request) {
-            $project->update(['status' => ProjectStatus::Selesai]);
-            $project->log($request->user(), 'status', 'menandai proyek selesai');
-            $heads = User::where('role', Role::KepalaUnit)->where('unit_id', $project->unit_id)->pluck('id');
-            Notice::send([...$heads, ...$project->members->modelKeys()], $request->user(), 'status', "Proyek selesai: $project->name", null, "/proyek/$project->id", $project);
-        });
+        $data = $request->validate(['reason' => 'required|string|max:1000'], attributes: ['reason' => 'catatan']);
+        $approval = Approval::submit($project, $request->user(), ApprovalType::Status, ProjectStatus::Berjalan->value, $data['reason']);
 
-        return back()->with('message', 'Proyek ditandai selesai.');
+        return back()->with('message', 'Rencana diajukan ke '.$approval->decidingRole()->label().'.');
+    }
+
+    /** Serah terima: manajer mengajukan proyeknya selesai, lalu Kepala Unit memeriksanya. */
+    public function complete(Request $request, Project $project): RedirectResponse
+    {
+        Gate::authorize('run', $project);
+        if ($problem = $project->closingProblem()) {
+            throw ValidationException::withMessages(['project' => $problem]);
+        }
+        $data = $request->validate(['reason' => 'required|string|max:1000'], attributes: ['reason' => 'hasil proyek']);
+        $approval = Approval::submit($project, $request->user(), ApprovalType::Status, ProjectStatus::Selesai->value, $data['reason']);
+
+        return back()->with('message', 'Serah terima diajukan ke '.$approval->decidingRole()->label().'.');
     }
 }

@@ -3,9 +3,9 @@ import clsx from 'clsx';
 import { CalendarClock, ExternalLink, FileText, History, Link2, ListChecks } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { fileIcon } from './files';
-import { date, dateTime, dayNumber, dueIn, fileSize, fromDayNumber, longDate, time } from './format';
+import { date, dateTime, dayNumber, daysBetween, dueIn, fileSize, fromDayNumber, longDate, shortDate, time } from './format';
 import type { CurvePoint } from './curve';
-import type { Approval, CalendarEvent, Delay, Person, Project, ProjectBudget, ProjectLog, ProjectTemplate, Risk, Task } from './types';
+import type { Approval, CalendarEvent, Closing, Delay, Person, Project, ProjectBudget, Log, ProjectLog, ProjectTemplate, Risk, Task } from './types';
 import { Avatar, Badge, Button, Empty, Field, FormActions, Modal } from './ui';
 
 export type Document = { id: number; name: string; kind: string; url: string; mime: string | null; size: number | null; adder: string; at: string };
@@ -13,7 +13,9 @@ export type Feedback = { id: number; body: string; author: string; role: string;
 export type Section = 'timeline' | 'tugas' | 'meeting' | 'tim' | 'anggaran' | 'risiko' | 'dokumen' | 'feedback' | 'riwayat';
 export type ProjectProps = {
     section: Section | null;
-    project: Project & { description: string | null; managerId: number; budgetLimit: number };
+    project: Project & { description: string | null; managerId: number; budgetLimit: number; initialEnd: string; scheduleLimit: string };
+    /** null bila bukan manajernya. */
+    closing: Closing | null;
     tasks: Task[];
     documents: Document[];
     feedback: Feedback[];
@@ -28,10 +30,13 @@ export type ProjectProps = {
     risks: Risk[];
     people: Person[];
     canSchedule: boolean;
-    pending: Approval['type'][];
+    pending: (Approval['type'] | 'serah_terima' | 'rencana')[];
     candidates: Person[];
     kinds: string[];
     canManage: boolean;
+    /** Sudah berjalan, jadi pengeluaran bisa dicatat. */
+    canRun: boolean;
+    pausedAt: string | null;
     canAnswer: boolean;
     nextStatuses: Project['status'][];
     canResubmit: boolean;
@@ -47,6 +52,9 @@ export type ProjectProps = {
 export const phasesOf = (tasks: Task[]) => [...new Set(tasks.map((t) => t.phase))];
 
 export const isLate = (t: Task, today: string) => t.status !== 'selesai' && t.due < today;
+
+/** Lewat dari rencana awal, walaupun tenggatnya sudah digeser. Inilah yang membuat proyeknya terlambat. */
+export const isBehind = (t: Task, today: string) => t.status !== 'selesai' && t.plannedDue < today;
 
 /** Tugas yang perlu dilihat sekarang: sudah dimulai, terhambat, atau lewat tenggat. */
 export const isCurrent = (t: Task, today: string) => t.status !== 'selesai' && (t.status !== 'belum' || t.due < today);
@@ -67,22 +75,39 @@ export const WIDE_RIGHT = 'col-span-2 md:col-span-6 xl:col-span-2 xl:col-start-3
 export const FULL = 'col-span-2 md:col-span-6 xl:col-span-4';
 export const RIGHT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-3';
 
-export const taskUrl = (t: Pick<Task, 'id' | 'projectId'>) => `/proyek/${t.projectId}/tugas/${t.id}`;
+/** fromTasks: dibuka dari halaman Tugas, jadi menu dan tombol kembalinya tetap Tugas. */
+export const taskUrl = (t: Pick<Task, 'id' | 'projectId'>, fromTasks?: boolean) => `/proyek/${t.projectId}/tugas/${t.id}${fromTasks ? '?dari=tugas' : ''}`;
 
 export const meetingUrl = (projectId: number, id: number) => `/proyek/${projectId}/meeting/${id}`;
 
-export function TaskLink({ task }: { task: Task }) {
+export function TaskLink({ task, fromTasks }: { task: Task; fromTasks?: boolean }) {
     return (
-        <Link href={taskUrl(task)} className="font-medium underline-offset-4 hover:text-primary-text hover:underline">
+        <Link href={taskUrl(task, fromTasks)} className="font-medium underline-offset-4 hover:text-primary-text hover:underline">
             {task.title}
         </Link>
     );
 }
 
-/** Yang menahan tugas ini: alasan terhambat, atau tugas lain yang belum selesai. */
+/** Yang perlu diketahui tentang tugas ini: tenggat yang digeser dari rencana, alasan terhambat, dikembalikan manajer, atau tugas lain yang belum selesai. */
 export function TaskNote({ task: t, delay }: { task: Task; delay?: Delay }) {
-    if (t.reason) return <p className="mt-1 text-xs text-warning-soft-foreground">Terhambat: {t.reason}</p>;
-    if (t.status === 'selesai' || !t.waitingFor.length) return null;
+    return (
+        <>
+            {t.status !== 'selesai' && t.due > t.plannedDue && (
+                <p className="mt-1 text-xs text-caption-foreground">
+                    Mundur {daysBetween(t.plannedDue, t.due)} hari dari rencana {shortDate(t.plannedDue)}
+                </p>
+            )}
+            <TaskState task={t} delay={delay} />
+            {t.quietDays && <p className="mt-1 text-xs text-caption-foreground">Belum ada kabar {t.quietDays} hari</p>}
+        </>
+    );
+}
+
+function TaskState({ task: t, delay }: { task: Task; delay?: Delay }) {
+    if (t.reason) return <p className="mt-1 text-xs text-warning-soft-foreground">{`Terhambat${t.blockedDays ? ` ${t.blockedDays} hari` : ''}: ${t.reason}`}</p>;
+    if (t.returned) return <p className="mt-1 text-xs text-warning-soft-foreground">Dikembalikan: {t.returned}</p>;
+    if (!t.waitingFor.length) return t.status === 'selesai' && !t.checked ? <p className="mt-1 text-xs text-caption-foreground">Belum diperiksa manajer</p> : null;
+    if (t.status === 'selesai') return <p className="mt-1 text-xs text-warning-soft-foreground">Perlu dicek lagi, {t.waitingFor.join(', ')} belum selesai</p>;
     return (
         <p className="mt-1 text-xs text-caption-foreground">
             Menunggu {t.waitingFor.join(', ')}
@@ -97,7 +122,7 @@ export function NavPill({ href, active, children }: { href: string; active?: boo
             href={href}
             aria-current={active ? 'page' : undefined}
             className={clsx(
-                'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors',
+                'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors',
                 active ? 'border-primary-soft-border bg-primary-soft text-primary-text' : 'border-border-control bg-secondary text-caption-foreground hover:bg-muted-hover hover:text-foreground',
             )}
         >
@@ -143,7 +168,7 @@ export const tomorrow = (today: string) => fromDayNumber(dayNumber(today) + 1);
 export function NoMeetings({ status }: { status: Project['status'] }) {
     return (
         <Empty icon={CalendarClock} title="Belum ada meeting terjadwal">
-            {status === 'berjalan' ? 'Meeting proyek yang dijadwalkan akan muncul di sini dan di Kalender.' : 'Meeting hanya bisa dijadwalkan selama proyek berjalan.'}
+            {status === 'berjalan' || status === 'persiapan' ? 'Meeting proyek yang dijadwalkan akan muncul di sini dan di Kalender.' : 'Meeting hanya bisa dijadwalkan selama proyek disiapkan atau berjalan.'}
         </Empty>
     );
 }
@@ -189,7 +214,7 @@ export function MeetingItem({ meeting: m, href, today, names, children }: { meet
     );
 }
 
-export function LogItem({ log: l }: { log: ProjectLog }) {
+export function LogItem({ log: l }: { log: Log }) {
     return (
         <li className="flex gap-3 border-t border-border-faint px-5 py-3 sm:px-6">
             <Avatar name={l.user} />

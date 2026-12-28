@@ -5,6 +5,8 @@ namespace App\Enums;
 enum ProjectStatus: string
 {
     case Diajukan = 'diajukan';
+    /** Sudah disetujui, tetapi tugas, tim, dan anggarannya masih disusun. */
+    case Persiapan = 'persiapan';
     case Berjalan = 'berjalan';
     case Ditunda = 'ditunda';
     case Selesai = 'selesai';
@@ -12,10 +14,17 @@ enum ProjectStatus: string
     case Ditarik = 'ditarik';
     case Dibatalkan = 'dibatalkan';
 
+    /** @return list<self> Proyek yang disiapkan, berjalan, ditunda, atau menunggu persetujuan. */
+    public static function unfinished(): array
+    {
+        return [self::Diajukan, self::Persiapan, self::Berjalan, self::Ditunda];
+    }
+
     /** @return list<self> Status yang bisa diajukan manajer dari status ini. */
     public function next(): array
     {
         return match ($this) {
+            self::Persiapan => [self::Dibatalkan],
             self::Berjalan => [self::Ditunda, self::Dibatalkan],
             self::Ditunda => [self::Berjalan, self::Dibatalkan],
             self::Selesai, self::Dibatalkan => [self::Berjalan],

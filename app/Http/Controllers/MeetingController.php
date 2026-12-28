@@ -33,14 +33,14 @@ class MeetingController extends Controller
                 'start' => $project->start_date->toDateString(), 'end' => $project->end_date->toDateString(), 'team' => Present::team($project),
             ],
             'meeting' => Present::event($event->setRelation('project', $project)->load(['creator', 'attendees']), $user) + [
-                'minutes' => $event->minutes, 'decisions' => $event->decisionLines(),
+                'minutes' => $event->minutes, 'revision' => $event->revision(), 'decisions' => $event->decisionLines(),
                 'author' => $event->minutesAuthor?->name, 'minutesAt' => $event->minutes_at?->format('Y-m-d H:i'),
             ],
             'tasks' => $event->tasks()->with(['assignee', 'dependencies'])->orderBy('id')->get()
                 ->map(fn (Task $t) => Present::task($t->setRelation('project', $project), $user) + ['decision' => $t->decision]),
-            'others' => $manage ? $project->tasks()->orderBy('start_date')->orderBy('id')->get(['id', 'title', 'phase']) : [],
+            'others' => $manage ? $project->tasks()->orderBy('start_date')->orderBy('id')->get()->map(Present::taskChoice(...)) : [],
             'phases' => $manage ? $project->tasks()->orderBy('start_date')->pluck('phase')->unique()->values() : [],
-            'people' => $schedule ? User::orderBy('name')->get()->map(Present::person(...)) : [],
+            'people' => $schedule ? User::active()->orderBy('name')->get()->map(Present::person(...)) : [],
             'canWrite' => $schedule && $event->starts_at->isPast(),
             'canManage' => $manage,
         ]);
@@ -56,6 +56,7 @@ class MeetingController extends Controller
         }
         $data = $request->validate([
             'minutes' => 'required|string|max:10000',
+            'revision' => 'nullable|string',
             'decisions' => 'array|max:30',
             // Sama dengan batas judul tugas, karena keputusan bisa langsung menjadi tugas.
             'decisions.*' => 'required|string|max:255',
@@ -63,6 +64,10 @@ class MeetingController extends Controller
 
         DB::transaction(function () use ($event, $project, $data, $request) {
             $user = $request->user();
+            $event = CalendarEvent::whereKey($event->id)->lockForUpdate()->firstOrFail();
+            if ($event->revision() !== ($data['revision'] ?? null)) {
+                throw ValidationException::withMessages(['minutes' => "Notulen ini baru saja disimpan {$event->minutesAuthor?->name}. Salin tulisan Anda, buka lagi formulirnya, lalu gabungkan."]);
+            }
             $first = ! $event->minutes_at;
             $event->fill(['minutes' => $data['minutes'], 'decisions' => implode("\n", array_unique(preg_replace('/\s+/', ' ', $data['decisions'] ?? []))) ?: null]);
             if (! $first && ! $event->isDirty()) {

@@ -24,13 +24,19 @@ class LoginController extends Controller
     {
         $credentials = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
         $key = Str::lower($credentials['email']).'|'.$request->ip();
+        // Batas per alamat longgar, karena satu kantor bisa memakai alamat yang sama. Hanya percobaan yang gagal dihitung.
+        $address = 'masuk|'.$request->ip();
 
-        if (RateLimiter::tooManyAttempts($key, 5)) {
-            throw ValidationException::withMessages(['email' => 'Terlalu banyak percobaan. Coba lagi dalam '.RateLimiter::availableIn($key).' detik.']);
+        foreach ([$key => 5, $address => 30] as $limited => $most) {
+            if (RateLimiter::tooManyAttempts($limited, $most)) {
+                throw ValidationException::withMessages(['email' => 'Terlalu banyak percobaan. Coba lagi dalam '.RateLimiter::availableIn($limited).' detik.']);
+            }
         }
-        if (! Auth::attempt($credentials)) {
+        if (! Auth::attemptWhen($credentials, fn (User $user) => ! $user->disabled_at)) {
             RateLimiter::hit($key);
-            throw ValidationException::withMessages(['email' => 'Email atau kata sandi salah.']);
+            RateLimiter::hit($address);
+            // Hanya yang tahu kata sandinya yang diberi tahu bahwa akunnya nonaktif.
+            throw ValidationException::withMessages(['email' => Auth::validate($credentials) ? 'Akun ini dinonaktifkan. Hubungi pengelola akun.' : 'Email atau kata sandi salah.']);
         }
 
         RateLimiter::clear($key);
@@ -44,7 +50,7 @@ class LoginController extends Controller
         abort_unless(config('projectx.demo'), 404);
         $email = $request->validate(['email' => ['required', 'in:'.implode(',', DemoData::emails())]])['email'];
 
-        Auth::login(User::where('email', $email)->firstOrFail());
+        Auth::login(User::active()->where('email', $email)->firstOrFail());
         $request->session()->regenerate();
 
         return redirect('/');

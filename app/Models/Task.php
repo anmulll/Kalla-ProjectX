@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -25,6 +26,19 @@ class Task extends Model
 
     protected $guarded = [];
 
+    protected static function booted(): void
+    {
+        static::creating(fn (Task $t) => $t->planned_due_date ? null : $t->plan());
+        // Dibuka lagi berarti hasilnya perlu diperiksa lagi.
+        static::saving(function (Task $t) {
+            if ($t->status !== TaskStatus::Selesai) {
+                $t->checked_at = null;
+            }
+            // Mengubah alasannya tidak memulai hitungan dari awal.
+            $t->blocked_at = $t->status === TaskStatus::Terhambat ? $t->blocked_at ?? now() : null;
+        });
+    }
+
     /** Isian tugas di proyek ini, dari formulir maupun dari Excel. */
     public static function rules(Project $project): array
     {
@@ -34,15 +48,22 @@ class Task extends Model
             'phase' => 'required|string|max:60',
             'title' => 'required|string|max:255',
             'description' => 'nullable|string|max:3000',
-            'assignee_id' => ['required', Rule::exists('project_member', 'user_id')->where('project_id', $project->id)],
+            'assignee_id' => ['required', $project->memberRule()],
             'start_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$project->start_date->toDateString()],
             'due_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date', 'before_or_equal:'.$project->end_date->toDateString()],
         ];
     }
 
+    /** Tenggat dan lama yang berlaku sekarang menjadi rencananya. Bobot tugas adalah lama rencananya dalam hari. */
+    public function plan(): void
+    {
+        $this->planned_due_date = $this->due_date;
+        $this->weight = max(1, (int) $this->start_date->diffInDays($this->due_date) + 1);
+    }
+
     protected function casts(): array
     {
-        return ['status' => TaskStatus::class, 'start_date' => 'date', 'due_date' => 'date'];
+        return ['status' => TaskStatus::class, 'start_date' => 'date', 'due_date' => 'date', 'planned_due_date' => 'date', 'checked_at' => 'datetime', 'blocked_at' => 'datetime'];
     }
 
     public function project(): BelongsTo
@@ -136,16 +157,88 @@ class Task extends Model
         }
     }
 
+    /** Kabar status yang belum dibaca manajer tidak berlaku lagi begitu statusnya berubah. Mengembalikan jumlah yang ditarik. */
+    public function withdrawStatusNotices(): int
+    {
+        return $this->unreadNotices($this->project->manager_id, ['Tugas selesai: ', 'Tugas terhambat: ', 'Tidak lagi terhambat: ', 'Tugas dibuka lagi: '])->delete();
+    }
+
+    /** Kabar ke Kepala Unit dan Direksi tidak perlu dibaca lagi setelah hambatannya selesai. */
+    public function closeEscalation(): void
+    {
+        Notice::where('url', $this->url())->where('title', 'like', 'Terhambat % hari: %')->whereNull('read_at')->update(['read_at' => now()]);
+    }
+
+    /** Status yang diubah orang lain dikabarkan ke penanggung jawabnya. undo: bila kabar sebelumnya belum dibaca, cukup ditarik. */
+    public function tellAssignee(User $by, bool $undo): void
+    {
+        $withdrawn = $this->unreadNotices($this->assignee_id, ['Status tugas Anda diubah: '])->delete();
+        if (! $undo || ! $withdrawn) {
+            Notice::send([$this->assignee_id], $by, 'tugas', "Status tugas Anda diubah: $this->title", "Menjadi {$this->status->label()} oleh $by->name".($this->blocked_reason ? ". $this->blocked_reason" : ''), $this->url(), $this->project);
+        }
+    }
+
+    /** Memberi tahu penanggung jawab tugas berikutnya yang sekarang tidak menunggu apa pun lagi. */
+    public function release(User $by): void
+    {
+        foreach ($this->dependents()->where('status', TaskStatus::Belum)->with('dependencies')->get() as $next) {
+            if ($next->waitingFor()->isEmpty()) {
+                $next->unreadNotices($next->assignee_id, ['Menunggu lagi: '])->delete();
+                Notice::send([$next->assignee_id], $by, 'tugas', "Tugas bisa dimulai: $next->title", "$this->title sudah selesai", $next->url(), $this->project);
+            }
+        }
+    }
+
+    /** Kebalikan release: tugas ini dibuka lagi, jadi tugas berikutnya kembali menunggu. Status tugas berikutnya tidak diubah. */
+    public function hold(User $by): void
+    {
+        foreach ($this->dependents()->with('dependencies')->get() as $next) {
+            if ($next->waitingFor()->count() > 1) {
+                continue; // sejak awal masih menunggu tugas lain
+            }
+            $withdrawn = $next->unreadNotices($next->assignee_id, ['Tugas bisa dimulai: '])->delete();
+            if ($next->status !== TaskStatus::Belum || ! $withdrawn) {
+                $title = $next->status === TaskStatus::Selesai ? 'Periksa lagi' : 'Menunggu lagi';
+                Notice::send([$next->assignee_id], $by, 'tugas', "$title: $next->title", "$this->title dibuka lagi", $next->url(), $this->project);
+            }
+        }
+    }
+
+    private function unreadNotices(int $userId, array $titles): Builder
+    {
+        return Notice::where('user_id', $userId)->where('url', $this->url())->whereNull('read_at')
+            ->where(fn ($q) => collect($titles)->each(fn (string $title) => $q->orWhere('title', 'like', "$title%")));
+    }
+
     /** Satu folder per tugas, supaya semua buktinya bisa dihapus sekaligus. */
     public function fileFolder(): string
     {
         return "bukti/$this->id";
     }
 
-    /** Keadaan satu potongan batang progres. Lewat tenggat lebih penting daripada statusnya. */
-    public function step(): string
+    /** Keadaan satu potongan batang progres. Lewat tenggat lebih penting daripada statusnya. planned: diukur dari tenggat rencana, untuk progres proyek. */
+    public function step(bool $planned = false): string
     {
-        return $this->status !== TaskStatus::Selesai && $this->due_date->lt(today()) ? 'terlambat' : $this->status->value;
+        return $this->status !== TaskStatus::Selesai && ($planned ? $this->planned_due_date : $this->due_date)->lt(today()) ? 'terlambat' : $this->status->value;
+    }
+
+    /** Kabar terakhir tentang kemajuannya: status, bukti, atau catatan penanggung jawabnya. Dipakai lewat withMax atau loadMax. */
+    public static function news(): array
+    {
+        return ['logs as news_at' => fn (Builder $q) => $q->where(fn (Builder $q) => $q
+            ->whereIn('task_logs.type', ['status', 'bukti', 'kembali'])
+            ->orWhere(fn (Builder $q) => $q->where('task_logs.type', 'catatan')->whereColumn('task_logs.user_id', 'tasks.assignee_id')))];
+    }
+
+    /** Berapa hari tugas yang sedang dikerjakan ini tanpa kabar, atau null bila belum lama. Butuh news(). */
+    public function quietDays(): ?int
+    {
+        if ($this->status !== TaskStatus::Berjalan || ! array_key_exists('news_at', $this->attributes)) {
+            return null;
+        }
+        $days = (int) Carbon::parse($this->news_at ?? $this->start_date)->startOfDay()->diffInDays(today());
+
+        return $days >= config('projectx.news_days') ? $days : null;
     }
 
     /** Tugas belum selesai di proyek yang sedang berjalan. */

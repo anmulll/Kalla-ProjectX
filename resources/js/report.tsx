@@ -19,7 +19,7 @@ export function Report({ title, kind, at, back, controls, badge, children }: { t
                 <a href={back} className={buttonClass({})}>
                     <ArrowLeft /> Kembali
                 </a>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {controls}
                     <Button variant="primary" onClick={() => window.print()}>
                         <Printer /> Cetak atau simpan PDF

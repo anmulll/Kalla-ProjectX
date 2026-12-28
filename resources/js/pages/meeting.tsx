@@ -5,17 +5,18 @@ import { EventModal } from '../event-modal';
 import { date, dateTime, longDate, time } from '../format';
 import { FULL, GRID, NavPill, RIGHT, TaskLink, WIDE } from '../project-parts';
 import { TaskModal } from '../task-modal';
-import type { CalendarEvent, Member, Person, Task } from '../types';
+import type { CalendarEvent, Member, Person, Task, TaskChoice } from '../types';
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, PageHeader, taskStates } from '../ui';
 
-type FullMeeting = CalendarEvent & { minutes: string | null; decisions: string[]; author: string | null; minutesAt: string | null };
+/** revision: tanda isi notulen, dikirim balik saat menyimpan supaya tulisan orang lain tidak tertimpa. */
+type FullMeeting = CalendarEvent & { minutes: string | null; revision: string | null; decisions: string[]; author: string | null; minutesAt: string | null };
 type FollowUp = Task & { decision: string | null };
 type Props = {
     project: { id: number; name: string; start: string; end: string; team: Member[] };
     meeting: FullMeeting;
     tasks: FollowUp[];
     phases: string[];
-    others: Pick<Task, 'id' | 'title' | 'phase'>[];
+    others: TaskChoice[];
     people: Person[];
     canWrite: boolean;
     canManage: boolean;
@@ -58,7 +59,7 @@ export default function MeetingPage({ project, meeting, tasks, phases, others, p
             </PageHeader>
             <nav aria-label="Navigasi meeting" className="mb-4 flex flex-wrap gap-2">
                 <NavPill href={`/proyek/${project.id}/meeting`}>
-                    <ArrowLeft aria-hidden className="size-4" /> Semua meeting proyek
+                    <ArrowLeft aria-hidden className="size-3.5" /> Semua meeting proyek
                 </NavPill>
             </nav>
 
@@ -190,7 +191,7 @@ function FollowUpRow({ task: t }: { task: FollowUp }) {
 }
 
 function MinutesModal({ url, meeting, onClose }: { url: string; meeting: FullMeeting; onClose: () => void }) {
-    const form = useForm({ minutes: meeting.minutes ?? '', decisions: meeting.decisions.join('\n') });
+    const form = useForm({ minutes: meeting.minutes ?? '', decisions: meeting.decisions.join('\n'), revision: meeting.revision });
     const errors = form.errors as Record<string, string>;
     // Kesalahan pada satu baris datang sebagai decisions.0, decisions.1, dan seterusnya.
     const line = Object.keys(errors).find((key) => key.startsWith('decisions'));

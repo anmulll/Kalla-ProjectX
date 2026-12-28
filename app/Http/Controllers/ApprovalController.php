@@ -4,15 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Enums\ApprovalStatus;
 use App\Enums\ApprovalType;
+use App\Enums\ProjectStatus;
 use App\Models\Approval;
 use App\Models\Project;
 use App\Support\Present;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -24,7 +23,7 @@ class ApprovalController extends Controller
 
         return Inertia::render('approvals', [
             'approvals' => Approval::whereIn('project_id', Project::visibleTo($user)->select('id'))
-                ->with(['project' => fn ($q) => $q->withProgress()->with('unit'), 'requester', 'endorser', 'decider'])->latest('id')->get()
+                ->with(['project' => fn ($q) => $q->withProgress()->with('unit.heads'), 'requester', 'endorser', 'decider'])->latest('id')->get()
                 ->map(fn (Approval $a) => Present::approval($a, $user)),
         ]);
     }
@@ -34,41 +33,29 @@ class ApprovalController extends Controller
     {
         $type = ApprovalType::tryFrom((string) $request->input('type'));
         Gate::authorize($type === ApprovalType::Status ? 'changeStatus' : 'manage', $project);
+        $planned = (int) $project->budgetItems()->sum('amount');
         $data = $request->validate([
             'type' => ['required', Rule::in([ApprovalType::Jadwal->value, ApprovalType::Anggaran->value, ApprovalType::Status->value])],
             'new_value' => match ($type) {
                 ApprovalType::Jadwal => ['required', 'date_format:Y-m-d', 'after:'.$project->end_date->toDateString(), 'before:2100-01-01'],
                 ApprovalType::Status => ['required', Rule::in(array_column($project->status->next(), 'value'))],
-                default => ['required', 'integer', 'min:'.max(1, $project->spent), 'max:1000000000000000', Rule::notIn([$project->budget])],
+                default => ['required', 'integer', 'min:'.max(1, $project->spent, $planned), 'max:1000000000000000', Rule::notIn([$project->budget])],
             },
+            // Selama berhenti, waktunya habis tanpa pekerjaan. Jadi tenggat baru bisa ikut diajukan saat melanjutkan.
+            'new_end_date' => $type === ApprovalType::Status && $request->input('new_value') === ProjectStatus::Berjalan->value
+                ? ['nullable', 'date_format:Y-m-d', 'after:'.$project->end_date->toDateString(), 'after_or_equal:today', 'before:2100-01-01'] : 'exclude',
             'reason' => 'required|string|max:1000',
         ], [
+            'new_end_date.after' => 'Tenggat baru harus setelah tenggat sekarang.',
+            'new_end_date.after_or_equal' => 'Tenggat baru tidak boleh sudah lewat.',
             'new_value.after' => 'Tenggat baru harus setelah tenggat sekarang.',
-            'new_value.min' => 'Anggaran baru tidak boleh di bawah realisasi, Rp '.number_format($project->spent, 0, ',', '.').'.',
+            'new_value.min' => $planned > $project->spent
+                ? 'Anggaran baru tidak boleh di bawah rinciannya, '.Present::rupiah($planned).'. Kurangi rinciannya lebih dulu.'
+                : 'Anggaran baru tidak boleh di bawah realisasi, '.Present::rupiah($project->spent).'.',
             'new_value.not_in' => 'Anggaran baru sama dengan anggaran sekarang.',
         ]);
 
-        $approval = DB::transaction(function () use ($project, $data, $type, $request) {
-            if (Project::whereKey($project->id)->lockForUpdate()->first()->status !== $project->status) {
-                throw ValidationException::withMessages(['type' => 'Status proyek baru saja berubah. Muat ulang halaman ini.']);
-            }
-            if ($project->approvals()->where('type', $data['type'])->where('status', ApprovalStatus::Menunggu)->exists()) {
-                throw ValidationException::withMessages(['type' => 'Masih ada pengajuan sejenis yang menunggu keputusan.']);
-            }
-
-            $approval = $project->approvals()->create($data + [
-                'requested_by' => $request->user()->id,
-                'old_value' => match ($type) {
-                    ApprovalType::Jadwal => $project->end_date->toDateString(),
-                    ApprovalType::Status => $project->status->value,
-                    default => $project->budget,
-                },
-                'status' => ApprovalStatus::Menunggu,
-            ]);
-            $approval->record('ajukan', $request->user());
-
-            return $approval;
-        });
+        $approval = Approval::submit($project, $request->user(), $type, $data['new_value'], $data['reason'], $data['new_end_date'] ?? null);
 
         return back()->with('message', 'Pengajuan dikirim ke '.$approval->decidingRole()->label().'.');
     }

@@ -1,27 +1,27 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { Check, CheckCircle2, FileSpreadsheet, Printer, ShieldCheck, Users } from 'lucide-react';
+import { Check, CheckCircle2, FileSpreadsheet, Play, Printer, ShieldCheck, TriangleAlert, Users } from 'lucide-react';
 import { useState } from 'react';
 import { CostList, ExpenseModal } from '../costs';
 import { Curve, curveNote } from '../curve';
-import { date, daysBetween, rupiah, rupiahShort, shortDate } from '../format';
+import { date, dayNumber, daysBetween, fromDayNumber, rupiah, rupiahShort, shortDate } from '../format';
 import { FeedbackForm } from '../feedback-form';
 import { EventModal } from '../event-modal';
-import { DocumentItem, FeedbackItem, FULL, GRID, isCurrent, isLate, LEFT, LogItem, MeetingItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, TaskNote, tomorrow, WIDE, type Document, type Feedback, type ProjectProps } from '../project-parts';
+import { DocumentItem, FeedbackItem, FULL, GRID, isBehind, isCurrent, isLate, LEFT, LogItem, MeetingItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, SectionLink, TaskLink, TaskNote, tomorrow, WIDE, type Document, type Feedback, type ProjectProps } from '../project-parts';
 import { TaskStatusControl } from '../task-status';
 import { ApplyTemplateModal } from '../templates';
 import { Timeline, type Bar } from '../timeline';
 import { ProposeModal } from '../propose-modal';
 import { byUrgency, NoRisks, openRisks, RiskItem } from '../risks';
-import type { Approval, CalendarEvent, Delay, Person, Project, ProjectBudget, Risk, SharedProps, Task } from '../types';
-import { Avatar, Badge, Button, buttonClass, Card, ConfirmButton, Empty, Field, Figure, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, StepBar, StepLegend, taskStates } from '../ui';
+import type { CalendarEvent, Closing, Delay, Person, Project, ProjectBudget, Risk, SharedProps, Task } from '../types';
+import { Avatar, Badge, Button, buttonClass, Card, Empty, Field, Figure, FormActions, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, StepBar, StepLegend, taskStates } from '../ui';
 
-const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status' };
+const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status', serah_terima: 'Serah terima', rencana: 'Rencana proyek' };
 
 /** Ringkasan satu proyek. Setiap kartu menampilkan yang terpenting dan menuju halaman detailnya. */
-export default function ProjectPage({ project, tasks, documents, feedback, meetings, logs, logCount, budget, curve, forecast, risks, people, canSchedule, pending, canManage, canAnswer, nextStatuses, canResubmit, canAssignManager, managers, proposal, template, templates }: ProjectProps) {
+export default function ProjectPage({ project, tasks, documents, feedback, meetings, logs, logCount, budget, curve, forecast, risks, people, canSchedule, pending, closing, canManage, canRun, pausedAt, canAnswer, nextStatuses, canResubmit, canAssignManager, managers, proposal, template, templates }: ProjectProps) {
     const { today, user } = usePage<SharedProps>().props;
-    const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'resubmit' | 'manager' | 'template' | null>(null);
+    const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'resubmit' | 'manager' | 'template' | 'close' | 'start' | null>(null);
     const close = () => setModal(null);
     const allDone = tasks.length > 0 && tasks.every((t) => t.status === 'selesai');
 
@@ -53,17 +53,15 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
                                 {canManage ? 'Ajukan perubahan' : 'Ajukan perubahan status'}
                             </Button>
                         )}
-                        {canManage && allDone && (
-                            <ConfirmButton
-                                variant="primary"
-                                method="post"
-                                url={`/proyek/${project.id}/selesai`}
-                                title="Tandai proyek selesai?"
-                                body="Setelah ditutup, tugas, tim, dan anggaran proyek ini tidak bisa diubah lagi."
-                                confirm="Tandai selesai"
-                            >
-                                <Check /> Tandai selesai
-                            </ConfirmButton>
+                        {canManage && project.status === 'persiapan' && !pending.includes('rencana') && (
+                            <Button variant="primary" onClick={() => setModal('start')}>
+                                <Play /> Ajukan rencana
+                            </Button>
+                        )}
+                        {closing && allDone && !pending.includes('serah_terima') && (
+                            <Button variant="primary" onClick={() => setModal('close')}>
+                                <Check /> Ajukan serah terima
+                            </Button>
                         )}
                     </>
                 }
@@ -76,7 +74,7 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
                 <StateCard project={project} pending={pending} highRisks={openRisks(risks).filter((r) => r.level === 'tinggi').length} openFeedback={feedback.filter((f) => f.open).length} rejection={project.status === 'ditolak' ? proposal : null} />
                 <ProgressCard project={project} />
                 <BudgetCard project={project} />
-                <ScheduleCard project={project} today={today} expected={forecast.end} />
+                <ScheduleCard project={project} initialEnd={project.initialEnd} today={today} expected={forecast.end} />
                 {tasks.length > 0 && <PhaseCard project={project} tasks={tasks} today={today} />}
                 <MeetingCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setModal('meeting') : undefined} />
                 {curve.length > 0 && (
@@ -94,7 +92,7 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
                         <Curve points={curve} today={today} />
                     </Card>
                 )}
-                <CostCard project={project} budget={budget} left={tasks.length === 0} onAdd={canManage ? () => setModal('expense') : undefined} />
+                <CostCard project={project} budget={budget} left={tasks.length === 0} onAdd={canRun ? () => setModal('expense') : undefined} />
                 <TaskCard project={project} tasks={tasks} delays={forecast.tasks} today={today} template={template?.name} onTemplate={canManage ? () => setModal('template') : undefined} />
                 <TeamCard project={project} tasks={tasks} today={today} />
                 <RiskCard project={project} risks={risks} />
@@ -123,7 +121,9 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
                 </Card>
             </div>
 
-            {modal === 'change' && <ChangeModal project={project} pending={pending} types={canManage ? ['jadwal', 'anggaran', 'status'] : ['status']} nextStatuses={nextStatuses} onClose={close} />}
+            {modal === 'change' && <ChangeModal project={project} pending={pending} types={canManage ? ['jadwal', 'anggaran', 'status'] : ['status']} nextStatuses={nextStatuses} pausedAt={pausedAt} onClose={close} />}
+            {modal === 'start' && <StartModal project={project} tasks={tasks} risks={risks} budget={budget} today={today} onClose={close} />}
+            {modal === 'close' && closing && <CloseModal project={project} closing={closing} onClose={close} />}
             {modal === 'manager' && <ManagerModal project={project} managers={managers} onClose={close} />}
             {modal === 'resubmit' && <ProposeModal managers={managers} picksManager={user!.role === 'kepala_unit'} templates={templates} draft={{ ...project, reason: proposal?.reason ?? '', templateId: template?.id ?? null }} onClose={close} />}
             {modal === 'template' && <ApplyTemplateModal project={project} templates={templates} onClose={close} />}
@@ -134,8 +134,10 @@ export default function ProjectPage({ project, tasks, documents, feedback, meeti
 }
 
 /** rejection: catatan penolakan, untuk proyek yang ditolak. */
-function StateCard({ project, pending, highRisks, openFeedback, rejection }: { project: ProjectProps['project']; pending: Approval['type'][]; highRisks: number; openFeedback: number; rejection: ProjectProps['proposal'] }) {
+function StateCard({ project, pending, highRisks, openFeedback, rejection }: { project: ProjectProps['project']; pending: ProjectProps['pending']; highRisks: number; openFeedback: number; rejection: ProjectProps['proposal'] }) {
+    const preparing = project.status === 'persiapan' && !pending.includes('rencana');
     const notes = [
+        project.status === 'berjalan' && !project.tasks && (['warning', 'Belum ada tugas'] as const),
         project.blocked > 0 && (['warning', `${project.blocked} tugas terhambat`] as const),
         project.overBudget && (['danger', 'Melebihi anggaran'] as const),
         highRisks > 0 && (['danger', `${highRisks} risiko tinggi`] as const),
@@ -144,9 +146,10 @@ function StateCard({ project, pending, highRisks, openFeedback, rejection }: { p
     ].filter((n) => !!n);
     return (
         <Figure label="Kondisi" value={projectState(project).label} className="col-span-2 md:col-span-6 xl:col-span-1">
-            {(project.description || rejection?.note) && (
+            {(project.description || rejection?.note || preparing) && (
                 <div className="max-w-[70ch] grow space-y-2 text-secondary-foreground">
                     <p>{project.description}</p>
+                    {preparing && <p>Tugas, tim, dan rincian anggaran sedang disusun. Proyek berjalan setelah rencananya disetujui.</p>}
                     {rejection?.note && (
                         <p>
                             <span className="font-semibold text-foreground">Catatan {rejection.decider}:</span> {rejection.note}
@@ -177,6 +180,11 @@ function ProgressCard({ project }: { project: Project }) {
                     {project.done} dari {project.tasks} tugas
                 </p>
                 <p className="mt-1">Rencana hari ini {plan}%</p>
+                {project.tasks > 0 && project.status !== 'persiapan' && (
+                    <p className="mt-1">
+                        Menurut lama tugas {project.work.done}%, rencana {project.work.plan}%
+                    </p>
+                )}
                 <StepLegend steps={project.steps} className="mt-2" />
             </div>
         </Figure>
@@ -200,7 +208,7 @@ function BudgetCard({ project }: { project: Project }) {
 }
 
 /** expected: perkiraan selesai yang lewat tenggat, dihitung dari tugas yang saling menunggu. */
-function ScheduleCard({ project, today, expected }: { project: Project; today: string; expected: string | null }) {
+function ScheduleCard({ project, initialEnd, today, expected }: { project: Project; initialEnd: string; today: string; expected: string | null }) {
     const running = project.status === 'berjalan';
     const left = daysBetween(today, project.end);
     const length = daysBetween(project.start, project.end);
@@ -211,6 +219,11 @@ function ScheduleCard({ project, today, expected }: { project: Project; today: s
                 {running && <Progress value={passed} tone={left < 0 ? 'danger' : 'info'} label="Waktu terpakai" className="mb-3" />}
                 <p className="text-secondary-foreground">Mulai {date(project.start)}</p>
                 <p className="mt-1 text-secondary-foreground">Tenggat {date(project.end)}</p>
+                {project.end > initialEnd && (
+                    <p className="mt-1">
+                        Mundur {daysBetween(initialEnd, project.end)} hari dari rencana awal {shortDate(initialEnd)}
+                    </p>
+                )}
                 {expected && (
                     <p className="mt-1 font-semibold text-destructive-text">
                         Perkiraan selesai {shortDate(expected)}, lewat {daysBetween(project.end, expected)} hari
@@ -279,7 +292,7 @@ function TaskCard({ project, tasks, delays, today, template, onTemplate }: { pro
     const count = (status: Task['status']) => tasks.filter((t) => t.status === status).length;
     const note = (['terhambat', 'berjalan', 'belum', 'selesai'] as const).flatMap((s) => (count(s) ? `${count(s)} ${taskStates[s].label.toLowerCase()}` : [])).join(', ');
     // Yang lewat tenggat, lalu terhambat, lalu berjalan, lalu belum mulai.
-    const rank = (t: Task) => (isLate(t, today) ? 0 : ['terhambat', 'berjalan', 'belum'].indexOf(t.status) + 1);
+    const rank = (t: Task) => (isLate(t, today) || isBehind(t, today) ? 0 : ['terhambat', 'berjalan', 'belum'].indexOf(t.status) + 1);
     const open = tasks.filter((t) => t.status !== 'selesai').sort((a, b) => rank(a) - rank(b) || a.due.localeCompare(b.due));
     return (
         <Card
@@ -496,15 +509,20 @@ function DocumentCard({ project, documents }: { project: Project; documents: Doc
 const CHANGES = { jadwal: 'Jadwal', anggaran: 'Anggaran', status: 'Status proyek' };
 /** Akibat setiap status, dibaca manajer sebelum mengajukan. */
 const EFFECTS: Partial<Record<Project['status'], string>> = {
-    berjalan: 'Tenggat tidak ikut berubah. Bila perlu, ajukan perubahan jadwal setelah proyek berjalan lagi.',
+    berjalan: 'Bila disetujui, tugas dan tim bisa dikerjakan lagi.',
     ditunda: 'Tugas, tim, dan anggaran tidak bisa diubah selama ditunda. Tenggat tidak ikut berubah.',
     dibatalkan: 'Proyek berhenti, dan pengajuan lain yang masih menunggu ikut ditarik.',
 };
 type Change = keyof typeof CHANGES;
 
-function ChangeModal({ project, pending, types, nextStatuses, onClose }: { project: ProjectProps['project']; pending: Approval['type'][]; types: Change[]; nextStatuses: Project['status'][]; onClose: () => void }) {
-    const form = useForm({ type: types.find((t) => !pending.includes(t)) ?? types[0], new_value: '', reason: '' });
+function ChangeModal({ project, pending, types, nextStatuses, pausedAt, onClose }: { project: ProjectProps['project']; pending: ProjectProps['pending']; types: Change[]; nextStatuses: Project['status'][]; pausedAt: string | null; onClose: () => void }) {
+    const { today } = usePage<SharedProps>().props;
+    const form = useForm({ type: types.find((t) => !pending.includes(t)) ?? types[0], new_value: '', new_end_date: '', reason: '' });
+    // Diusulkan mundur selama proyeknya berhenti.
+    const stopped = pausedAt ? daysBetween(pausedAt, today) : 0;
+    const suggested = stopped > 0 ? fromDayNumber(dayNumber(project.end) + stopped) : '';
     const { data, setData, errors } = form;
+    const needsBoard = data.type === 'anggaran' ? Number(data.new_value) > project.budgetLimit : data.new_value > project.scheduleLimit;
     return (
         <Modal title={types.length > 1 ? 'Ajukan perubahan' : 'Ajukan perubahan status'} onClose={onClose}>
             <form
@@ -528,13 +546,13 @@ function ChangeModal({ project, pending, types, nextStatuses, onClose }: { proje
                     </Field>
                 )}
                 {data.type === 'jadwal' ? (
-                    <Field label="Tenggat baru" error={errors.new_value} hint={`Tenggat sekarang ${date(project.end)}. Tugas yang belum selesai ikut mundur.`}>
+                    <Field label="Tenggat baru" error={errors.new_value} hint={`Tenggat sekarang ${date(project.end)}. Tugas yang belum selesai ikut mundur. Setelah ${date(project.scheduleLimit)}, Direksi ikut memutuskan.`}>
                         {(p) => <input {...p} type="date" required value={data.new_value} onChange={(e) => setData('new_value', e.target.value)} />}
                     </Field>
                 ) : data.type === 'status' ? (
                     <Field label="Status baru" error={errors.new_value} hint={EFFECTS[data.new_value as Project['status']] ?? `Status sekarang ${projectStatuses[project.status].toLowerCase()}.`}>
                         {(p) => (
-                            <select {...p} required value={data.new_value} onChange={(e) => setData('new_value', e.target.value)}>
+                            <select {...p} required value={data.new_value} onChange={(e) => setData({ ...data, new_value: e.target.value, new_end_date: e.target.value === 'berjalan' ? suggested : '' })}>
                                 <option value="">Pilih status</option>
                                 {nextStatuses.map((s) => (
                                     <option key={s} value={s}>
@@ -549,12 +567,130 @@ function ChangeModal({ project, pending, types, nextStatuses, onClose }: { proje
                         {(p) => <MoneyInput {...p} required value={data.new_value} onValue={(v) => setData('new_value', v)} />}
                     </Field>
                 )}
-                <Field label="Alasan" error={errors.reason} hint={`Dibaca ${data.type === 'status' ? 'Direksi' : data.type === 'anggaran' && Number(data.new_value) > project.budgetLimit ? 'Kepala Unit, lalu Direksi,' : 'Kepala Unit'} saat memutuskan.`}>
+                {data.type === 'status' && data.new_value === 'berjalan' && (
+                    <Field label="Tenggat baru (opsional)" error={errors.new_end_date} hint={`Tenggat sekarang ${date(project.end)}.${stopped > 0 ? ` Proyek berhenti ${stopped} hari.` : ''} Tugas yang belum selesai ikut mundur.`}>
+                        {(p) => <input {...p} type="date" value={data.new_end_date} onChange={(e) => setData('new_end_date', e.target.value)} />}
+                    </Field>
+                )}
+                <Field label="Alasan" error={errors.reason} hint={`Dibaca ${data.type === 'status' ? 'Direksi' : needsBoard ? 'Kepala Unit, lalu Direksi,' : 'Kepala Unit'} saat memutuskan.`}>
                     {(p) => <textarea {...p} rows={3} required maxLength={1000} value={data.reason} onChange={(e) => setData('reason', e.target.value)} />}
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing}>
                     Kirim pengajuan
                 </FormActions>
+            </form>
+        </Modal>
+    );
+}
+
+function StartModal({ project, tasks, risks, budget, today, onClose }: { project: ProjectProps['project']; tasks: Task[]; risks: ProjectProps['risks']; budget: ProjectProps['budget']; today: string; onClose: () => void }) {
+    const form = useForm({ reason: '' });
+    const errors: Record<string, string | undefined> = form.errors;
+    const late = tasks.filter((t) => t.due < today).length;
+    const planned = Object.values(budget.plan).reduce((a, b) => a + b, 0);
+    const ready = tasks.length > 0 && !late;
+    const facts: [string, string][] = [
+        ['Tugas', tasks.length ? `${tasks.length} tugas, ${new Set(tasks.map((t) => t.assigneeId)).size} orang` : 'Belum ada'],
+        ['Anggaran dirinci', `${Math.round((planned / project.budget) * 100)}% dari ${rupiahShort(project.budget)}`],
+        ['Risiko dicatat', risks.length ? `${risks.length} risiko` : 'Belum ada'],
+    ];
+    return (
+        <Modal title="Ajukan rencana" onClose={onClose}>
+            <form
+                className="space-y-4"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.post(`/proyek/${project.id}/mulai`, { preserveScroll: true, onSuccess: onClose });
+                }}
+            >
+                <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+                    {facts.map(([label, value]) => (
+                        <div key={label}>
+                            <dt className="text-xs text-caption-foreground">{label}</dt>
+                            <dd className="font-semibold tabular-nums">{value}</dd>
+                        </div>
+                    ))}
+                </dl>
+                <p className="text-xs text-caption-foreground">Setelah disetujui, proyek berjalan dan setiap penanggung jawab dikabari. Keterlambatan proyek diukur dari rencana ini, juga bila tenggat tugasnya digeser kemudian.</p>
+                {ready ? (
+                    <>
+                        <Field label="Catatan" error={errors.reason ?? errors.project ?? errors.type} hint="Dibaca Kepala Unit saat memutuskan.">
+                            {(p) => <textarea {...p} rows={3} required maxLength={1000} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} />}
+                        </Field>
+                        <FormActions onCancel={onClose} busy={form.processing}>
+                            Ajukan rencana
+                        </FormActions>
+                    </>
+                ) : (
+                    <>
+                        <p role="alert" className="text-warning-soft-foreground">
+                            {late ? `${late} tugas sudah lewat tenggat sebelum proyek dimulai. Atur ulang tanggalnya lebih dulu.` : 'Tambahkan minimal satu tugas lebih dulu.'}
+                        </p>
+                        <div className="flex justify-end">
+                            <Button onClick={onClose}>Tutup</Button>
+                        </div>
+                    </>
+                )}
+            </form>
+        </Modal>
+    );
+}
+
+/** Syarat serah terima, urutannya sama dengan pesan dari server. Tautannya ke tempat membereskannya. */
+const CHECKS: [Exclude<keyof Closing, 'unproven'>, string, string, (projectId: number) => string][] = [
+    ['tasks', 'Semua tugas selesai', 'belum selesai', (id) => `/proyek/${id}/tugas`],
+    ['unchecked', 'Semua hasil sudah diperiksa', 'belum diperiksa', () => '/tugas'],
+    ['risks', 'Semua risiko ditutup', 'belum ditutup', (id) => `/proyek/${id}/risiko`],
+    ['feedback', 'Semua feedback dijawab', 'belum dijawab', (id) => `/proyek/${id}/feedback`],
+    ['pending', 'Tidak ada pengajuan lain yang menunggu', 'menunggu', () => '/persetujuan'],
+];
+
+function CloseModal({ project, closing, onClose }: { project: ProjectProps['project']; closing: Closing; onClose: () => void }) {
+    const form = useForm({ reason: '' });
+    const errors: Record<string, string | undefined> = form.errors;
+    const ready = CHECKS.every(([key]) => !closing[key]);
+    return (
+        <Modal title="Ajukan serah terima" onClose={onClose}>
+            <form
+                className="space-y-4"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.post(`/proyek/${project.id}/selesai`, { preserveScroll: true, onSuccess: onClose });
+                }}
+            >
+                <ul className="space-y-2">
+                    {CHECKS.map(([key, label, left, url]) => (
+                        <li key={key} className="flex items-start gap-2.5">
+                            {closing[key] ? <TriangleAlert aria-label="Belum" className="mt-0.5 size-4 shrink-0 text-accent-text" /> : <CheckCircle2 aria-label="Beres" className="mt-0.5 size-4 shrink-0 text-primary-icon" />}
+                            <span className="min-w-0 flex-1">
+                                {label}
+                                {closing[key] > 0 && <span className="block text-xs text-warning-soft-foreground">{`${closing[key]} ${left}`}</span>}
+                            </span>
+                            {closing[key] > 0 && (
+                                <Link href={url(project.id)} className="text-xs font-medium text-primary-text underline-offset-4 hover:underline">
+                                    Bereskan
+                                </Link>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+                <p className="text-xs text-caption-foreground">
+                    Biaya akhir {rupiahShort(project.spent)} dari anggaran {rupiahShort(project.budget)}.{closing.unproven > 0 && ` ${closing.unproven} tugas selesai tanpa bukti, dan Kepala Unit ikut melihatnya.`}
+                </p>
+                {ready && (
+                    <Field label="Hasil proyek" error={errors.reason ?? errors.project ?? errors.type} hint="Dibaca Kepala Unit saat memeriksa. Setelah disetujui, proyek ini tidak bisa diubah lagi.">
+                        {(p) => <textarea {...p} rows={3} required maxLength={1000} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} />}
+                    </Field>
+                )}
+                {ready ? (
+                    <FormActions onCancel={onClose} busy={form.processing}>
+                        Ajukan serah terima
+                    </FormActions>
+                ) : (
+                    <div className="flex justify-end">
+                        <Button onClick={onClose}>Tutup</Button>
+                    </div>
+                )}
             </form>
         </Modal>
     );

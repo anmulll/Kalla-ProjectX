@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { date, dateTime, daysBetween, dueIn, rupiahShort } from '../format';
-import { isLate, phasesOf } from '../project-parts';
+import { isBehind, isLate, phasesOf } from '../project-parts';
 import { Facts, Report, ReportSection, ReportTable, WaitingTable, type Waiting } from '../report';
 import type { Project, ProjectLog, Risk, SharedProps, Task } from '../types';
 import { Badge, projectState, StepBar, StepLegend, taskStates } from '../ui';
@@ -26,7 +26,7 @@ export default function ReportProject({ at, project, tasks, forecastEnd, risks, 
     const plan = project.tasks ? Math.floor((project.planned / project.tasks) * 100) : 0;
     // Proyek yang tidak berjalan tidak punya tugas terlambat.
     const running = project.status === 'berjalan';
-    const trouble = running ? tasks.filter((t) => isLate(t, today) || t.status === 'terhambat').sort((a, b) => a.due.localeCompare(b.due)) : [];
+    const trouble = running ? tasks.filter((t) => isLate(t, today) || isBehind(t, today) || t.status === 'terhambat').sort((a, b) => a.due.localeCompare(b.due)) : [];
     return (
         <Report title={project.name} kind="Laporan proyek" at={at} back={`/proyek/${project.id}`} badge={<Badge tone={state.tone}>{state.label}</Badge>}>
             <p className="max-w-[75ch]">
@@ -34,7 +34,7 @@ export default function ReportProject({ at, project, tasks, forecastEnd, risks, 
             </p>
             <Facts
                 items={[
-                    ['Tugas selesai', `${project.progress}%`, `${project.done} dari ${project.tasks}, rencana ${plan}%`],
+                    ['Tugas selesai', `${project.progress}%`, `${project.done} dari ${project.tasks}, rencana ${plan}%. Menurut lama tugas ${project.work.done}%, rencana ${project.work.plan}%`],
                     ['Realisasi', rupiahShort(project.spent), `${Math.round((project.spent / project.budget) * 100)}% dari ${rupiahShort(project.budget)}`],
                     ['Sisa anggaran', project.overBudget ? `Lebih ${rupiahShort(project.spent - project.budget)}` : rupiahShort(project.budget - project.spent), project.overBudget ? 'Melebihi anggaran' : `${100 - Math.round((project.spent / project.budget) * 100)}% belum terpakai`],
                     ['Tenggat', date(project.end), forecastEnd ? `Perkiraan selesai ${date(forecastEnd)}, lewat ${daysBetween(project.end, forecastEnd)} hari` : running ? dueIn(today, project.end) : `Mulai ${date(project.start)}`],

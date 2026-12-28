@@ -7,6 +7,7 @@ use App\Enums\ApprovalType;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Models\Approval;
+use App\Models\Notice;
 use App\Models\Project;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Page;
@@ -181,5 +182,43 @@ class LifecycleTest extends TestCase
         $this->actingAs($this->user(Role::KepalaUnit, $project->unit))->get('/persetujuan')->assertInertia(fn (Page $page) => $page
             ->where('approvals.0.spent', 400_000)->where('approvals.0.tasks', 1)->where('approvals.0.progress', 0)
             ->where('approvals.0.forwards', true)->where('approvals.0.canDecide', true)->where('approvals.0.canWithdraw', false));
+    }
+
+    public function test_schedule_and_budget_changes_wait_while_the_project_is_paused(): void
+    {
+        $project = $this->project();
+        $task = $this->task($project);
+        $schedule = $this->approval($project, ApprovalType::Jadwal, '2027-02-06');
+        $budget = $this->approval($project, ApprovalType::Anggaran, '1050000');
+        $project->update(['status' => ProjectStatus::Ditunda]);
+
+        $this->actingAs($this->user(Role::KepalaUnit, $project->unit));
+        foreach ([$schedule, $budget] as $approval) {
+            $this->post("/persetujuan/{$approval->id}", ['approve' => true])->assertSessionHasErrors('approval');
+            $this->assertSame(ApprovalStatus::Menunggu, $approval->fresh()->status);
+        }
+        $this->assertSame('2027-01-31', $project->fresh()->end_date->toDateString());
+        $this->assertSame('2027-01-10', $task->fresh()->due_date->toDateString());
+        // Menolak tidak mengubah proyek, jadi tetap boleh.
+        $this->post("/persetujuan/{$budget->id}", ['approve' => false, 'note' => 'Nanti saja'])->assertSessionHasNoErrors();
+
+        $project->update(['status' => ProjectStatus::Berjalan]);
+        $this->post("/persetujuan/{$schedule->id}", ['approve' => true])->assertSessionHasNoErrors();
+        $this->assertSame('2027-02-06', $project->fresh()->end_date->toDateString());
+    }
+
+    public function test_a_unit_without_a_head_goes_straight_to_direksi(): void
+    {
+        $manager = $this->user(Role::Manajer, $this->unit());
+        $this->user(Role::KepalaUnit, $this->unit('Unit lain'));
+        $direksi = $this->user(Role::Direksi);
+        $this->actingAs($manager)->post('/proyek', ['name' => 'Gudang', 'start_date' => '2026-12-24', 'end_date' => '2027-02-01', 'budget' => 1000, 'reason' => 'Perlu'])
+            ->assertSessionHasNoErrors()->assertSessionHas('message', 'Proyek diajukan ke Direksi.');
+        $this->assertSame(['Proyek baru menunggu keputusan Anda'], Notice::where('user_id', $direksi->id)->pluck('title')->all());
+
+        $this->actingAs($direksi)->get('/persetujuan')->assertInertia(fn (Page $page) => $page
+            ->where('approvals.0.canDecide', true)->where('approvals.0.waitingFor', 'Direksi')->where('user.toDecide', 1));
+        $this->post('/persetujuan/'.Approval::sole()->id, ['approve' => true])->assertSessionHasNoErrors();
+        $this->assertSame(ProjectStatus::Persiapan, Project::sole()->status);
     }
 }

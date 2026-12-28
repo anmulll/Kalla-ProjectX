@@ -5,15 +5,15 @@ import { date, dayNumber, daysBetween, fromDayNumber, shortMonth } from './forma
 export type CurvePoint = { date: string; plan: number; done: number | null; spent: number | null };
 
 const SERIES = [
-    { key: 'plan', name: 'Rencana tugas', short: 'Rencana', stroke: 'stroke-caption-foreground', dash: true },
+    { key: 'plan', name: 'Rencana pekerjaan', short: 'Rencana', stroke: 'stroke-caption-foreground', dash: true },
     { key: 'spent', name: 'Anggaran terpakai', short: 'Anggaran', stroke: 'stroke-chart-3', fill: 'bg-chart-3' },
-    { key: 'done', name: 'Tugas selesai', short: 'Selesai', stroke: 'stroke-chart-1', fill: 'bg-chart-1' },
+    { key: 'done', name: 'Pekerjaan selesai', short: 'Selesai', stroke: 'stroke-chart-1', fill: 'bg-chart-1' },
 ] as const;
 
 /** Titik terakhir yang sudah tiba. */
 const latest = (points: CurvePoint[]) => points.filter((p) => p.done !== null).length - 1;
 
-/** Selisih tugas selesai dengan rencana hari ini, dalam poin persen. */
+/** Selisih pekerjaan selesai dengan rencana hari ini, dalam poin persen. */
 export function curveNote(points: CurvePoint[]) {
     const now = points[latest(points)];
     if (!now) return null;
@@ -68,7 +68,7 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
 
     const rows = (
         <table className="w-full text-left text-xs tabular-nums">
-            <caption className="sr-only">Kurva-S: rencana, tugas selesai, dan anggaran terpakai per tanggal</caption>
+            <caption className="sr-only">Kurva-S: rencana, pekerjaan selesai menurut lama tiap tugas, dan anggaran terpakai per tanggal</caption>
             <thead>
                 <tr className="border-b text-caption-foreground">
                     {['Tanggal', 'Rencana', 'Selesai', 'Anggaran'].map((h, i) => (

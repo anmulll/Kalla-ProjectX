@@ -121,7 +121,10 @@ class DemoTest extends TestCase
         $this->post("/proyek/$id/pengajuan", ['type' => 'jadwal', 'new_value' => today()->addDays(56)->toDateString(), 'reason' => 'Baja terlambat'])
             ->assertSessionHasNoErrors();
         $approval = Project::find($id)->approvals()->sole();
-        $this->as('syamsul')->post("/persetujuan/{$approval->id}", ['approve' => true])->assertSessionHasNoErrors();
+        // Mundur 21 dari 155 hari melewati batas 10%, jadi Direksi ikut memutuskan.
+        foreach (['syamsul', 'nurhayati'] as $decider) {
+            $this->as($decider)->post("/persetujuan/{$approval->id}", ['approve' => true])->assertSessionHasNoErrors();
+        }
         $this->as('nurhayati')->get("/proyek/$id")->assertInertia(fn (Page $page) => $page
             ->where('project.condition', 'berisiko')->where('project.end', today()->addDays(56)->toDateString()));
     }
@@ -149,15 +152,18 @@ class DemoTest extends TestCase
     public function test_a_project_with_a_pending_request_cannot_be_closed(): void
     {
         $project = Project::where('name', 'Jembatan Timbang Digital')->sole();
-        $project->tasks()->update(['status' => TaskStatus::Selesai]);
+        $project->tasks()->update(['status' => TaskStatus::Selesai, 'checked_at' => now()]);
+        $project->risks()->update(['status' => 'ditutup']);
+        $done = ['reason' => 'Siap dipakai'];
 
-        $this->as('suriani')->post("/proyek/{$project->id}/selesai")->assertSessionHasErrors('project');
+        $this->as('suriani')->post("/proyek/{$project->id}/selesai", $done)->assertSessionHasErrors('project');
         $this->assertSame(ProjectStatus::Berjalan, $project->fresh()->status);
 
         foreach (['amir' => 'Pengajuan disetujui dan diteruskan ke Direksi.', 'nurhayati' => 'Pengajuan disetujui.'] as $decider => $message) {
             $this->as($decider)->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHas('message', $message);
         }
-        $this->as('suriani')->post("/proyek/{$project->id}/selesai")->assertSessionHasNoErrors();
+        $this->as('suriani')->post("/proyek/{$project->id}/selesai", $done)->assertSessionHasNoErrors();
+        $this->as('amir')->post('/persetujuan/'.$project->approvals()->latest('id')->first()->id, ['approve' => true])->assertSessionHas('message', 'Pengajuan disetujui.');
         $this->assertSame(ProjectStatus::Selesai, $project->fresh()->status);
     }
 

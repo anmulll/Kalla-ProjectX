@@ -19,17 +19,27 @@ class ProjectPolicy
         return $user->unit_id && in_array($user->role, [Role::KepalaUnit, Role::Manajer], true);
     }
 
-    /** Mengelola tugas, tim, dokumen, anggaran, risiko, dan mengajukan perubahan. */
+    /** Mengelola tugas, tim, dokumen, rincian anggaran, risiko, dan mengajukan perubahan. */
     public function manage(User $user, Project $project): bool
     {
-        return $project->isManagedBy($user)
-            && $project->status === ProjectStatus::Berjalan;
+        return $project->isManagedBy($user) && $this->active($project);
+    }
+
+    /** Yang baru boleh setelah proyek berjalan: mencatat pengeluaran dan serah terima. */
+    public function run(User $user, Project $project): bool
+    {
+        return $project->isManagedBy($user) && $project->status === ProjectStatus::Berjalan;
+    }
+
+    private function active(Project $project): bool
+    {
+        return in_array($project->status, [ProjectStatus::Persiapan, ProjectStatus::Berjalan], true);
     }
 
     public function addEvent(User $user, Project $project): bool
     {
         return $this->manage($user, $project)
-            || ($user->role === Role::KepalaUnit && $user->unit_id === $project->unit_id && $project->status === ProjectStatus::Berjalan);
+            || ($user->role === Role::KepalaUnit && $user->unit_id === $project->unit_id && $this->active($project));
     }
 
     /** Menunda, melanjutkan, membatalkan, atau membuka lagi proyek. */

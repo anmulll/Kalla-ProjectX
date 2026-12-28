@@ -14,15 +14,20 @@ class CalendarEventPolicy
         return in_array($user->role, [Role::Direksi, Role::KepalaUnit], true);
     }
 
-    /** Acara proyek hanya bisa diubah selama pembuatnya masih boleh menjadwalkan di proyek itu. */
+    /** Acara proyek hanya bisa diubah pembuatnya. Bila pembuatnya tidak lagi boleh menjadwalkan di sana, manajer yang sekarang mengambil alih. */
     public function update(User $user, CalendarEvent $event): bool
     {
-        return $event->created_by === $user->id && (! $event->project_id || $user->can('addEvent', $event->project));
+        if (! $event->project_id) {
+            return $event->created_by === $user->id;
+        }
+
+        return $user->can('addEvent', $event->project)
+            && ($event->created_by === $user->id || ($event->project->isManagedBy($user) && $event->creator->cannot('addEvent', $event->project)));
     }
 
     /** Meeting yang sudah punya notulen tetap tersimpan sebagai catatan proyek. */
     public function delete(User $user, CalendarEvent $event): bool
     {
-        return $event->created_by === $user->id && ! $event->minutes_at;
+        return ! $event->minutes_at && $this->update($user, $event);
     }
 }

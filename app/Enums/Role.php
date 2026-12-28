@@ -20,4 +20,15 @@ enum Role: string
             self::Pemantau => 'Pemantau',
         };
     }
+
+    public function needsUnit(): bool
+    {
+        return ! in_array($this, [self::Direksi, self::Pemantau], true);
+    }
+
+    /** Peran yang bisa menjadi anggota tim proyek. */
+    public function joinsTeams(): bool
+    {
+        return in_array($this, [self::Manajer, self::Anggota], true);
+    }
 }

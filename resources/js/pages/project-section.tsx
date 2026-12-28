@@ -1,6 +1,6 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { ArrowLeft, FileSpreadsheet, MessageSquare, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronDown, FileSpreadsheet, MessageSquare, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { CostList, ExpenseModal, PlanModal } from '../costs';
 import { Curve, curveNote } from '../curve';
@@ -9,17 +9,17 @@ import { FeedbackForm } from '../feedback-form';
 import { DocumentModal } from '../document-modal';
 import { EventModal } from '../event-modal';
 import { ImportModal } from '../files';
-import { DocumentItem, FeedbackItem, isCurrent, LogItem, MeetingItem, meetingUrl, NavPill, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, TaskLink, TaskNote, taskUrl, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
+import { DocumentItem, FeedbackItem, isCurrent, isLate, LogItem, MeetingItem, meetingUrl, NavPill, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, TaskLink, TaskNote, taskUrl, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
 import { byUrgency, NoRisks, openRisks, RiskItem, RiskModal } from '../risks';
 import { TaskModal } from '../task-modal';
 import { TaskStatusControl } from '../task-status';
 import { ApplyTemplateModal, SaveTemplateModal } from '../templates';
 import { Timeline, type Bar } from '../timeline';
 import type { CalendarEvent, Delay, Expense, Member, Person, Project, ProjectBudget, ProjectLog, Risk, SharedProps, Task } from '../types';
-import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, PageHeader, Pill, taskStates } from '../ui';
+import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, PageHeader, Pill, StepBar, taskStates } from '../ui';
 
 /** Halaman detail satu bagian proyek: /proyek/22/tugas dan seterusnya. */
-export default function ProjectSection({ section, project, tasks, documents, feedback, meetings, logs, logCount, budget, expenseCount, curve, forecast, risks, people, canSchedule, candidates, kinds, canManage, canAnswer, canSaveTemplate, template, templates }: ProjectProps & { section: Section }) {
+export default function ProjectSection({ section, project, tasks, documents, feedback, meetings, logs, logCount, budget, expenseCount, curve, forecast, risks, people, canSchedule, candidates, kinds, canManage, canRun, canAnswer, canSaveTemplate, template, templates }: ProjectProps & { section: Section }) {
     const { today } = usePage<SharedProps>().props;
     const [modal, setModal] = useState<'task' | 'document' | 'import' | 'save' | 'template' | Task | null>(null);
     const [meeting, setMeeting] = useState<string | CalendarEvent | null>(null);
@@ -50,7 +50,7 @@ export default function ProjectSection({ section, project, tasks, documents, fee
             </PageHeader>
             <nav aria-label="Bagian proyek" className="mb-4 flex flex-wrap gap-2">
                 <NavPill href={`/proyek/${project.id}`}>
-                    <ArrowLeft aria-hidden className="size-4" /> Ringkasan proyek
+                    <ArrowLeft aria-hidden className="size-3.5" /> Ringkasan proyek
                 </NavPill>
                 {Object.entries(sections).map(([id, [label, count]]) => (
                     <NavPill key={id} href={`/proyek/${project.id}/${id}`} active={id === section}>
@@ -94,7 +94,7 @@ export default function ProjectSection({ section, project, tasks, documents, fee
             )}
             {section === 'meeting' && <MeetingsCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setMeeting(tomorrow(today)) : undefined} onEdit={setMeeting} />}
             {section === 'tim' && <TeamCard project={project} tasks={tasks} today={today} candidates={candidates} canManage={canManage} />}
-            {section === 'anggaran' && <BudgetCards project={project} budget={budget} today={today} canManage={canManage} />}
+            {section === 'anggaran' && <BudgetCards project={project} budget={budget} today={today} canManage={canManage} canRun={canRun} />}
             {section === 'risiko' && <RisksCard project={project} risks={risks} canManage={canManage} />}
             {section === 'dokumen' && <DocumentsCard project={project} documents={documents} canManage={canManage} onAdd={() => setModal('document')} />}
             {section === 'feedback' && <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />}
@@ -123,10 +123,10 @@ function TimelineCard({ project, tasks, delays, today, action, empty }: { projec
             note: `${t.assignee}, ${late ? `lewat ${daysBetween(t.due, today)} hari` : state.label.toLowerCase()}${delay ? `, perkiraan mundur ${delay.days} hari` : ''}`,
             start: t.start,
             end: t.due,
-            tone: state.tone,
+            tone: late ? 'danger' : state.tone,
             state: state.label,
             tip: t.status !== 'selesai' && t.waitingFor.length ? `${state.label}, menunggu ${t.waitingFor.join(', ')}` : undefined,
-            progress: t.status === 'selesai' ? 100 : 0,
+            fill: t.state,
             lateSince: late ? t.due : undefined,
             alert: t.reason,
             href: taskUrl(t),
@@ -139,20 +139,55 @@ function TimelineCard({ project, tasks, delays, today, action, empty }: { projec
     );
 }
 
-function TasksCard({ project, tasks, delays, today, canManage, action, empty, onEdit }: { project: Project; tasks: Task[]; delays: Record<number, Delay>; today: string; canManage: boolean; action: ReactNode; empty: ReactNode; onEdit: (t: Task) => void }) {
+type TaskListProps = { project: Project; tasks: Task[]; delays: Record<number, Delay>; today: string; canManage: boolean; onEdit: (t: Task) => void };
+
+function TasksCard({ tasks, action, empty, ...props }: TaskListProps & { action: ReactNode; empty: ReactNode }) {
+    const done = tasks.every((t) => t.status === 'selesai');
     return (
         <Card title="Tugas" action={action} flush>
-            {tasks.length ? (
+            {tasks.length ? phasesOf(tasks).map((name) => <PhaseTasks key={name} name={name} tasks={tasks.filter((t) => t.phase === name)} allDone={done} {...props} />) : empty}
+        </Card>
+    );
+}
+
+/** Tugas satu tahap, yang selesai di akhir. Tahap yang sudah selesai diringkas satu baris, kecuali seluruh proyeknya sudah selesai. */
+function PhaseTasks({ name, project, tasks, delays, today, canManage, onEdit, allDone }: TaskListProps & { name: string; allDone: boolean }) {
+    const open = tasks.filter((t) => t.status !== 'selesai');
+    const finished = !open.length;
+    const [shown, setShown] = useState<boolean>();
+    const expanded = !finished || (shown ?? allDone);
+    const head = (
+        <>
+            <span className="min-w-0 font-semibold">{name}</span>
+            <span className="shrink-0 text-xs font-normal text-caption-foreground tabular-nums">
+                {tasks.length - open.length} dari {tasks.length}
+                <span className="max-sm:sr-only"> selesai</span>
+            </span>
+            <StepBar steps={tasks} label={`Tugas selesai di tahap ${name}`} className="ml-auto w-24 shrink-0 sm:w-40" />
+        </>
+    );
+    const layout = 'flex w-full items-center gap-3 px-5 py-2.5 text-left sm:px-6';
+    return (
+        <section aria-label={`Tahap ${name}`} className="border-t border-border-faint">
+            <h3 className="bg-secondary">
+                {finished ? (
+                    <button type="button" aria-expanded={expanded} onClick={() => setShown(!expanded)} className={clsx(layout, 'transition-colors hover:bg-muted-hover focus-visible:-outline-offset-2')}>
+                        {head}
+                        <ChevronDown aria-hidden className={clsx('size-4 shrink-0 text-caption-foreground transition-transform', expanded && 'rotate-180')} />
+                    </button>
+                ) : (
+                    <span className={clsx(layout, 'pr-12! sm:pr-13!')}>{head}</span>
+                )}
+            </h3>
+            {expanded && (
                 <ul>
-                    {tasks.map((t) => {
-                        const late = t.status !== 'selesai' && t.due < today;
+                    {[...open, ...tasks.filter((t) => t.status === 'selesai')].map((t) => {
+                        const late = isLate(t, today);
                         return (
                             <li key={t.id} className="grid gap-x-5 gap-y-2 border-t border-border-faint px-5 py-3 sm:px-6 md:grid-cols-[minmax(0,1fr)_10rem_9.5rem_auto] md:items-center">
                                 <div className="min-w-0">
                                     <TaskLink task={t} />
-                                    <p className="text-xs text-caption-foreground">
-                                        {t.phase}, {t.assignee}
-                                    </p>
+                                    <p className="text-xs text-caption-foreground">{t.assignee}</p>
                                     <TaskNote task={t} delay={delays[t.id]} />
                                 </div>
                                 <p className={clsx('text-xs tabular-nums', late ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>
@@ -176,10 +211,8 @@ function TasksCard({ project, tasks, delays, today, canManage, action, empty, on
                         );
                     })}
                 </ul>
-            ) : (
-                empty
             )}
-        </Card>
+        </section>
     );
 }
 
@@ -388,7 +421,7 @@ function HistoryCard({ logs }: { logs: ProjectLog[] }) {
 
 const EXPENSES = 20;
 
-function BudgetCards({ project, budget, today, canManage }: { project: Project; budget: ProjectBudget; today: string; canManage: boolean }) {
+function BudgetCards({ project, budget, today, canManage, canRun }: { project: Project; budget: ProjectBudget; today: string; canManage: boolean; canRun: boolean }) {
     const [modal, setModal] = useState<'plan' | 'add' | 'import' | Expense | null>(null);
     const [category, setCategory] = useState<string | null>(null);
     const [all, setAll] = useState(false);
@@ -410,7 +443,7 @@ function BudgetCards({ project, budget, today, canManage }: { project: Project; 
                 note={budget.expenses.length > 0 && `${budget.expenses.length} catatan`}
                 flush
                 action={
-                    canManage && (
+                    canRun && (
                         <div className="flex flex-wrap gap-2">
                             <Button onClick={() => setModal('import')}>
                                 <FileSpreadsheet /> Impor Excel
@@ -445,7 +478,7 @@ function BudgetCards({ project, budget, today, canManage }: { project: Project; 
                                     </p>
                                 </div>
                                 <p className="font-semibold tabular-nums">{rupiah(e.amount)}</p>
-                                {canManage && (
+                                {canRun && (
                                     <div className="flex gap-1">
                                         <Button variant="ghost" icon aria-label={`Ubah ${e.note}`} onClick={() => setModal(e)}>
                                             <Pencil />

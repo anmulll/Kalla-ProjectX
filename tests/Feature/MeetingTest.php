@@ -50,7 +50,7 @@ class MeetingTest extends TestCase
         $this->assertSame('/kalender?bulan=2026-12', Notice::where('user_id', $guest->id)->sole()->url);
 
         // Perbaikan notulen dicatat, tetapi tidak memberi tahu peserta lagi.
-        $this->patch("$url/notulen", ['minutes' => 'Material terlambat dua minggu.', 'decisions' => ['Pesan baja baru']]);
+        $this->patch("$url/notulen", ['minutes' => 'Material terlambat dua minggu.', 'decisions' => ['Pesan baja baru'], 'revision' => $this->revision($url)]);
         $this->assertSame(1, Notice::where('user_id', $guest->id)->count());
         $this->assertContains('memperbarui notulen Rapat mingguan', $project->logs()->pluck('text')->all());
     }
@@ -114,5 +114,27 @@ class MeetingTest extends TestCase
         $project = $this->project();
         $meeting = $this->meeting($project, ['minutes' => 'Isi', 'minutes_at' => now(), 'minutes_by' => $project->manager_id]);
         $this->actingAs($project->manager)->delete("/kalender/$meeting->id")->assertForbidden();
+    }
+
+    public function test_minutes_written_at_the_same_time_do_not_replace_each_other(): void
+    {
+        $project = $this->project();
+        $meeting = $this->meeting($project);
+        $url = "/proyek/$project->id/meeting/$meeting->id";
+        $head = $this->user(Role::KepalaUnit, $project->unit);
+        $this->actingAs($project->manager)->patch("$url/notulen", ['minutes' => 'Tulisan manajer', 'revision' => null])->assertSessionHasNoErrors();
+
+        // Kepala Unit membuka formulirnya sebelum manajer menyimpan.
+        $this->actingAs($head)->patch("$url/notulen", ['minutes' => 'Tulisan kepala unit', 'revision' => null])->assertSessionHasErrors('minutes');
+        $this->assertSame('Tulisan manajer', $meeting->fresh()->minutes);
+
+        $this->patch("$url/notulen", ['minutes' => 'Tulisan bersama', 'revision' => $this->revision($url)])->assertSessionHasNoErrors();
+        $this->assertSame('Tulisan bersama', $meeting->fresh()->minutes);
+    }
+
+    /** Tanda isi notulen yang dikirim balik oleh formulirnya. */
+    private function revision(string $url): ?string
+    {
+        return $this->get($url)->viewData('page')['props']['meeting']['revision'];
     }
 }

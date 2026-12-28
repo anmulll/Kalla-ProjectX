@@ -264,4 +264,60 @@ class AccessTest extends TestCase
     {
         $this->assertNull((new User)->fill(['role' => 'direksi'])->role);
     }
+
+    public function test_a_removed_member_loses_their_finished_tasks(): void
+    {
+        $project = $this->project();
+        $task = $this->task($project, ['status' => TaskStatus::Selesai]);
+        $url = "/proyek/{$project->id}/tugas/{$task->id}";
+        $this->actingAs($project->manager)->delete("/proyek/{$project->id}/tim/{$task->assignee_id}")->assertSessionHasNoErrors();
+
+        $this->actingAs($task->assignee)->patch("$url/status", ['status' => 'berjalan'])->assertForbidden();
+        $this->post("$url/bukti")->assertForbidden();
+        $this->post("$url/dokumen", ['name' => 'Kontrak', 'kind' => 'Lainnya', 'url' => 'https://contoh.id'])->assertForbidden();
+        $this->assertSame(TaskStatus::Selesai, $task->fresh()->status);
+    }
+
+    public function test_project_meetings_cannot_be_deleted_once_the_project_stops(): void
+    {
+        $project = $this->project();
+        $meeting = $this->meetingBy($project->manager, $project);
+        foreach ([ProjectStatus::Ditunda, ProjectStatus::Selesai, ProjectStatus::Dibatalkan] as $status) {
+            $project->update(['status' => $status]);
+            $this->actingAs($project->manager)->delete("/kalender/{$meeting->id}")->assertForbidden();
+        }
+        $this->get("/proyek/{$project->id}/meeting")->assertInertia(fn (Page $page) => $page->where('meetings.0.canDelete', false));
+        $this->assertModelExists($meeting);
+    }
+
+    public function test_the_new_manager_takes_over_the_meetings_of_the_old_one(): void
+    {
+        $project = $this->project();
+        $old = $project->manager;
+        $new = $this->user(Role::Manajer, $project->unit);
+        $head = $this->user(Role::KepalaUnit, $project->unit);
+        [$moved, $cancelled] = [$this->meetingBy($old, $project), $this->meetingBy($old, $project)];
+        $fromHead = $this->meetingBy($head, $project);
+        $times = ['title' => 'Rapat', 'starts_at' => '2026-12-29T09:00', 'ends_at' => '2026-12-29T10:00'];
+        $this->actingAs($head)->patch("/proyek/{$project->id}/manajer", ['manager_id' => $new->id])->assertSessionHasNoErrors();
+
+        $this->actingAs($old)->patch("/kalender/{$moved->id}", $times)->assertForbidden();
+        $this->delete("/kalender/{$moved->id}")->assertForbidden();
+        $this->actingAs($new)->get("/proyek/{$project->id}/meeting")->assertInertia(fn (Page $page) => $page
+            ->where('meetings', fn ($list) => $list->pluck('canUpdate', 'id')->all() === [$moved->id => true, $cancelled->id => true, $fromHead->id => false]));
+        $this->patch("/kalender/{$moved->id}", $times)->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame('2026-12-29 09:00', $moved->fresh()->starts_at->format('Y-m-d H:i'));
+        $this->delete("/kalender/{$cancelled->id}")->assertRedirect();
+        $this->assertModelMissing($cancelled);
+        // Kepala Unit masih boleh mengatur meetingnya sendiri, jadi tidak diambil alih.
+        $this->delete("/kalender/{$fromHead->id}")->assertForbidden();
+    }
+
+    private function meetingBy(User $creator, Project $project): CalendarEvent
+    {
+        return CalendarEvent::create([
+            'created_by' => $creator->id, 'project_id' => $project->id, 'type' => 'meeting', 'title' => 'Rapat',
+            'starts_at' => '2026-12-28 09:00', 'ends_at' => '2026-12-28 10:00',
+        ]);
+    }
 }

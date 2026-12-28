@@ -5,6 +5,9 @@ export const dayNumber = (date: string) => Date.parse(date.slice(0, 10)) / DAY;
 export const fromDayNumber = (n: number) => new Date(n * DAY).toISOString().slice(0, 10);
 export const daysBetween = (from: string, to: string) => dayNumber(to) - dayNumber(from);
 
+/** Hari Minggu di minggu yang sama. 1 Januari 1970 hari Kamis. */
+export const weekEnd = (day: string) => fromDayNumber(dayNumber(day) + 6 - ((dayNumber(day) + 3) % 7));
+
 const format = (options: Intl.DateTimeFormatOptions) => {
     const f = new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', ...options });
     return (date: string) => f.format(Date.parse(date.slice(0, 10)));

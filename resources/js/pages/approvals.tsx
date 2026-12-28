@@ -8,6 +8,9 @@ import { Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, P
 import { useUnitFilter } from '../unit-filter';
 
 const TYPES = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status' };
+const isHandover = (a: Approval) => a.type === 'status' && a.new === 'selesai';
+const isPlan = (a: Approval) => a.type === 'status' && a.old === 'persiapan' && a.new === 'berjalan';
+const typeName = (a: Approval) => (isHandover(a) ? 'Serah terima' : isPlan(a) ? 'Rencana proyek' : TYPES[a.type]);
 const STATES: Record<Approval['status'], [Tone, string]> = { menunggu: ['info', 'Menunggu'], disetujui: ['success', 'Disetujui'], ditolak: ['danger', 'Ditolak'], ditarik: ['neutral', 'Ditarik'] };
 
 export default function Approvals({ approvals: all }: { approvals: Approval[] }) {
@@ -61,6 +64,7 @@ function Change({ a }: { a: Approval }) {
     return (
         <span className="inline-flex flex-wrap items-center gap-1.5">
             {show(a.old!)} <ArrowRight aria-label="menjadi" className="size-3.5" /> <strong className="font-semibold text-foreground">{show(a.new!)}</strong>
+            {a.newEnd && <span>, tenggat {date(a.newEnd)}</span>}
         </span>
     );
 }
@@ -86,7 +90,7 @@ function Rows({ items }: { items: Approval[] }) {
                             {a.project}
                         </Link>
                         <p className="text-xs text-caption-foreground">
-                            {TYPES[a.type]}, {a.unit}, dari {a.requester}, {dateTime(a.requestedAt)}
+                            {typeName(a)}, {a.unit}, dari {a.requester}, {dateTime(a.requestedAt)}
                         </p>
                         <p className="mt-1 max-w-[70ch]">{a.reason}</p>
                     </div>
@@ -132,6 +136,8 @@ function Decision({ approval: a }: { approval: Approval }) {
                   ['Tenggat sekarang', date(a.old!)],
                   ['Tenggat baru', date(a.new!)],
                   ['Perubahan', `mundur ${daysBetween(a.old!, a.new!)} hari`],
+                  // Tenggat yang sudah pernah mundur dibandingkan juga dengan rencana awalnya.
+                  ...(a.initialEnd < a.old! ? [['Rencana awal', `${date(a.initialEnd)}, total mundur ${daysBetween(a.initialEnd, a.new!)} hari`] as [string, string]] : []),
               ]
             : a.type === 'anggaran'
               ? [
@@ -139,10 +145,24 @@ function Decision({ approval: a }: { approval: Approval }) {
                     ['Anggaran baru', rupiah(Number(a.new))],
                     ['Perubahan', `${Number(a.new) > Number(a.old) ? 'naik' : 'turun'} ${Math.abs(Math.round((Number(a.new) / Number(a.old) - 1) * 100))}%`],
                 ]
+              : a.closing
+                ? [
+                      ['Tenggat', a.end < today ? `${date(a.end)}, lewat ${daysBetween(a.end, today)} hari` : date(a.end)],
+                      ['Tenggat awal', date(a.initialEnd)],
+                      ['Bukti', a.closing.unproven ? `${a.closing.unproven} tugas tanpa bukti` : 'Semua tugas punya bukti'],
+                  ]
+              : a.plan
+                ? [
+                      ['Jadwal', `${date(a.start)} – ${date(a.end)}`],
+                      ['Tugas', `${a.tasks} tugas, ${a.plan.people} orang di tim`],
+                      ['Anggaran dirinci', `${Math.round((a.plan.budget / a.budget) * 100)}% dari ${rupiahShort(a.budget)}`],
+                      ['Risiko dicatat', a.plan.risks ? `${a.plan.risks} risiko` : 'Belum ada'],
+                  ]
               : a.type === 'status'
                 ? [
                       ['Status sekarang', statusName(a.old!)],
                       ['Status baru', statusName(a.new!)],
+                      ...(a.newEnd ? [['Tenggat baru', `${date(a.newEnd)}, mundur ${daysBetween(a.end, a.newEnd)} hari`] as [string, string]] : []),
                   ]
                 : [
                     ['Anggaran', rupiah(a.budget)],
@@ -151,7 +171,7 @@ function Decision({ approval: a }: { approval: Approval }) {
                 ];
     // Keadaan proyek sekarang, supaya bisa memutuskan tanpa membuka halamannya. Proyek baru belum punya.
     const state: [string, string][] =
-        a.type === 'proyek_baru'
+        a.type === 'proyek_baru' || a.plan
             ? []
             : [
                   ['Realisasi', `${rupiahShort(a.spent)}, ${Math.round((a.spent / a.budget) * 100)}% anggaran`],
@@ -163,7 +183,7 @@ function Decision({ approval: a }: { approval: Approval }) {
             <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                     <p className="text-xs text-caption-foreground">
-                        {TYPES[a.type]}, {a.unit}
+                        {typeName(a)}, {a.unit}
                     </p>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <h2 className="text-base font-semibold">
@@ -198,6 +218,8 @@ function Decision({ approval: a }: { approval: Approval }) {
             <Endorsed a={a} />
             {a.type === 'jadwal' && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, tenggat semua tugas yang belum selesai ikut mundur.</p>}
             {a.forwards && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, pengajuan diteruskan ke Direksi untuk keputusan akhir.</p>}
+            {a.plan && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, proyek mulai berjalan dan setiap penanggung jawab dikabari. Keterlambatan diukur dari rencana ini.</p>}
+            {a.closing && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, proyek selesai dan tidak bisa diubah lagi. Direksi ikut diberi tahu.</p>}
             {a.type === 'status' && a.new === 'dibatalkan' && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, pengajuan lain untuk proyek ini ikut ditarik.</p>}
             {error && !rejecting && (
                 <p role="alert" className="mt-3 text-destructive-text">

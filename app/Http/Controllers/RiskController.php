@@ -72,7 +72,7 @@ class RiskController extends Controller
             'likelihood' => 'required|integer|between:1,3',
             'impact' => 'required|integer|between:1,3',
             'mitigation' => 'required|string|max:1000',
-            'owner_id' => ['required', Rule::exists('project_member', 'user_id')->where('project_id', $project->id)],
+            'owner_id' => ['required', $project->memberRule()],
         ]);
     }
 }

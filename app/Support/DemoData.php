@@ -34,6 +34,9 @@ class DemoData
         'nurhayati@projectx.test', 'syamsul@projectx.test', 'rahmat@projectx.test', 'irfan@projectx.test', 'ridwan@projectx.test',
     ];
 
+    /** Contoh staf ICT yang mengelola akun tanpa peran khusus di proyek. */
+    private const ACCOUNT_MANAGER = 'rendi';
+
     /** Nama dan sektor mengikuti bagan grup di kalla.co.id, ditambah Departemen ICT. */
     private const UNITS = [
         'toyota' => ['Kalla Toyota', 'Otomotif'],
@@ -399,16 +402,7 @@ class DemoData
     public static function seed(): void
     {
         DB::transaction(function () {
-            $units = [];
-            foreach (self::UNITS as $key => [$name, $sector]) {
-                $units[$key] = Unit::updateOrCreate(['name' => $name], ['sector' => $sector])->id;
-            }
-
-            $password = Hash::make(config('projectx.demo_password') ?: Str::random(40));
-            foreach (self::PEOPLE as $key => [$name, $role, $unit]) {
-                $user = User::firstOrNew(['email' => "$key@projectx.test"]);
-                $user->forceFill(['name' => $name, 'role' => $role, 'unit_id' => $unit ? $units[$unit] : null, 'password' => $password])->save();
-            }
+            self::accounts(renew: true);
 
             // Mengisi ulang akun, misalnya untuk mengganti kata sandi, tidak boleh menggandakan proyek.
             if (! Project::exists()) {
@@ -417,7 +411,26 @@ class DemoData
         });
     }
 
-    /** Mengembalikan proyek dan kalender. Akun tidak disentuh supaya presenter tetap masuk. */
+    /** Unit dan akun contoh ke keadaan awalnya. renew: kata sandinya ikut diganti. */
+    private static function accounts(bool $renew): void
+    {
+        $units = [];
+        foreach (self::UNITS as $key => [$name, $sector]) {
+            $units[$key] = Unit::updateOrCreate(['name' => $name], ['sector' => $sector])->id;
+        }
+
+        $password = Hash::make(config('projectx.demo_password') ?: Str::random(40));
+        foreach (self::PEOPLE as $key => [$name, $role, $unit]) {
+            $user = User::firstOrNew(['email' => "$key@projectx.test"]);
+            $user->forceFill([
+                'name' => $name, 'role' => $role, 'unit_id' => $unit ? $units[$unit] : null,
+                'manages_accounts' => $key === self::ACCOUNT_MANAGER, 'must_change_password' => false, 'disabled_at' => null,
+                'password' => $renew || ! $user->exists ? $password : $user->password,
+            ])->save();
+        }
+    }
+
+    /** Mengembalikan proyek, kalender, dan akun contoh. Kata sandi dan akun yang ditambahkan tidak disentuh, jadi presenter tetap masuk. */
     public static function reset(): void
     {
         $oldFiles = [...Storage::directories('bukti'), ...Storage::directories('dokumen')];
@@ -426,6 +439,7 @@ class DemoData
             CalendarEvent::query()->delete();
             Project::query()->delete();
             ProjectTemplate::whereNotNull('unit_id')->delete();
+            self::accounts(renew: false);
             self::fill();
         });
         // Setelah transaksi, supaya berkas tidak hilang bila pengisian gagal.
@@ -435,7 +449,7 @@ class DemoData
     private static function fill(): void
     {
         $units = Unit::pluck('id', 'name');
-        $people = User::all()->keyBy(fn (User $u) => Str::before($u->email, '@'))->map->id;
+        $people = User::whereIn('email', self::emails())->get()->keyBy(fn (User $u) => Str::before($u->email, '@'))->map->id;
         $day = fn (int $offset) => today()->addDays($offset);
         $projects = [];
 
@@ -605,9 +619,13 @@ class DemoData
             $start = $task->start_date->copy()->setTime(8, 0);
             $log($start, ['type' => 'status', 'status' => TaskStatus::Berjalan]);
 
+            if ($task->status === TaskStatus::Berjalan && $task->id % 3) {
+                $log(now()->subDays($task->id % 6)->setTime(16, 0)->max($start), ['type' => 'catatan', 'body' => 'Pekerjaan berjalan sesuai rencana, dilanjutkan pekan depan.']);
+            }
             if ($task->status === TaskStatus::Terhambat) {
                 $since = $start->copy()->addDays((int) ceil($start->diffInDays(now()) / 2));
                 $log($since, ['type' => 'status', 'status' => TaskStatus::Terhambat, 'body' => $task->blocked_reason]);
+                $task->update(['blocked_at' => $since->min(now())]);
                 TaskLog::forceCreate(['task_id' => $task->id, 'user_id' => $task->project->manager_id, 'type' => 'catatan', 'body' => 'Tolong kabari di sini setiap ada perkembangan.', 'created_at' => $since->copy()->addHours(2)->min(now()), 'updated_at' => now()]);
             }
             if ($task->status === TaskStatus::Selesai) {
@@ -620,6 +638,10 @@ class DemoData
                 TaskFile::forceCreate(['task_id' => $task->id, 'user_id' => $task->assignee_id, 'name' => $name, 'path' => $path, 'mime' => 'application/pdf', 'size' => strlen($content), 'created_at' => $end->min(now()), 'updated_at' => now()]);
                 $log($end, ['type' => 'bukti', 'body' => $name]);
                 $log($end->copy()->addMinutes(5), ['type' => 'status', 'status' => TaskStatus::Selesai]);
+                // Hasil beberapa hari terakhir masih menunggu diperiksa manajer.
+                if ($end->lt(today()->subDays(5)) || $task->assignee_id === $task->project->manager_id) {
+                    $task->update(['checked_at' => $end->copy()->addDay()->min(now())]);
+                }
             }
         }
     }

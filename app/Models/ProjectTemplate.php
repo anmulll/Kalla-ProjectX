@@ -65,7 +65,7 @@ class ProjectTemplate extends Model
     }
 
     /**
-     * Mengisi proyek berjalan yang belum punya tugas. Jadwalnya ditarik atau dimampatkan mengikuti lama proyek,
+     * Mengisi proyek yang belum punya tugas. Jadwalnya ditarik atau dimampatkan mengikuti lama proyek,
      * dan semua tugas dipegang manajer dulu. Rincian anggaran dan risiko yang sudah ada tidak diubah.
      */
     public function applyTo(Project $project, User $by): void

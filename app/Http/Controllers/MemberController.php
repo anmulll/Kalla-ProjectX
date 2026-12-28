@@ -22,7 +22,7 @@ class MemberController extends Controller
     {
         Gate::authorize('manage', $project);
         $data = $request->validate([
-            'user_id' => ['required', Rule::exists('users', 'id')->whereIn('role', [Role::Manajer->value, Role::Anggota->value])],
+            'user_id' => ['required', Rule::exists('users', 'id')->whereIn('role', [Role::Manajer->value, Role::Anggota->value])->whereNull('disabled_at')],
             'duty' => self::DUTY,
         ]);
         DB::transaction(function () use ($project, $data, $request) {

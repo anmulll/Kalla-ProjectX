@@ -70,8 +70,104 @@
     );
 }
 
+/* promo-glow dari KALLA: kartu yang sedang dipilih, paling banyak satu. */
+@utility promo-glow {
+    background-image:
+        radial-gradient(circle at 15% 15%, color-mix(in srgb, var(--green-600) 35%, transparent), transparent 55%),
+        radial-gradient(circle at 95% 95%, color-mix(in srgb, var(--gold-500) 22%, transparent), transparent 55%);
+}
+
+/* Chart Bar dari KALLA: hijau bila mencapai target, emas bila belum. Yang dipilih menyala. */
+@utility bar-active {
+    border-color: color-mix(in srgb, var(--color-primary-vivid) 50%, transparent);
+    background-image: linear-gradient(#00b85c, var(--green-600) 55%, color-mix(in srgb, var(--green-600) 12%, transparent));
+    box-shadow: var(--shadow-glow-bar);
+}
+
+@utility bar-idle {
+    border-color: var(--color-bar-border);
+    background-image: linear-gradient(var(--color-bar-from), var(--color-bar-to));
+}
+
+@utility bar-gold {
+    border-color: var(--gold-400);
+    background-image: linear-gradient(var(--gold-300), var(--gold-500) 55%, color-mix(in srgb, var(--gold-500) 8%, transparent));
+    box-shadow: var(--shadow-glow-gold-bar);
+}
+
+@utility bar-gold-idle {
+    border-color: var(--color-accent-border);
+    background-image: linear-gradient(color-mix(in srgb, var(--gold-500) 55%, transparent), color-mix(in srgb, var(--gold-500) 6%, transparent));
+}
+
+/* Jejak di belakang unit yang belum sampai target. */
+@utility lane-trail {
+    background-image: linear-gradient(to right, transparent, color-mix(in srgb, var(--gold-500) 40%, transparent));
+}
+
+/* Slider dari KALLA, di atas <input type="range"> biasa. --fill: bagian yang terisi. */
+@utility slider {
+    height: 20px;
+    appearance: none;
+    border-radius: 9999px;
+    background: linear-gradient(to right, var(--color-primary) var(--fill), var(--color-input) 0) center / 100% 4px no-repeat;
+    cursor: pointer;
+
+    &::-webkit-slider-thumb {
+        width: 16px;
+        height: 16px;
+        appearance: none;
+        border: 2px solid var(--color-primary);
+        border-radius: 9999px;
+        background: #ffffff;
+    }
+
+    &::-moz-range-thumb {
+        width: 12px;
+        height: 12px;
+        border: 2px solid var(--color-primary);
+        border-radius: 9999px;
+        background: #ffffff;
+    }
+}
+
+/* Hanya kapsul di halaman Kinerja yang berpindah. Sisa halaman tetap hidup, tidak menjadi gambar diam. */
+:root {
+    view-transition-name: none;
+}
+
+::view-transition-group(.kpi) {
+    animation-duration: 550ms;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+::view-transition-old(.kpi),
+::view-transition-new(.kpi) {
+    height: 100%;
+    object-fit: none;
+    object-position: left;
+}
+
 @utility control {
     @apply w-full rounded-lg border border-input bg-field px-3.5 py-2.5 text-sm text-foreground transition-colors placeholder:text-placeholder hover:border-border-green focus-visible:border-ring focus-visible:outline-1 focus-visible:outline-offset-0 aria-invalid:border-destructive-hover;
+}
+
+/* Checkbox dari KALLA, di atas <input type="checkbox"> biasa. */
+@utility checkbox {
+    @apply relative size-4 shrink-0 cursor-pointer appearance-none rounded-sm border border-muted-foreground bg-field transition-colors hover:border-primary checked:border-primary checked:bg-primary checked:hover:border-primary-hover checked:hover:bg-primary-hover;
+
+    &:checked::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: var(--color-primary-foreground);
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 7.4 2.7 2.7L11 4.6'/%3E%3C/svg%3E");
+    }
+
+    /* Mode kontras tinggi menghapus warna latar, jadi centang bawaan browser dipakai lagi. */
+    @media (forced-colors: active) {
+        appearance: auto;
+    }
 }
 
 /*

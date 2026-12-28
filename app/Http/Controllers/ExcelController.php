@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ProjectStatus;
 use App\Enums\TaskStatus;
 use App\Models\Expense;
 use App\Models\Notice;
@@ -163,7 +164,8 @@ class ExcelController extends Controller
             if ($created) {
                 $count = count($created);
                 $project->log($request->user(), 'tugas', "mengimpor $count tugas dari Excel", collect($created)->pluck('title')->take(5)->implode("\n").($count > 5 ? "\ndan ".($count - 5).' lainnya' : ''));
-                foreach (collect($created)->groupBy('assignee_id') as $id => $list) {
+                // Selama persiapan, penanggung jawab baru dikabari saat proyeknya mulai.
+                foreach ($project->status === ProjectStatus::Persiapan ? [] : collect($created)->groupBy('assignee_id') as $id => $list) {
                     /** @var Collection<int, Task> $list */
                     Notice::send([$id], $request->user(), 'tugas', $list->count() === 1 ? "Tugas baru: {$list[0]->title}" : "{$list->count()} tugas baru untuk Anda", $project->name, $list->count() === 1 ? $list[0]->url() : "/proyek/$project->id/tugas", $project);
                 }
@@ -177,11 +179,11 @@ class ExcelController extends Controller
 
     public function expenses(Request $request, Project $project): RedirectResponse
     {
-        Gate::authorize('manage', $project);
+        Gate::authorize('run', $project);
         $rows = $this->rows($request, self::EXPENSES);
         $categories = collect(Expense::CATEGORIES)->keyBy(fn (string $c) => mb_strtolower($c));
 
-        [$added, $skipped] = $project->changeExpenses(function (Project $project) use ($rows, $categories, $request) {
+        [$added, $skipped] = $project->changeExpenses($request->user(), function (Project $project) use ($rows, $categories, $request) {
             $key = fn (array $e) => mb_strtolower(implode('|', [$e['spent_on'], $e['category'], $e['amount'], $e['note']]));
             // Hanya yang sudah tercatat yang dilewati. Dua baris sama di satu berkas bisa memang dua pembelian.
             $known = $project->expenses()->get()->map(fn (Expense $e) => $key(['spent_on' => $e->spent_on->toDateString()] + $e->only('category', 'amount', 'note')))->flip();

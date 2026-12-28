@@ -97,10 +97,13 @@ class HistoryTest extends TestCase
         $this->actingAs($head)->patch("/proyek/$project->id/manajer", ['manager_id' => $new->id])->assertSessionHasNoErrors();
         $this->assertSame(["Anda sekarang mengelola $project->name"], $this->titles($new));
 
-        $this->task($project->fresh(), ['status' => TaskStatus::Selesai]);
-        $this->actingAs($new)->post("/proyek/$project->id/selesai")->assertSessionHasNoErrors();
-        $this->assertContains("Proyek selesai: $project->name", $this->titles($head));
-        $this->assertSame(['mengganti manajer proyek', 'menandai proyek selesai'], $this->texts($project));
+        $this->task($project->fresh(), ['status' => TaskStatus::Selesai, 'checked_at' => now()]);
+        $board = $this->user(Role::Direksi);
+        $this->actingAs($new)->post("/proyek/$project->id/selesai", ['reason' => 'Siap dipakai'])->assertSessionHasNoErrors();
+        $this->actingAs($head)->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHasNoErrors();
+        $this->assertSame(["Proyek selesai: $project->name"], $this->titles($board));
+        $this->assertContains('Serah terima proyek disetujui', $this->titles($new));
+        $this->assertSame(['mengganti manajer proyek', 'mengajukan serah terima proyek', 'menyetujui serah terima proyek'], $this->texts($project));
     }
 
     public function test_feedback_reaches_the_manager_and_the_answer_reaches_the_author(): void
@@ -119,7 +122,7 @@ class HistoryTest extends TestCase
         $project = $this->project();
         $member = $this->user(Role::Anggota);
         $project->members()->attach($member);
-        $task = fn (string $title, string $due, array $more = []) => $this->task($project, ['title' => $title, 'assignee_id' => $member->id, 'start_date' => '2026-12-01', 'due_date' => $due] + $more);
+        $task = fn (string $title, string $due, array $more = []) => $this->task($project, ['title' => $title, 'assignee_id' => $member->id, 'start_date' => '2026-12-20', 'due_date' => $due] + $more);
         $task('Lewat', '2026-12-20');
         $near = $task('Dekat', '2026-12-25');
         $task('Jauh', '2026-12-26');

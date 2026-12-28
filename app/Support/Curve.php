@@ -9,32 +9,31 @@ use App\Models\Task;
 use App\Models\TaskLog;
 use Illuminate\Support\Carbon;
 
-/** Kurva-S: persen tugas menurut jadwal, persen tugas yang selesai, dan persen anggaran terpakai dari waktu ke waktu. */
+/** Kurva-S: persen pekerjaan menurut rencana, persen pekerjaan yang selesai, dan persen anggaran terpakai dari waktu ke waktu. */
 class Curve
 {
     /** Titiknya mingguan, dan lebih jarang untuk proyek panjang supaya jumlahnya tetap terbaca. */
     private const POINTS = 30;
 
     /**
-     * Rencananya mengikuti tenggat tugas yang berlaku sekarang. Angka hari ini sama dengan angka di kartu Tugas selesai dan Anggaran.
+     * Tiap tugas dihitung menurut bobotnya, dan rencananya mengikuti tenggat rencana. Angka hari ini sama dengan Project::work() dan kartu Anggaran.
      *
      * @return list<array{date: string, plan: int, done: ?int, spent: ?int}> done dan spent null untuk hari yang belum tiba.
      */
     public static function of(Project $project): array
     {
-        $total = $project->tasks->count();
+        $total = $project->tasks->sum('weight');
         if (! $total) {
             return [];
         }
-        $closed = TaskLog::whereIn('task_id', $project->tasks->modelKeys())->where('status', TaskStatus::Selesai)
-            ->selectRaw('task_id, MAX(created_at) as at')->groupBy('task_id')->pluck('at', 'task_id');
-        $due = $project->tasks->map(fn (Task $t) => $t->due_date->toDateString());
-        $done = $project->tasks->where('status', TaskStatus::Selesai)->map(fn (Task $t) => substr($closed[$t->id] ?? $t->updated_at, 0, 10));
+        $closed = TaskLog::finishDates($project->tasks->modelKeys());
+        $due = $project->tasks->map(fn (Task $t) => [$t->planned_due_date->toDateString(), $t->weight]);
+        $done = $project->tasks->where('status', TaskStatus::Selesai)->map(fn (Task $t) => [substr($closed[$t->id] ?? $t->updated_at, 0, 10), $t->weight]);
         $expenses = $project->expenses()->get(['spent_on', 'amount'])->map(fn ($e) => [$e->spent_on->toDateString(), $e->amount]);
 
         $today = today()->toDateString();
         $first = $project->start_date;
-        $last = Carbon::parse(collect([...$done, $project->end_date->toDateString()])->max());
+        $last = Carbon::parse(collect([...$done->pluck(0), $project->end_date->toDateString()])->max());
         if (in_array($project->status, [ProjectStatus::Berjalan, ProjectStatus::Ditunda], true)) {
             $last = $last->max(today());
         }
@@ -48,13 +47,13 @@ class Curve
         }
 
         // Tanggal Y-m-d bisa dibandingkan langsung sebagai teks.
-        $until = fn ($list, string $day) => $list->filter(fn (string $d) => $d <= $day)->count();
+        $until = fn ($list, string $day) => $list->filter(fn (array $row) => $row[0] <= $day)->sum(1);
 
         return $dates->unique()->sort()->values()->map(fn (string $day) => [
             'date' => $day,
             'plan' => (int) floor($until($due, $day) / $total * 100),
             'done' => $day > $today ? null : (int) floor($until($done, $day) / $total * 100),
-            'spent' => $day > $today ? null : (int) round($expenses->filter(fn ($e) => $e[0] <= $day)->sum(1) / $project->budget * 100),
+            'spent' => $day > $today ? null : (int) round($until($expenses, $day) / $project->budget * 100),
         ])->all();
     }
 }

@@ -48,7 +48,7 @@ class SearchController extends Controller
             $group('tugas', 'Tugas', Task::whereHas('project', $visible)->with(['project', 'assignee'])->orderByRaw("status = 'selesai'")->orderBy('due_date'), ['title', 'phase', 'description', 'assignee.name'], fn (Task $t) => [
                 'id' => $t->id, 'title' => $t->title, 'note' => "{$t->project->name}, {$t->assignee->name}", 'url' => $t->url(), 'task' => $t->status->value,
             ]),
-            $group('orang', 'Orang', User::whereHas('projects', $visible)->with(['unit', 'projects' => $visible])->orderBy('name'), ['name', 'unit.name'], fn (User $u) => [
+            $group('orang', 'Orang', User::active()->whereHas('projects', $visible)->with(['unit', 'projects' => $visible])->orderBy('name'), ['name', 'unit.name'], fn (User $u) => [
                 'id' => $u->id, 'title' => $u->name, 'note' => $u->role->label().($u->unit ? ", {$u->unit->name}" : ''), 'url' => null,
                 'projects' => $u->projects->map->only('id', 'name'),
             ]),

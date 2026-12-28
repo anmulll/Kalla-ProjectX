@@ -1,15 +1,15 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { AlarmClock, Bell, CalendarClock, CheckCheck, ClipboardCheck, FolderCheck, ListChecks, MessageSquare, ShieldAlert, Users, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Bell, CalendarClock, CheckCheck, ClipboardCheck, FolderCheck, ListChecks, MessageSquare, ShieldAlert, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { dateTime } from '../format';
 import type { SharedProps } from '../types';
 import { Badge, Button, Card, Empty, PageHeader, Pill } from '../ui';
 
-type Kind = 'pengajuan' | 'tugas' | 'tenggat' | 'meeting' | 'feedback' | 'tim' | 'status' | 'risiko';
+type Kind = 'pengajuan' | 'tugas' | 'tenggat' | 'meeting' | 'feedback' | 'tim' | 'status' | 'risiko' | 'anggaran';
 type Notice = { id: number; kind: Kind; title: string; body: string | null; project: string | null; at: string; read: boolean };
 
-const ICONS: Record<Kind, LucideIcon> = { pengajuan: ClipboardCheck, tugas: ListChecks, tenggat: AlarmClock, meeting: CalendarClock, feedback: MessageSquare, tim: Users, status: FolderCheck, risiko: ShieldAlert };
+const ICONS: Record<Kind, LucideIcon> = { pengajuan: ClipboardCheck, tugas: ListChecks, tenggat: AlarmClock, meeting: CalendarClock, feedback: MessageSquare, tim: Users, status: FolderCheck, risiko: ShieldAlert, anggaran: Wallet };
 
 export default function Notices({ notices }: { notices: Notice[] }) {
     const unread = usePage<SharedProps>().props.user!.unread;

@@ -54,7 +54,7 @@ class TemplateTest extends TestCase
         $this->assertSame(0, $project->tasks()->count());
         $this->actingAs($this->user(Role::Direksi))->post("/persetujuan/$approval->id", ['approve' => true])->assertRedirect();
         $project->refresh();
-        $this->assertSame(ProjectStatus::Berjalan, $project->status);
+        $this->assertSame(ProjectStatus::Persiapan, $project->status);
         [$survey, $base] = $project->tasks()->orderBy('id')->get();
         // 100 hari dimampatkan menjadi 50 hari.
         $this->assertSame(['2027-01-01', '2027-01-11'], [$survey->start_date->toDateString(), $survey->due_date->toDateString()]);

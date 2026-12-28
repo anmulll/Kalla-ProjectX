@@ -7,6 +7,7 @@ use App\Models\Notice;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\DemoData;
+use App\Support\Reminders;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
@@ -19,18 +20,22 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
         if ($user) {
-            Notice::remind($user);
+            Reminders::run($user);
         }
 
         return [
             ...parent::share($request),
             'demo' => config('projectx.demo'),
             'today' => today()->toDateString(),
+            // Dibaca sebelum isi halaman, supaya perubahan di tengahnya tetap memicu muat ulang.
+            'pulse' => $user ? TrackChanges::pulse($user) : null,
             'message' => fn () => $request->session()->get('message'),
+            // Alamat dan isian untuk mengurungkan perubahan yang baru disimpan.
+            'undo' => fn () => $request->session()->get('undo'),
             // Akun contoh untuk masuk cepat, akun alur demo lebih dulu. Kosong di luar mode demo.
             // Dikirim sekali saja, tidak ikut setiap penyegaran otomatis.
             'accounts' => Inertia::once(fn () => config('projectx.demo')
-                ? User::with('unit')->whereIn('email', DemoData::emails())->orderBy('unit_id')->orderBy('id')->get()
+                ? User::active()->with('unit')->whereIn('email', DemoData::emails())->orderBy('unit_id')->orderBy('id')->get()
                     ->sortBy(fn (User $u) => ($i = array_search($u->email, DemoData::QUICK_LOGIN, true)) === false ? 99 : $i)->values()
                     ->map(fn (User $u) => [
                         'email' => $u->email, 'name' => $u->name, 'role' => $u->role->label(), 'unit' => $u->unit?->name,
@@ -44,6 +49,7 @@ class HandleInertiaRequests extends Middleware
                 'roleLabel' => $user->role->label(),
                 'unit' => $user->unit?->name,
                 'canPropose' => $user->can('create', Project::class),
+                'managesAccounts' => $user->can('kelola-akun'),
                 // Pengajuan yang menunggu keputusan pengguna ini.
                 'toDecide' => Approval::countFor($user),
                 'unread' => Notice::where('user_id', $user->id)->whereNull('read_at')->count(),

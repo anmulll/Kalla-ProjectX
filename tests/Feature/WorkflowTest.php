@@ -122,8 +122,10 @@ class WorkflowTest extends TestCase
         $this->actingAs($project->manager)->post("/proyek/{$project->id}/selesai")->assertSessionHasErrors('project');
         $task = $this->task($project);
         $this->post("/proyek/{$project->id}/selesai")->assertSessionHasErrors('project');
-        $task->update(['status' => TaskStatus::Selesai]);
-        $this->post("/proyek/{$project->id}/selesai")->assertSessionHasNoErrors();
+        $task->update(['status' => TaskStatus::Selesai, 'checked_at' => now()]);
+        $this->post("/proyek/{$project->id}/selesai", ['reason' => 'Siap dipakai'])->assertSessionHasNoErrors();
+        // Tanpa Kepala Unit di unitnya, Direksi yang memutuskan.
+        $this->actingAs($this->user(Role::Direksi))->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHasNoErrors();
         $this->assertSame(ProjectStatus::Selesai, $project->fresh()->status);
     }
 
@@ -146,7 +148,7 @@ class WorkflowTest extends TestCase
     public function test_deciding_through_the_page(): void
     {
         $project = $this->project();
-        $approval = $this->approval($project, ApprovalType::Jadwal, '2027-02-10');
+        $approval = $this->approval($project, ApprovalType::Jadwal, '2027-02-05');
         $this->actingAs($this->user(Role::KepalaUnit, $project->unit));
         $this->post("/persetujuan/{$approval->id}", ['approve' => false])->assertSessionHasErrors('note');
         $this->post("/persetujuan/{$approval->id}", ['approve' => true])->assertSessionHasNoErrors();
@@ -222,5 +224,29 @@ class WorkflowTest extends TestCase
         }
         $this->actingAs($this->user(Role::Pemantau))->get("/proyek/{$project->id}/meeting")
             ->assertInertia(fn (Page $page) => $page->has('meetings', 2)->where('meetings.0.canDelete', false)->where('canSchedule', false)->has('people', 0));
+    }
+
+    public function test_guessing_many_accounts_from_one_address_is_stopped(): void
+    {
+        $member = $this->user(Role::Anggota, $this->unit());
+        $try = fn (string $email, string $password = 'salah') => $this->post('/masuk', ['email' => $email, 'password' => $password]);
+        for ($i = 0; $i < 30; $i++) {
+            $try("orang$i@contoh.id")->assertSessionHasErrors(['email' => 'Email atau kata sandi salah.']);
+        }
+        $try($member->email, 'password')->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->serverVariables = ['REMOTE_ADDR' => '10.0.0.9'];
+        $try($member->email, 'password')->assertSessionHasNoErrors();
+        $this->assertAuthenticatedAs($member);
+    }
+
+    public function test_a_proposal_needs_a_deadline_that_has_not_passed(): void
+    {
+        $this->actingAs($this->user(Role::Manajer, $this->unit()));
+        $form = ['name' => 'Gudang', 'start_date' => '2026-12-01', 'budget' => 1000, 'reason' => 'Perlu'];
+        $this->post('/proyek', $form + ['end_date' => '2026-12-22'])->assertSessionHasErrors(['end_date' => 'Tenggat proyek tidak boleh sudah lewat.']);
+        $this->assertSame(0, Project::count());
+        $this->post('/proyek', $form + ['end_date' => '2026-12-23'])->assertSessionHasNoErrors();
     }
 }

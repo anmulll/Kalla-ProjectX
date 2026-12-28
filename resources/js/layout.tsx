@@ -1,28 +1,33 @@
-import { Link, router, usePage, usePoll } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { Bell, CalendarDays, CheckCircle2, ClipboardCheck, FolderKanban, LayoutGrid, ListChecks, LogOut, Menu, Moon, RotateCcw, Search, Sun, X, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarDays, ClipboardCheck, FolderKanban, LayoutGrid, ListChecks, LogOut, Menu, Moon, RotateCcw, Search, Sun, Target, UserCog, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LogoKalla } from './logo';
+import { PasswordForm } from './password-form';
 import type { Account, SharedProps } from './types';
-import { Avatar, Badge, Button, ConfirmButton, LinkButton } from './ui';
+import { Avatar, Badge, Button, ConfirmButton, LinkButton, Modal } from './ui';
 
 const NAV: [string, string, LucideIcon][] = [
     ['/', 'Ringkasan', LayoutGrid],
+    ['/kinerja', 'Kinerja', Target],
     ['/proyek', 'Proyek', FolderKanban],
     ['/tugas', 'Tugas', ListChecks],
     ['/kalender', 'Kalender', CalendarDays],
     ['/persetujuan', 'Persetujuan', ClipboardCheck],
     ['/notifikasi', 'Notifikasi', Bell],
 ];
+const ACCOUNTS: (typeof NAV)[number] = ['/akun', 'Akun', UserCog];
 
-function Count({ n, label, className }: { n: number; label: string; className?: string }) {
+function Count({ n, label, className }: { n: number; label: string; className: string }) {
     return (
-        <span className={clsx('rounded-full bg-accent px-2 text-xs font-bold text-accent-foreground tabular-nums', className)}>
+        <span className={clsx('rounded-full text-xs font-bold tabular-nums', className)}>
             {n > 99 ? '99+' : n}
             <span className="sr-only"> {label}</span>
         </span>
     );
 }
+
+const menuCount = 'bg-accent-soft px-2 py-px text-accent-text';
 
 export function ThemeToggle() {
     const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
@@ -65,7 +70,9 @@ export function Brand() {
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     const { url, props } = usePage<SharedProps>();
     const user = props.user!;
-    const path = url.split('?')[0];
+    const [path, query] = url.split('?');
+    const fromTasks = new URLSearchParams(query).get('dari') === 'tugas';
+    const [password, setPassword] = useState(false);
     return (
         <div className="flex h-full flex-col justify-between gap-6 overflow-y-auto p-5">
             <nav aria-label="Menu utama" className="space-y-1.5">
@@ -78,8 +85,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                     <Search aria-hidden className="size-[18px] shrink-0" />
                     Cari di semua proyek
                 </Link>
-                {NAV.map(([href, label, Icon]) => {
-                    const active = href === '/' ? path === '/' : path.startsWith(href);
+                {(user.managesAccounts ? [...NAV, ACCOUNTS] : NAV).map(([href, label, Icon]) => {
+                    const active = href === '/' ? path === '/' : (fromTasks ? '/tugas' : path).startsWith(href);
                     return (
                         <Link
                             key={href}
@@ -92,17 +99,22 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                             )}
                         >
                             <Icon aria-hidden className={clsx('size-[18px] shrink-0', active && 'text-sidebar-primary')} />
-                            {label}
-                            {href === '/persetujuan' && user.toDecide > 0 && <Count n={user.toDecide} label="menunggu keputusan Anda" className="ml-auto" />}
-                            {href === '/notifikasi' && user.unread > 0 && <Count n={user.unread} label="belum dibaca" className="ml-auto" />}
+                            <span className="flex-1">{label}</span>
+                            {href === '/persetujuan' && user.toDecide > 0 && <Count n={user.toDecide} label="menunggu keputusan Anda" className={menuCount} />}
+                            {href === '/notifikasi' && user.unread > 0 && <Count n={user.unread} label="belum dibaca" className={menuCount} />}
+                            {active && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-sidebar-primary shadow-glow-dot" />}
                         </Link>
                     );
                 })}
             </nav>
 
             <div className="space-y-4">
-                <div className="hidden items-center justify-between lg:flex">
-                    <Badge tone="warning">Data contoh</Badge>
+                <div className="hidden items-center justify-end lg:flex">
+                    {props.demo && (
+                        <Badge tone="warning" className="mr-auto">
+                            Data contoh
+                        </Badge>
+                    )}
                     <ThemeToggle />
                 </div>
                 {props.demo && (
@@ -124,7 +136,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                                 method="post"
                                 url="/demo/reset"
                                 title="Kembalikan data contoh?"
-                                body="Semua perubahan pada proyek dan kalender, termasuk bukti yang diunggah, akan hilang. Akun tidak berubah."
+                                body="Semua perubahan pada proyek dan kalender, termasuk bukti yang diunggah, akan hilang. Akun contoh kembali ke peran dan unit awalnya. Akun yang Anda tambahkan tetap ada."
                                 confirm="Kembalikan"
                             >
                                 <RotateCcw /> Kembalikan data contoh
@@ -133,16 +145,24 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                     </div>
                 )}
                 <div className="flex items-center gap-2.5 border-t pt-4">
-                    <Avatar name={user.name} />
-                    <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold">{user.name}</p>
-                        <p className="text-xs text-caption-foreground">{user.unit ? `${user.roleLabel}, ${user.unit}` : user.roleLabel}</p>
-                    </div>
+                    <button type="button" title="Ganti kata sandi" aria-haspopup="dialog" onClick={() => setPassword(true)} className="-m-1.5 flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-secondary">
+                        <Avatar name={user.name} self />
+                        <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold">{user.name}</span>
+                            <span className="block text-xs text-caption-foreground">{user.unit ? `${user.roleLabel}, ${user.unit}` : user.roleLabel}</span>
+                            <span className="sr-only">Ganti kata sandi</span>
+                        </span>
+                    </button>
                     <Button variant="ghost" icon aria-label="Keluar" title="Keluar" onClick={() => router.post('/keluar')}>
                         <LogOut />
                     </Button>
                 </div>
             </div>
+            {password && (
+                <Modal title="Ganti kata sandi" onClose={() => setPassword(false)}>
+                    <PasswordForm onCancel={() => setPassword(false)} />
+                </Modal>
+            )}
         </div>
     );
 }
@@ -171,33 +191,75 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
 
 function Toast() {
     const { props } = usePage<SharedProps>();
-    const [shown, setShown] = useState<{ text: string } | null>(null);
+    const [shown, setShown] = useState<{ text: string; undo: SharedProps['undo'] } | null>(null);
     // props baru di setiap kunjungan, jadi pesan yang sama dua kali tetap muncul dua kali.
     useEffect(() => {
-        if (props.message) setShown({ text: props.message });
+        if (props.message) setShown({ text: props.message, undo: props.undo });
     }, [props]);
     useEffect(() => {
         if (!shown) return;
-        const timer = setTimeout(() => setShown(null), 4000);
+        const timer = setTimeout(() => setShown(null), shown.undo ? 8000 : 3000);
         return () => clearTimeout(timer);
     }, [shown]);
     return (
         <div role="status" className="pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-end">
             {shown && (
                 <p className="flex items-center gap-2.5 rounded-xl border border-primary-soft-border bg-popover px-4 py-3 text-sm font-medium shadow-overlay">
-                    <CheckCircle2 aria-hidden className="size-4 text-primary-icon" />
+                    <span aria-hidden className="size-2 shrink-0 rounded-full bg-primary" />
                     {shown.text}
+                    {shown.undo && (
+                        <button
+                            type="button"
+                            className="pointer-events-auto -my-2 -mr-2 rounded-md px-2 py-2 font-semibold text-primary-text underline-offset-4 hover:underline"
+                            onClick={() => {
+                                router.patch(shown.undo!.url, shown.undo!.data, { preserveScroll: true });
+                                setShown(null);
+                            }}
+                        >
+                            Urungkan
+                        </button>
+                    )}
                 </p>
             )}
         </div>
     );
 }
 
+/**
+ * Perubahan dari perangkat lain muncul tanpa memuat ulang halaman. Tiap 15 detik hanya tandanya yang ditanyakan,
+ * isi halaman diambil bila tandanya berubah. Paling lama 10 menit sekali tetap diambil, karena sebagian isi mengikuti jam.
+ */
+function usePulse() {
+    const { props } = usePage<SharedProps>();
+    const shown = useRef({ pulse: props.pulse, at: 0 });
+    // Penyegaran di tengah penyimpanan bisa mengambil pesan yang ditujukan untuk penyimpanan itu.
+    const visits = useRef(0);
+    useEffect(() => {
+        const stop = [router.on('start', () => void visits.current++), router.on('finish', () => void visits.current--)];
+        return () => stop.forEach((off) => off());
+    }, []);
+    useEffect(() => {
+        shown.current = { pulse: props.pulse, at: Date.now() };
+    }, [props]);
+    useEffect(() => {
+        const timer = setInterval(async () => {
+            if (document.hidden || visits.current > 0) return;
+            const response = await fetch('/denyut', { headers: { Accept: 'application/json' } }).catch(() => null);
+            // Sesi yang sudah habis dibawa ke halaman masuk. Gangguan lain dicoba lagi pada putaran berikutnya.
+            if (response?.status === 401) return router.reload();
+            if (!response?.ok || visits.current > 0) return;
+            const { pulse } = (await response.json()) as { pulse: string };
+            if (pulse !== shown.current.pulse || Date.now() - shown.current.at > 600_000) router.reload();
+        }, 15_000);
+        return () => clearInterval(timer);
+    }, []);
+}
+
 export function Layout({ children }: { children: ReactNode }) {
     const [menu, setMenu] = useState(false);
-    const unread = usePage<SharedProps>().props.user!.unread;
-    // Perubahan dari perangkat lain muncul tanpa memuat ulang halaman.
-    usePoll(15_000);
+    const { user, demo } = usePage<SharedProps>().props;
+    const unread = user!.unread;
+    usePulse();
     return (
         <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
             <a href="#isi" className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
@@ -220,15 +282,17 @@ export function Layout({ children }: { children: ReactNode }) {
                         <span className="font-semibold">ProjectX</span>
                     </div>
                     <div className="flex items-center gap-3">
-                        <Badge tone="warning" className="max-[26rem]:hidden">
-                            Data contoh
-                        </Badge>
+                        {demo && (
+                            <Badge tone="warning" className="max-[26rem]:hidden">
+                                Data contoh
+                            </Badge>
+                        )}
                         <LinkButton icon href="/cari" aria-label="Cari di semua proyek">
                             <Search />
                         </LinkButton>
                         <LinkButton icon href="/notifikasi" aria-label={unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'} className="relative">
                             <Bell />
-                            {unread > 0 && <Count n={unread} label="belum dibaca" className="absolute -top-2 -right-2 px-1.5!" />}
+                            {unread > 0 && <Count n={unread} label="belum dibaca" className="absolute -top-2 -right-2 bg-accent px-1.5 text-accent-foreground" />}
                         </LinkButton>
                         <ThemeToggle />
                     </div>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ProjectStatus;
 use App\Enums\TaskStatus;
 use App\Models\Document;
 use App\Models\Notice;
@@ -29,7 +30,7 @@ class TaskController extends Controller
     {
         $user = $request->user();
         $tasks = Task::open()->whereHas('project', fn ($q) => $q->visibleTo($user))
-            ->with(['project', 'assignee', 'dependencies'])->orderBy('due_date')->get()->groupBy('assignee_id');
+            ->with(['project', 'assignee', 'dependencies'])->withMax(Task::news(), 'created_at')->orderBy('due_date')->get()->groupBy('assignee_id');
 
         $people = User::with('unit')->whereKey($tasks->keys())
             ->withCount(['tasks as open_count' => fn ($q) => $q->open(), 'tasks as active_count' => fn ($q) => $q->activeThisWeek()])
@@ -37,7 +38,21 @@ class TaskController extends Controller
             // Pengguna sendiri lebih dulu, lalu yang bebannya paling berat.
             ->sortByDesc(fn (User $p) => [$p->id === $user->id, $p->active_count])->values();
 
+        // Yang baru diselesaikan sendiri tetap terlihat seminggu, supaya mudah dibuka lagi.
+        $finished = $user->tasks()->where('status', TaskStatus::Selesai)
+            ->whereHas('project', fn ($q) => $q->visibleTo($user)->where('status', ProjectStatus::Berjalan))
+            ->whereHas('logs', fn ($q) => $q->where('status', TaskStatus::Selesai)->where('created_at', '>=', today()->subDays(6)))
+            ->with(['project', 'assignee', 'dependencies'])->get();
+        // Hasil tim yang masih harus diterima atau dikembalikan oleh pengguna ini, yang paling lama menunggu lebih dulu.
+        $unchecked = Task::where('status', TaskStatus::Selesai)->whereNull('checked_at')
+            ->whereHas('project', fn ($q) => $q->where('manager_id', $user->id)->where('status', ProjectStatus::Berjalan))
+            ->with(['project', 'assignee', 'dependencies'])->withCount('files')->get();
+        $at = TaskLog::finishDates([...$finished->modelKeys(), ...$unchecked->modelKeys()]);
+        $finishedOn = fn (Task $t) => substr($at[$t->id] ?? $t->updated_at, 0, 10);
+
         return Inertia::render('tasks', [
+            'finished' => $finished->map(fn (Task $t) => Present::task($t, $user) + ['at' => $finishedOn($t)])->sortByDesc('at')->values(),
+            'unchecked' => $unchecked->map(fn (Task $t) => Present::task($t, $user) + ['at' => $finishedOn($t), 'proof' => $t->files_count])->sortBy('at')->values(),
             'overload' => Task::OVERLOAD,
             'people' => $people->map(fn (User $p) => Present::person($p) + [
                 'unit' => $p->unit?->name,
@@ -59,7 +74,7 @@ class TaskController extends Controller
         $tasks = $project->tasks()->with(['assignee', 'dependencies'])->orderBy('start_date')->orderBy('id')->get();
 
         return Inertia::render('task', [
-            'task' => Present::task($task, $user) + ['description' => $task->description, 'meeting' => $task->event?->only('id', 'title')],
+            'task' => Present::task($task->loadMax(Task::news(), 'created_at'), $user) + ['description' => $task->description, 'meeting' => $task->event?->only('id', 'title')],
             'project' => [
                 'id' => $project->id, 'name' => $project->name, 'unit' => $project->unit->name, 'manager' => $project->manager->name,
                 'start' => $project->start_date->toDateString(), 'end' => $project->end_date->toDateString(), 'team' => Present::team($project),
@@ -82,7 +97,7 @@ class TaskController extends Controller
             'before' => $task->dependencies->map($link = fn (Task $t) => ['id' => $t->id, 'title' => $t->title, 'done' => $t->status === TaskStatus::Selesai]),
             'after' => $task->dependents->map($link),
             'forecast' => Forecast::of($project->setRelation('tasks', $tasks))['tasks'][$task->id] ?? null,
-            'others' => $manage ? $tasks->except($task->id)->values()->map->only('id', 'title', 'phase') : [],
+            'others' => $manage ? $tasks->except($task->id)->values()->map(Present::taskChoice(...)) : [],
             'phases' => $manage ? $tasks->pluck('phase')->unique()->values() : [],
             'canManage' => $manage,
         ]);
@@ -102,7 +117,9 @@ class TaskController extends Controller
             $task->dependencies()->attach($before);
             $due = $task->due_date->translatedFormat('j M Y');
             $project->log($request->user(), 'tugas', "menambahkan tugas $task->title", "Penanggung jawab {$task->assignee->name}, tenggat $due");
-            Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas baru: $task->title", "$project->name, tenggat $due", $task->url(), $project);
+            if ($project->status !== ProjectStatus::Persiapan) {
+                Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas baru: $task->title", "$project->name, tenggat $due", $task->url(), $project);
+            }
         });
 
         return back()->with('message', 'Tugas ditambahkan.');
@@ -111,20 +128,29 @@ class TaskController extends Controller
     public function update(Request $request, Project $project, Task $task): RedirectResponse
     {
         Gate::authorize('manage', $project);
-        $assignee = $task->assignee->name;
+        $assignee = $task->assignee;
         $data = $this->validated($request, $project, $task);
+        // Riwayat tugas yang sudah selesai tidak boleh berubah.
+        if ($task->status === TaskStatus::Selesai && $data['due_date'] !== $task->due_date->toDateString()) {
+            throw ValidationException::withMessages(['due_date' => 'Tenggat tugas yang sudah selesai tidak bisa diubah.']);
+        }
         // null berarti formulirnya tidak mengirim ketergantungan, jadi yang sudah ada tidak diubah.
         $before = Arr::pull($data, 'depends_on');
         $relinked = $before !== null && $task->dependencies->pluck('id')->sort()->values()->all() !== collect($before)->map(intval(...))->sort()->values()->all();
         $task->fill($data);
+        // Selama persiapan, rencananya belum dikunci dan penanggung jawabnya belum dikabari.
+        $preparing = $project->status === ProjectStatus::Persiapan;
+        if ($preparing) {
+            $task->plan();
+        }
         $date = fn ($value) => $value->translatedFormat('j M Y');
         $changes = array_filter([
-            $task->isDirty('assignee_id') ? "Penanggung jawab $assignee menjadi ".User::find($task->assignee_id)->name : null,
+            $task->isDirty('assignee_id') ? "Penanggung jawab $assignee->name menjadi ".User::find($task->assignee_id)->name : null,
             $task->isDirty('start_date') ? "Mulai {$date($task->getOriginal('start_date'))} menjadi {$date($task->start_date)}" : null,
             $task->isDirty('due_date') ? "Tenggat {$date($task->getOriginal('due_date'))} menjadi {$date($task->due_date)}" : null,
             $relinked ? ($before ? 'Menunggu '.Task::whereKey($before)->orderBy('due_date')->pluck('title')->implode(', ') : 'Tidak lagi menunggu tugas lain') : null,
         ]);
-        DB::transaction(function () use ($project, $task, $changes, $before, $request) {
+        DB::transaction(function () use ($project, $task, $assignee, $changes, $before, $request, $preparing) {
             $task->save();
             if ($before !== null) {
                 $task->dependencies()->sync($before);
@@ -133,8 +159,16 @@ class TaskController extends Controller
                 $task->log($request->user(), 'ubah', implode("\n", $changes));
                 $project->log($request->user(), 'tugas', "mengubah tugas $task->title", implode("\n", $changes));
             }
+            if ($preparing) {
+                return;
+            }
             if ($task->wasChanged('assignee_id')) {
                 Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas baru: $task->title", "$project->name, tenggat {$task->due_date->translatedFormat('j M Y')}", $task->url(), $project);
+                // Pengingat tenggat dan kabar lama tugas ini bukan urusannya lagi.
+                Notice::where('user_id', $assignee->id)->where('url', $task->url())->whereNull('read_at')->update(['read_at' => now()]);
+                Notice::send([$assignee->id], $request->user(), 'tugas', "Tugas dialihkan: $task->title", 'Sekarang dipegang '.User::find($task->assignee_id)->name, $task->url(), $project);
+            } elseif ($changes && $task->status !== TaskStatus::Selesai) {
+                Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas diubah: $task->title", implode("\n", $changes), $task->url(), $project);
             }
         });
 
@@ -148,6 +182,9 @@ class TaskController extends Controller
             Notice::where('url', $task->url())->delete();
             $task->delete();
             $project->log($request->user(), 'tugas', "menghapus tugas $task->title");
+            if ($task->status !== TaskStatus::Selesai && $project->status !== ProjectStatus::Persiapan) {
+                Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas dihapus: $task->title", null, "/proyek/$project->id/tugas", $project);
+            }
         });
         Storage::deleteDirectory($task->fileFolder());
 
@@ -155,46 +192,92 @@ class TaskController extends Controller
         return redirect("/proyek/{$project->id}/tugas")->with('message', 'Tugas dihapus.');
     }
 
+    /** undo: mengurungkan perubahan yang baru disimpan, jadi alasan pengembalian yang lama tetap berlaku. */
     public function status(Request $request, Project $project, Task $task): RedirectResponse
     {
         Gate::authorize('updateStatus', $task);
         $data = $request->validate([
             'status' => ['required', Rule::enum(TaskStatus::class)],
             'blocked_reason' => 'required_if:status,terhambat|nullable|string|max:500',
+            'undo' => 'boolean',
         ]);
-        if (in_array($data['status'], [TaskStatus::Berjalan->value, TaskStatus::Selesai->value], true) && $data['status'] !== $task->status->value && $task->waitingFor()->isNotEmpty()) {
+        $by = $request->user();
+        $undo = $request->boolean('undo');
+        [$from, $reason] = [$task->status, $task->blocked_reason];
+        $waits = fn (TaskStatus $status) => in_array($status, [TaskStatus::Berjalan, TaskStatus::Selesai], true) && $task->waitingFor()->isNotEmpty();
+        $to = TaskStatus::from($data['status']);
+        if ($to !== $from && $waits($to)) {
             throw ValidationException::withMessages(['status' => 'Tugas ini masih menunggu '.$task->waitingFor()->implode(', ').'.']);
         }
-        $task->fill([
-            'status' => $data['status'],
-            'blocked_reason' => $data['status'] === TaskStatus::Terhambat->value ? $data['blocked_reason'] : null,
-        ]);
-        if ($task->isDirty()) {
-            $reopened = $task->getOriginal('status') === TaskStatus::Selesai;
-            DB::transaction(function () use ($task, $request, $reopened) {
-                $task->save();
-                $task->log($request->user(), 'status', $task->blocked_reason, $task->status);
-                if ($reopened) {
-                    $task->project->log($request->user(), 'tugas', "membuka lagi tugas $task->title");
-                }
-                $task->recordStatus($request->user(), $task->status, $task->blocked_reason);
-                if ($task->status === TaskStatus::Selesai) {
-                    $this->release($task, $request->user());
-                }
-            });
+        $task->fill(['status' => $to, 'blocked_reason' => $to === TaskStatus::Terhambat ? $data['blocked_reason'] : null]);
+        if (! $task->isDirty()) {
+            return back();
         }
+        $reopened = $from === TaskStatus::Selesai;
+        DB::transaction(function () use ($task, $by, $from, $to, $reopened, $undo) {
+            if ($reopened && ! $undo) {
+                $task->returned_reason = null;
+            }
+            // Hasil yang diselesaikan manajer sendiri tidak perlu diperiksanya lagi.
+            $task->checked_at = $to === TaskStatus::Selesai && $task->project->isManagedBy($by) ? now() : null;
+            $task->save();
+            $task->log($by, 'status', $task->blocked_reason, $to);
+            $withdrawn = $task->withdrawStatusNotices();
+            if ($from === TaskStatus::Terhambat && $to !== $from) {
+                $task->closeEscalation();
+            }
+            if ($reopened) {
+                $task->project->log($by, 'tugas', "membuka lagi tugas $task->title");
+                // Manajer yang belum membaca kabar selesainya tidak perlu tahu bahwa tugas ini dibuka lagi.
+                Notice::send([$task->assignee_id, ...($withdrawn ? [] : [$task->project->manager_id])], $by, 'tugas', "Tugas dibuka lagi: $task->title", "Oleh $by->name", $task->url(), $task->project);
+                $task->hold($by);
+            } elseif ($by->id !== $task->assignee_id) {
+                $task->tellAssignee($by, $undo);
+            }
+            $task->recordStatus($by, $to, $task->blocked_reason);
+            if ($to === TaskStatus::Selesai) {
+                Notice::where('url', $task->url())->where('kind', 'tenggat')->whereNull('read_at')->update(['read_at' => now()]);
+                $proof = $task->files()->count();
+                Notice::send([$task->project->manager_id], $by, 'tugas', "Tugas selesai: $task->title", "$by->name, ".($proof ? "$proof bukti" : 'belum ada bukti'), $task->url(), $task->project);
+                $task->release($by);
+            } elseif ($from === TaskStatus::Terhambat && $to !== $from) {
+                Notice::send([$task->project->manager_id], $by, 'tugas', "Tidak lagi terhambat: $task->title", "Diperbarui $by->name", $task->url(), $task->project);
+            }
+        });
+        $response = back()->with('message', $undo ? 'Perubahan diurungkan.' : ($to === TaskStatus::Selesai ? 'Tugas selesai.' : 'Status tugas diperbarui.'));
 
-        return back()->with('message', 'Status tugas diperbarui.');
+        return $undo || $to === $from || $waits($from) ? $response
+            : $response->with('undo', ['url' => $task->url().'/status', 'data' => ['status' => $from->value, 'blocked_reason' => $reason, 'undo' => true]]);
     }
 
-    /** Memberi tahu penanggung jawab tugas berikutnya yang sekarang tidak menunggu apa pun lagi. */
-    private function release(Task $done, User $by): void
+    public function check(Request $request, Project $project, Task $task): RedirectResponse
     {
-        foreach ($done->dependents()->where('status', TaskStatus::Belum)->with('dependencies')->get() as $next) {
-            if ($next->waitingFor()->isEmpty()) {
-                Notice::send([$next->assignee_id], $by, 'tugas', "Tugas bisa dimulai: $next->title", "$done->title sudah selesai", $next->url(), $done->project);
-            }
-        }
+        Gate::authorize('check', $task);
+        DB::transaction(function () use ($task, $request) {
+            $task->update(['checked_at' => now()]);
+            $task->log($request->user(), 'terima');
+            $task->withdrawStatusNotices();
+        });
+
+        return back()->with('message', 'Hasil tugas diterima.');
+    }
+
+    /** Hasil kerja yang belum cukup dikembalikan kepada penanggung jawabnya, dengan alasan. */
+    public function sendBack(Request $request, Project $project, Task $task): RedirectResponse
+    {
+        Gate::authorize('sendBack', $task);
+        $data = $request->validate(['reason' => 'required|string|max:500'], attributes: ['reason' => 'alasan']);
+        $by = $request->user();
+        DB::transaction(function () use ($project, $task, $data, $by) {
+            $task->update(['status' => TaskStatus::Berjalan, 'returned_reason' => $data['reason']]);
+            $task->log($by, 'kembali', $data['reason'], TaskStatus::Berjalan);
+            $project->log($by, 'tugas', "mengembalikan tugas $task->title", $data['reason']);
+            $task->withdrawStatusNotices();
+            Notice::send([$task->assignee_id], $by, 'tugas', "Tugas dikembalikan: $task->title", $data['reason'], $task->url(), $project);
+            $task->hold($by);
+        });
+
+        return back()->with('message', "Tugas dikembalikan kepada {$task->assignee->name}.");
     }
 
     /** task: tugas yang diubah, null untuk tugas baru. */

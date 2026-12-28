@@ -16,7 +16,7 @@ export default function Templates({ templates, managers }: { templates: ProjectT
             <PageHeader title="Template proyek">Susunan tugas, anggaran, dan risiko yang siap dipakai saat mengajukan proyek</PageHeader>
             <nav aria-label="Navigasi template" className="mb-4 flex flex-wrap gap-2">
                 <NavPill href="/proyek">
-                    <ArrowLeft aria-hidden className="size-4" /> Semua proyek
+                    <ArrowLeft aria-hidden className="size-3.5" /> Semua proyek
                 </NavPill>
             </nav>
             {/* Empat baris kartu memakai subgrid, supaya sejajar dengan kartu di sebelahnya. */}

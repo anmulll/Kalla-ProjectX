@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Role;
 use App\Enums\TaskStatus;
 use App\Models\Project;
 use App\Support\Curve;
@@ -76,8 +77,9 @@ class BudgetTest extends TestCase
         $this->travelTo('2026-12-14 10:00:00');
         $early->log($project->manager, 'status', null, TaskStatus::Selesai);
         $this->travelTo('2026-12-23 09:00:00');
-        $this->task($project, ['due_date' => '2026-12-20']);
-        $this->task($project, ['due_date' => '2027-01-10']);
+        // Sama-sama sepuluh hari, jadi bobotnya sama.
+        $this->task($project, ['start_date' => '2026-12-11', 'due_date' => '2026-12-20']);
+        $this->task($project, ['start_date' => '2027-01-01', 'due_date' => '2027-01-10']);
         $this->actingAs($project->manager)->post("/proyek/$project->id/pengeluaran", $this->expense(250));
 
         $curve = null;
@@ -89,7 +91,7 @@ class BudgetTest extends TestCase
         $this->assertSame([33, 33], [$curve['2026-12-15']['plan'], $curve['2026-12-15']['done']]);
         $this->assertSame(['date' => '2026-12-23', 'plan' => 66, 'done' => 33, 'spent' => 25], $curve['2026-12-23']);
         $this->assertSame(['date' => '2027-01-31', 'plan' => 100, 'done' => null, 'spent' => null], $curve['2027-01-31']);
-        $this->assertSame($this->fresh($project)->progress(), $curve['2026-12-23']['done']);
+        $this->assertSame(['done' => $curve['2026-12-23']['done'], 'plan' => $curve['2026-12-23']['plan']], $this->fresh($project)->work());
     }
 
     public function test_a_long_project_keeps_a_readable_number_of_points(): void
@@ -98,5 +100,19 @@ class BudgetTest extends TestCase
         $this->task($project);
         $this->actingAs($project->manager)->get("/proyek/$project->id")->assertInertia(fn (Page $page) => $page->where('curve', fn ($c) => count($c) <= 33 && count($c) > 25));
         $this->assertSame([], Curve::of(Project::withHealth()->find($this->project()->id)));
+    }
+
+    public function test_a_new_budget_cannot_be_smaller_than_the_plan(): void
+    {
+        $project = $this->project();
+        $this->actingAs($project->manager)->put("/proyek/$project->id/anggaran", ['amounts' => ['Material' => 900_000]])->assertSessionHasNoErrors();
+        $ask = fn (int $budget) => $this->post("/proyek/$project->id/pengajuan", ['type' => 'anggaran', 'new_value' => $budget, 'reason' => 'Hemat']);
+        $ask(899_999)->assertSessionHasErrors(['new_value' => 'Anggaran baru tidak boleh di bawah rinciannya, Rp 900.000. Kurangi rinciannya lebih dulu.']);
+        $ask(900_000)->assertSessionHasNoErrors();
+
+        // Rinciannya bisa bertambah selama pengajuan menunggu.
+        $this->put("/proyek/$project->id/anggaran", ['amounts' => ['Material' => 950_000]])->assertSessionHasNoErrors();
+        $this->actingAs($this->user(Role::KepalaUnit, $project->unit))->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHasErrors('approval');
+        $this->assertSame(1_000_000, $project->fresh()->budget);
     }
 }

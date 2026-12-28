@@ -2,8 +2,8 @@ import { Link } from '@inertiajs/react';
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import { date, dayNumber, daysBetween, fromDayNumber, shortDate, shortMonth } from './format';
-import type { Step } from './types';
-import { Steps, Tip, type Tone } from './ui';
+import type { Step, StepState } from './types';
+import { Steps, stepStates, Tip, type Tone } from './ui';
 
 export type Bar = {
     id: number;
@@ -17,19 +17,23 @@ export type Bar = {
     tip?: string;
     /** Tenggat yang sudah lewat. Arsiran digambar dari sini sampai hari ini. */
     lateSince?: string;
+    /** Angka di kanan batang, bila percent. */
     progress?: number;
-    /** Bila ada, isi batang dipotong per tugas dan progress hanya menjadi angka. */
+    /** Isi batang, dipotong per tugas. */
     steps?: Step[];
+    /** Isi batang untuk satu tugas: penuh, dengan warna yang sama seperti potongannya di steps. */
+    fill?: StepState;
     href?: string;
     alert?: string | null;
 };
 
-const barTones: Record<Tone, [string, string]> = {
-    neutral: ['border-caption-foreground/60 bg-muted', 'bg-caption-foreground/40'],
-    success: ['border-primary-soft-border bg-primary-soft', 'bg-primary'],
-    info: ['border-info/45 bg-info-soft', 'bg-info/45'],
-    warning: ['border-accent/50 bg-warning-soft', 'bg-accent'],
-    danger: ['border-destructive-hover/55 bg-destructive-soft', 'bg-destructive'],
+/** Garis tepi dan dasar batang. */
+const barTones: Record<Tone, string> = {
+    neutral: 'border-caption-foreground/60 bg-muted',
+    success: 'border-primary-soft-border bg-primary-soft',
+    info: 'border-info/45 bg-info-soft',
+    warning: 'border-accent/50 bg-warning-soft',
+    danger: 'border-destructive-hover/55 bg-destructive-soft',
 };
 
 /** Linimasa KALLA: kapsul di atas sumbu bulan yang sama, dengan garis emas untuk hari ini. */
@@ -107,7 +111,6 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
 }
 
 function BarRow({ bar, row, at, today, lines, percent }: { bar: Bar; row: string; at: (d: string) => number; today: string; lines: ReactNode; percent?: boolean }) {
-    const [shell, fill] = barTones[bar.tone];
     const left = at(bar.start);
     const width = at(bar.end) - left;
     const body = (
@@ -118,8 +121,8 @@ function BarRow({ bar, row, at, today, lines, percent }: { bar: Bar; row: string
             </div>
             <div className="relative flex min-h-11 items-center">
                 <span aria-hidden>{lines}</span>
-                <span aria-hidden className={clsx('absolute h-7 min-w-2 border', !bar.steps && 'overflow-hidden', shell, bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%` }}>
-                    {bar.steps ? <Steps steps={bar.steps} axis={{ left, width, openEnd: bar.lateSince === bar.end }} /> : !!bar.progress && <span className={clsx('block h-full', fill)} style={{ width: `${bar.progress}%` }} />}
+                <span aria-hidden className={clsx('absolute h-7 min-w-2 border', !bar.steps && 'overflow-hidden', barTones[bar.tone], bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%` }}>
+                    {bar.steps ? <Steps steps={bar.steps} axis={{ left, width, openEnd: bar.lateSince === bar.end }} /> : bar.fill && <span className={clsx('block h-full', stepStates[bar.fill].fill)} />}
                 </span>
                 {bar.lateSince && (
                     <span

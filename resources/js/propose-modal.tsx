@@ -1,12 +1,13 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { templateNote, TemplateOptions } from './templates';
-import type { Person, Project, ProjectTemplate } from './types';
+import type { Person, Project, ProjectTemplate, SharedProps } from './types';
 import { Field, FormActions, Modal, MoneyInput } from './ui';
 
 type Draft = Pick<Project, 'id' | 'name' | 'start' | 'end' | 'budget'> & { description: string | null; managerId: number; reason: string; templateId: number | null };
 
 /** draft: proyek yang ditolak atau ditarik, untuk diperbaiki dan diajukan lagi. templateId: template yang sudah dipilih di halaman Template. */
 export function ProposeModal({ managers, picksManager, draft, templates, templateId, onClose }: { managers: Person[]; picksManager: boolean; draft?: Draft; templates: ProjectTemplate[]; templateId?: number; onClose: () => void }) {
+    const { today } = usePage<SharedProps>().props;
     const initial = templates.find((t) => t.id === (draft?.templateId ?? templateId));
     const form = useForm({
         name: draft?.name ?? '',
@@ -48,7 +49,7 @@ export function ProposeModal({ managers, picksManager, draft, templates, templat
                         {(p) => <input {...p} type="date" required value={data.start_date} onChange={(e) => setData('start_date', e.target.value)} />}
                     </Field>
                     <Field label="Tenggat" error={errors.end_date}>
-                        {(p) => <input {...p} type="date" required min={data.start_date} value={data.end_date} onChange={(e) => setData('end_date', e.target.value)} />}
+                        {(p) => <input {...p} type="date" required min={data.start_date > today ? data.start_date : today} value={data.end_date} onChange={(e) => setData('end_date', e.target.value)} />}
                     </Field>
                 </div>
                 <Field label="Anggaran" error={errors.budget}>

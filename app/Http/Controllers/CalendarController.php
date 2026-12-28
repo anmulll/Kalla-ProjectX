@@ -40,7 +40,7 @@ class CalendarController extends Controller
         $from = $month->copy()->startOfWeek();
         $to = $month->copy()->endOfMonth()->endOfWeek();
 
-        $projects = Project::visibleTo($user)->where('status', ProjectStatus::Berjalan)->orderBy('name')->get()
+        $projects = Project::visibleTo($user)->whereIn('status', [ProjectStatus::Persiapan, ProjectStatus::Berjalan])->orderBy('name')->get()
             ->filter(fn (Project $p) => $user->can('addEvent', $p))->values();
         $general = $user->can('create', CalendarEvent::class);
 
@@ -56,7 +56,7 @@ class CalendarController extends Controller
                 ->map(fn (Task $t) => Present::task($t, $user)),
             'projects' => $projects->map->only('id', 'name'),
             'canCreateGeneral' => $general,
-            'people' => $general || $projects->isNotEmpty() ? User::orderBy('name')->get()->map(Present::person(...)) : [],
+            'people' => $general || $projects->isNotEmpty() ? User::active()->orderBy('name')->get()->map(Present::person(...)) : [],
         ]);
     }
 

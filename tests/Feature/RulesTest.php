@@ -79,12 +79,12 @@ class RulesTest extends TestCase
         $blocked = $this->task($project, ['status' => TaskStatus::Terhambat]);
         $done = $this->task($project, ['status' => TaskStatus::Selesai]);
 
-        $this->approval($project, ApprovalType::Jadwal, '2027-02-10')->decide($this->user(Role::KepalaUnit), true, null);
+        $this->approval($project, ApprovalType::Jadwal, '2027-02-05')->decide($this->user(Role::KepalaUnit, $project->unit), true, null);
 
         $dates = fn (Task $t) => [$t->fresh()->start_date->toDateString(), $t->fresh()->due_date->toDateString()];
-        $this->assertSame('2027-02-10', $project->fresh()->end_date->toDateString());
-        $this->assertSame(['2026-12-20', '2027-01-20'], $dates($waiting));
-        $this->assertSame(['2026-12-10', '2027-01-20'], $dates($blocked));
+        $this->assertSame('2027-02-05', $project->fresh()->end_date->toDateString());
+        $this->assertSame(['2026-12-15', '2027-01-15'], $dates($waiting));
+        $this->assertSame(['2026-12-10', '2027-01-15'], $dates($blocked));
         $this->assertSame(['2026-12-10', '2027-01-10'], $dates($done));
     }
 
@@ -95,12 +95,12 @@ class RulesTest extends TestCase
         $approval = $this->approval($project, ApprovalType::Anggaran, '1500000');
         $stale = Approval::find($approval->id); // layar Kepala Unit kedua yang belum dimuat ulang
 
-        $approval->decide($this->user(Role::KepalaUnit), true, null);
+        $approval->decide($this->user(Role::KepalaUnit, $project->unit), true, null);
         $this->assertSame(ApprovalStatus::Menunggu, $approval->fresh()->status);
         $this->assertSame($before, $project->fresh()->budget);
 
         try {
-            $stale->decide($this->user(Role::KepalaUnit), true, null);
+            $stale->decide($this->user(Role::KepalaUnit, $project->unit), true, null);
             $this->fail('Kepala Unit kedua tidak boleh melewati Direksi.');
         } catch (ValidationException) {
         }
@@ -117,9 +117,9 @@ class RulesTest extends TestCase
             $project = $this->project();
             $approval = $this->approval($project, ApprovalType::Anggaran, '1500000');
             if ($endorsed) {
-                $approval->decide($this->user(Role::KepalaUnit), true, null);
+                $approval->decide($this->user(Role::KepalaUnit, $project->unit), true, null);
             }
-            $approval->decide($this->user($endorsed ? Role::Direksi : Role::KepalaUnit), false, 'Terlalu mahal');
+            $approval->decide($this->user($endorsed ? Role::Direksi : Role::KepalaUnit, $project->unit), false, 'Terlalu mahal');
             $this->assertSame(ApprovalStatus::Ditolak, $approval->fresh()->status);
             $this->assertSame(1_000_000, $project->fresh()->budget);
         }
@@ -129,7 +129,7 @@ class RulesTest extends TestCase
     {
         $project = $this->project();
         $task = $this->task($project);
-        $this->approval($project, ApprovalType::Jadwal, '2027-02-10')->decide($this->user(Role::KepalaUnit), false, 'Belum perlu');
+        $this->approval($project, ApprovalType::Jadwal, '2027-02-05')->decide($this->user(Role::KepalaUnit, $project->unit), false, 'Belum perlu');
 
         $this->assertSame('2027-01-31', $project->fresh()->end_date->toDateString());
         $this->assertSame('2027-01-10', $task->fresh()->due_date->toDateString());
@@ -137,10 +137,10 @@ class RulesTest extends TestCase
 
     public function test_new_project_starts_or_is_rejected(): void
     {
-        foreach ([[true, ProjectStatus::Berjalan], [false, ProjectStatus::Ditolak]] as [$approve, $expected]) {
+        foreach ([[true, ProjectStatus::Persiapan], [false, ProjectStatus::Ditolak]] as [$approve, $expected]) {
             $project = $this->project(['status' => ProjectStatus::Diajukan]);
             $approval = $this->approval($project, ApprovalType::ProyekBaru);
-            $approval->decide($this->user(Role::KepalaUnit), true, null);
+            $approval->decide($this->user(Role::KepalaUnit, $project->unit), true, null);
             $this->assertSame(ProjectStatus::Diajukan, $project->fresh()->status);
             $approval->decide($this->user(Role::Direksi), $approve, 'Catatan');
             $this->assertSame($expected, $project->fresh()->status);
@@ -150,18 +150,18 @@ class RulesTest extends TestCase
     public function test_a_request_is_decided_only_once(): void
     {
         $project = $this->project();
-        $approval = $this->approval($project, ApprovalType::Jadwal, '2027-02-10');
+        $approval = $this->approval($project, ApprovalType::Jadwal, '2027-02-05');
         $stale = Approval::find($approval->id); // salinan yang masih "menunggu", seperti di layar orang kedua
-        $approval->decide($this->user(Role::KepalaUnit), true, null);
+        $approval->decide($this->user(Role::KepalaUnit, $project->unit), true, null);
 
         try {
-            $stale->decide($this->user(Role::KepalaUnit), false, 'Tidak');
+            $stale->decide($this->user(Role::KepalaUnit, $project->unit), false, 'Tidak');
             $this->fail('Keputusan kedua seharusnya ditolak.');
         } catch (ValidationException) {
         }
 
         $this->assertSame(ApprovalStatus::Disetujui, $approval->fresh()->status);
-        $this->assertSame('2027-02-10', $project->fresh()->end_date->toDateString());
+        $this->assertSame('2027-02-05', $project->fresh()->end_date->toDateString());
     }
 
     public function test_active_this_week_counts_overdue_and_current_open_tasks(): void

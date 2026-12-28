@@ -16,6 +16,7 @@ type Listed = Project & { description: string | null; next: Task[]; meeting: str
 const CONDITIONS: Record<string, [string, (p: Project) => boolean]> = {
     '': ['Semua', () => true],
     berjalan: ['Berjalan', (p) => p.status === 'berjalan'],
+    persiapan: ['Persiapan', (p) => p.status === 'persiapan'],
     terlambat: ['Terlambat', (p) => p.condition === 'terlambat'],
     berisiko: ['Berisiko', (p) => p.condition === 'berisiko'],
     sesuai: ['Sesuai jadwal', (p) => p.condition === 'sesuai'],
@@ -178,7 +179,7 @@ export default function Projects({ projects, managers, templates }: { projects: 
     );
 }
 
-const NOT_RUNNING = { diajukan: 'Belum dimulai', ditunda: 'Sedang dihentikan', selesai: 'Sudah selesai', ditolak: 'Tidak dilanjutkan', ditarik: 'Belum diajukan lagi', dibatalkan: 'Tidak dilanjutkan' };
+const NOT_RUNNING = { diajukan: 'Belum dimulai', persiapan: 'Menyusun rencana', ditunda: 'Sedang dihentikan', selesai: 'Sudah selesai', ditolak: 'Tidak dilanjutkan', ditarik: 'Belum diajukan lagi', dibatalkan: 'Tidak dilanjutkan' };
 
 /** Lima baris kartu memakai subgrid, jadi batang progres dan daftar tugas sejajar dengan kartu di sebelahnya. */
 function ProjectCard({ project: p, today }: { project: Listed; today: string }) {

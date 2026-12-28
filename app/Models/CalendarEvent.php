@@ -75,6 +75,12 @@ class CalendarEvent extends Model
     }
 
     /** Acara umum, acara proyek yang boleh dilihat, dan acara yang mengundang pengguna. */
+    /** Tanda isi notulen. Formulir mengirimnya balik, supaya tulisan orang lain yang masuk lebih dulu tidak tertimpa. */
+    public function revision(): ?string
+    {
+        return $this->minutes_at ? md5("$this->minutes\n$this->decisions") : null;
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): void
     {
         $query->where(fn (Builder $q) => $q

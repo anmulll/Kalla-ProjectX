@@ -26,7 +26,7 @@ export function LinkButton({ variant, icon, className, ...props }: ComponentProp
 }
 
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
-const badgeTones: Record<Tone, string> = {
+export const badgeTones: Record<Tone, string> = {
     neutral: 'bg-muted text-secondary-foreground',
     success: 'bg-success-soft text-success-soft-foreground',
     warning: 'bg-warning-soft text-warning-soft-foreground',
@@ -45,6 +45,7 @@ export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; 
 
 export const projectStatuses: Record<Project['status'], string> = {
     diajukan: 'Menunggu persetujuan',
+    persiapan: 'Persiapan',
     berjalan: 'Berjalan',
     ditunda: 'Ditunda',
     selesai: 'Selesai',
@@ -54,7 +55,7 @@ export const projectStatuses: Record<Project['status'], string> = {
 };
 
 export function projectState(p: Pick<Project, 'status' | 'condition' | 'daysLate'>): { tone: Tone; label: string } {
-    if (p.status !== 'berjalan') return { tone: p.status === 'diajukan' ? 'info' : p.status === 'ditunda' ? 'warning' : 'neutral', label: projectStatuses[p.status] };
+    if (p.status !== 'berjalan') return { tone: p.status === 'diajukan' || p.status === 'persiapan' ? 'info' : p.status === 'ditunda' ? 'warning' : 'neutral', label: projectStatuses[p.status] };
     if (p.condition === 'terlambat') return { tone: 'danger', label: `Terlambat ${p.daysLate} hari` };
     if (p.condition === 'berisiko') return { tone: 'warning', label: 'Berisiko' };
     return { tone: 'success', label: 'Sesuai jadwal' };
@@ -265,9 +266,10 @@ export function Tip({ title, children, className, style, step, at = 0.5 }: { tit
     );
 }
 
-export function Avatar({ name }: { name: string }) {
+/** self: pengguna yang sedang masuk, dengan gradasi hijau ke emas dari KALLA. */
+export function Avatar({ name, self }: { name: string; self?: boolean }) {
     return (
-        <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-primary-soft-border bg-primary-soft text-xs font-bold">
+        <span aria-hidden className={clsx('inline-flex size-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold', self ? 'border-border-strong bg-linear-135 from-primary to-accent text-primary-foreground' : 'border-primary-soft-border bg-primary-soft')}>
             {initials(name)}
         </span>
     );
@@ -339,7 +341,7 @@ export function CheckList({ legend, options, value, onChange, error, hint }: { l
             <div className="max-h-44 overflow-y-auto rounded-lg border border-input bg-field p-1.5">
                 {options.map(([id, label, note]) => (
                     <label key={id} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted-hover">
-                        <input type="checkbox" className="size-4 accent-primary" checked={value.includes(id)} onChange={(e) => onChange(e.target.checked ? [...value, id] : value.filter((v) => v !== id))} />
+                        <input type="checkbox" className="checkbox" checked={value.includes(id)} onChange={(e) => onChange(e.target.checked ? [...value, id] : value.filter((v) => v !== id))} />
                         <span className="min-w-0 flex-1 truncate">{label}</span>
                         <span className="text-xs text-caption-foreground">{note}</span>
                     </label>
@@ -383,7 +385,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
                 e.preventDefault();
                 onClose();
             }}
-            className="w-[min(32rem,calc(100vw-2rem))] rounded-xl border bg-popover p-0 shadow-overlay"
+            className="w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-border-green bg-popover p-0 shadow-overlay"
         >
             <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-4">
                 <h2 id={id} className="text-base font-semibold">

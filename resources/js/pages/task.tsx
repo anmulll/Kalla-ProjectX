@@ -7,12 +7,12 @@ import { DOCUMENTS, FileDrop, fileIcon } from '../files';
 import { date, dateTime, daysBetween, dueIn, fileSize, shortDate } from '../format';
 import { DocumentItem, GRID, isLate, meetingUrl, NavPill, RIGHT, taskUrl, WIDE, WIDE_RIGHT, type Document } from '../project-parts';
 import { TaskModal } from '../task-modal';
-import { TaskStatusPicker } from '../task-status';
-import type { Delay, Member, SharedProps, Task, TaskStatus } from '../types';
+import { CheckButtons, TaskStatusPicker } from '../task-status';
+import type { Delay, Member, SharedProps, Task, TaskChoice, TaskStatus } from '../types';
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, Figure, PageHeader, Progress, taskStates } from '../ui';
 
 type Evidence = { id: number; name: string; mime: string; size: number; note: string | null; user: string; at: string; canDelete: boolean };
-type Log = { id: number; type: 'status' | 'catatan' | 'bukti' | 'hapus' | 'ubah'; status: TaskStatus | null; body: string | null; user: string; at: string };
+type Log = { id: number; type: 'status' | 'catatan' | 'bukti' | 'hapus' | 'ubah' | 'kembali' | 'terima'; status: TaskStatus | null; body: string | null; user: string; at: string };
 type FullTask = Task & { description: string | null; meeting: { id: number; title: string } | null };
 type Linked = { id: number; title: string; done: boolean };
 type Props = {
@@ -29,13 +29,15 @@ type Props = {
     before: Linked[];
     after: Linked[];
     forecast: Delay | null;
-    others: Pick<Task, 'id' | 'title' | 'phase'>[];
+    others: TaskChoice[];
     canManage: boolean;
 };
 
 /** Satu tugas: /proyek/22/tugas/7. Grid dan urutannya sama dengan halaman proyek. */
 export default function TaskPage({ task, project, files, logs, documents, available, kinds, phaseTasks, phases, before, after, forecast, others, canManage }: Props) {
-    const { today } = usePage<SharedProps>().props;
+    const { url: address, props } = usePage<SharedProps>();
+    const { today } = props;
+    const fromTasks = new URLSearchParams(address.split('?')[1]).get('dari') === 'tugas';
     const [modal, setModal] = useState<'edit' | 'document' | null>(null);
     const close = () => setModal(null);
     const url = taskUrl(task);
@@ -65,17 +67,23 @@ export default function TaskPage({ task, project, files, logs, documents, availa
             </PageHeader>
 
             <nav aria-label="Navigasi tugas" className="mb-4 flex flex-wrap gap-2">
+                {fromTasks && (
+                    <NavPill href="/tugas">
+                        <ArrowLeft aria-hidden className="size-3.5" /> Tugas
+                    </NavPill>
+                )}
                 <NavPill href={`/proyek/${project.id}/tugas`}>
-                    <ArrowLeft aria-hidden className="size-4" /> Semua tugas proyek
+                    {!fromTasks && <ArrowLeft aria-hidden className="size-3.5" />} Semua tugas proyek
                 </NavPill>
             </nav>
 
             <div className={GRID}>
                 <StatusCard task={task} hasEvidence={files.length > 0} />
+                {/* Bukti tepat setelah status, supaya di ponsel tidak perlu digulir jauh. Di layar lebar kartu waktu dan orang tetap mengisi baris pertama. */}
+                <EvidenceCard url={url} files={files} canUpload={task.canUpdate} />
                 <TimeCard task={task} today={today} delay={forecast} />
                 <AssigneeCard task={task} project={project} />
-                <DetailCard task={task} project={project} before={before} after={after} />
-                <EvidenceCard url={url} files={files} canUpload={task.canUpdate} />
+                <DetailCard task={task} project={project} before={before} after={after} fromTasks={fromTasks} />
                 <Card
                     title="Dokumen terkait"
                     note={documents.length > 0 && `${documents.length} tautan`}
@@ -102,7 +110,7 @@ export default function TaskPage({ task, project, files, logs, documents, availa
                     )}
                 </Card>
                 <HistoryCard url={url} logs={logs} />
-                <PhaseCard task={task} tasks={phaseTasks} today={today} />
+                <PhaseCard task={task} tasks={phaseTasks} today={today} fromTasks={fromTasks} />
             </div>
 
             {modal === 'edit' && <TaskModal project={project} members={project.team} phases={phases} others={others} task={task} onClose={close} />}
@@ -114,12 +122,26 @@ export default function TaskPage({ task, project, files, logs, documents, availa
 function StatusCard({ task, hasEvidence }: { task: Task; hasEvidence: boolean }) {
     return (
         <Figure label="Status" value={taskStates[task.status].label} className="col-span-2 md:col-span-6 xl:col-span-2">
-            {task.reason && <p className="max-w-[70ch] grow text-warning-soft-foreground">{task.reason}</p>}
+            {task.reason && <p className="max-w-[70ch] grow text-warning-soft-foreground">{`${task.blockedDays ? `${task.blockedDays} hari. ` : ''}${task.reason}`}</p>}
+            {task.quietDays && <p className="max-w-[70ch] grow text-secondary-foreground">Belum ada kabar {task.quietDays} hari.{task.canUpdate && ' Tulis catatan singkat tentang kemajuannya.'}</p>}
+            {task.returned && <p className="max-w-[70ch] grow text-warning-soft-foreground">Dikembalikan manajer: {task.returned}</p>}
+            {task.status === 'selesai' && task.waitingFor.length > 0 && <p className="max-w-[70ch] grow text-warning-soft-foreground">{`Perlu dicek lagi, karena ${task.waitingFor.join(', ')} belum selesai.`}</p>}
             {task.status !== 'selesai' && task.waitingFor.length > 0 && <p className="max-w-[70ch] grow text-secondary-foreground">{`Menunggu ${task.waitingFor.join(', ')}. Tugas ini bisa dimulai setelah itu selesai.`}</p>}
+            {task.status === 'selesai' && !task.canSendBack && !task.canCheck && <p className="grow text-secondary-foreground">{task.checked ? 'Hasilnya sudah diterima manajer.' : 'Menunggu diperiksa manajer.'}</p>}
             {task.canUpdate && (
                 <div className="space-y-2.5">
                     {!hasEvidence && task.status === 'selesai' && <p className="text-xs text-caption-foreground">Belum ada bukti. Unggah bukti supaya hasilnya bisa diperiksa.</p>}
-                    <TaskStatusPicker task={task} />
+                    {task.canSendBack ? (
+                        <div className="flex flex-wrap items-center gap-3">
+                            <CheckButtons task={task} />
+                            <p className="min-w-0 flex-1 basis-48 text-xs text-caption-foreground">{task.canCheck ? `Terima bila hasilnya cukup, atau kembalikan ke ${task.assignee} dengan alasannya.` : `Hasilnya sudah diterima. Bila ternyata kurang, kembalikan ke ${task.assignee} dengan alasannya.`}</p>
+                        </div>
+                    ) : (
+                        <>
+                            <TaskStatusPicker task={task} />
+                            {task.canCheck && <CheckButtons task={task} />}
+                        </>
+                    )}
                 </div>
             )}
         </Figure>
@@ -139,6 +161,11 @@ function TimeCard({ task, today, delay }: { task: Task; today: string; delay: De
                 {!done && <Progress value={passed} tone={late ? 'danger' : 'info'} label="Waktu terpakai" className="mb-3" />}
                 <p className="text-secondary-foreground">Mulai {date(task.start)}</p>
                 <p className={clsx('mt-1', late ? 'font-semibold text-destructive-text' : 'text-secondary-foreground')}>Tenggat {date(task.due)}</p>
+                {task.due > task.plannedDue && (
+                    <p className="mt-1">
+                        Rencana {date(task.plannedDue)}, mundur {daysBetween(task.plannedDue, task.due)} hari
+                    </p>
+                )}
                 {delay && (
                     <p className="mt-1 font-semibold text-warning-soft-foreground">
                         Perkiraan selesai {shortDate(delay.due)}, mundur {delay.days} hari
@@ -167,12 +194,12 @@ function AssigneeCard({ task, project }: { task: Task; project: Props['project']
     );
 }
 
-function DetailCard({ task, project, before, after }: { task: FullTask; project: Props['project']; before: Linked[]; after: Linked[] }) {
+function DetailCard({ task, project, before, after, fromTasks }: { task: FullTask; project: Props['project']; before: Linked[]; after: Linked[]; fromTasks: boolean }) {
     const links = (list: Linked[]) => (
         <ul className="space-y-1">
             {list.map((t) => (
                 <li key={t.id}>
-                    <Link href={`/proyek/${project.id}/tugas/${t.id}`} className="text-primary-text underline-offset-4 hover:underline">
+                    <Link href={taskUrl({ id: t.id, projectId: project.id }, fromTasks)} className="text-primary-text underline-offset-4 hover:underline">
                         {t.title}
                     </Link>
                     {t.done && <span className="text-caption-foreground">, selesai</span>}
@@ -388,7 +415,7 @@ function HistoryCard({ url, logs }: { url: string; logs: Log[] }) {
     );
 }
 
-const ACTIONS: Record<Log['type'], string> = { status: 'mengubah status', catatan: 'menulis catatan', bukti: 'mengunggah bukti', hapus: 'menghapus bukti', ubah: 'mengubah rincian' };
+const ACTIONS: Record<Log['type'], string> = { status: 'mengubah status', catatan: 'menulis catatan', bukti: 'mengunggah bukti', hapus: 'menghapus bukti', ubah: 'mengubah rincian', kembali: 'mengembalikan tugas', terima: 'menerima hasil tugas' };
 
 function LogItem({ log: l }: { log: Log }) {
     const note = l.type === 'catatan';
@@ -409,7 +436,7 @@ function LogItem({ log: l }: { log: Log }) {
     );
 }
 
-function PhaseCard({ task, tasks, today }: { task: Task; tasks: Task[]; today: string }) {
+function PhaseCard({ task, tasks, today, fromTasks }: { task: Task; tasks: Task[]; today: string; fromTasks: boolean }) {
     const done = tasks.filter((t) => t.status === 'selesai').length;
     return (
         <Card title={`Tahap ${task.phase}`} note={`${done} dari ${tasks.length} selesai`} className={RIGHT} flush>
@@ -418,7 +445,7 @@ function PhaseCard({ task, tasks, today }: { task: Task; tasks: Task[]; today: s
                     const current = t.id === task.id;
                     return (
                         <li key={t.id} className="border-t border-border-faint">
-                            <Link href={taskUrl(t)} aria-current={current ? 'page' : undefined} className={clsx('flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted-hover sm:px-6', current && 'bg-secondary')}>
+                            <Link href={taskUrl(t, fromTasks)} aria-current={current ? 'page' : undefined} className={clsx('flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted-hover sm:px-6', current && 'bg-secondary')}>
                                 <span className="min-w-0 flex-1">
                                     <span className="block font-medium">{t.title}</span>
                                     <span className="block text-xs text-caption-foreground">

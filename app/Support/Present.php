@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\ApprovalStatus;
+use App\Enums\TaskStatus;
 use App\Models\Approval;
 use App\Models\CalendarEvent;
 use App\Models\Document;
@@ -28,10 +29,10 @@ class Present
         return ['id' => $user->id, 'name' => $user->name, 'role' => $user->role->label()];
     }
 
-    /** Manajer selalu paling depan, sisanya urut nama. */
+    /** Manajer selalu paling depan, sisanya urut nama. Akun nonaktif tidak ikut, tetapi kembali bila diaktifkan lagi. */
     public static function team(Project $project): Collection
     {
-        return $project->members->sortBy(fn (User $m) => $m->id !== $project->manager_id)->values()->map(fn (User $m) => [
+        return $project->members->reject(fn (User $m) => $m->disabled_at && $m->id !== $project->manager_id)->sortBy(fn (User $m) => $m->id !== $project->manager_id)->values()->map(fn (User $m) => [
             'id' => $m->id,
             'name' => $m->name,
             'role' => $m->id === $project->manager_id ? 'Manajer proyek' : ($m->pivot->duty ?? 'Anggota tim'),
@@ -88,13 +89,14 @@ class Present
             'condition' => $project->condition(),
             'daysLate' => $project->daysLate(),
             'progress' => $project->progress(),
+            'work' => $project->work(),
             'tasks' => $project->tasks_count,
             'done' => $project->done_count,
             'steps' => $project->tasks->map(fn (Task $t) => [
                 'title' => $t->title,
                 'phase' => $t->phase,
-                'due' => $t->due_date->format('Y-m-d'),
-                'state' => $t->step(),
+                'due' => $t->planned_due_date->format('Y-m-d'),
+                'state' => $t->step(planned: true),
             ]),
             'blocked' => $project->blocked_count,
             // Tugas yang menurut jadwal seharusnya sudah selesai hari ini.
@@ -105,6 +107,12 @@ class Present
             'spent' => $project->spent,
             'overBudget' => $project->overBudget(),
         ];
+    }
+
+    /** Pilihan tugas yang bisa ditunggu tugas lain. */
+    public static function taskChoice(Task $task): array
+    {
+        return ['id' => $task->id, 'title' => $task->title, 'phase' => $task->phase, 'due' => $task->due_date->toDateString(), 'status' => $task->status->value];
     }
 
     /** Butuh relasi project, assignee, dan dependencies. */
@@ -120,12 +128,19 @@ class Present
             'assignee' => $task->assignee->name,
             'start' => $task->start_date->toDateString(),
             'due' => $task->due_date->toDateString(),
+            'plannedDue' => $task->planned_due_date->toDateString(),
             'status' => $task->status->value,
             'state' => $task->step(),
             'reason' => $task->blocked_reason,
+            'blockedDays' => $task->blocked_at ? (int) $task->blocked_at->startOfDay()->diffInDays(today()) : null,
+            'quietDays' => $task->quietDays(),
+            'returned' => $task->status === TaskStatus::Selesai ? null : $task->returned_reason,
             'dependsOn' => $task->dependencies->modelKeys(),
             'waitingFor' => $task->waitingFor(),
             'canUpdate' => $viewer->can('updateStatus', $task),
+            'checked' => (bool) $task->checked_at,
+            'canCheck' => $viewer->can('check', $task),
+            'canSendBack' => $viewer->can('sendBack', $task),
         ];
     }
 
@@ -192,6 +207,14 @@ class Present
             'tasks' => $approval->project->tasks_count,
             'done' => $approval->project->done_count,
             'progress' => $approval->project->progress(),
+            'initialEnd' => $approval->project->initial_end_date->toDateString(),
+            // Kelengkapan serah terima, untuk yang memutuskan.
+            'closing' => $approval->status === ApprovalStatus::Menunggu && $approval->isHandover() ? $approval->project->closing() : null,
+            // Isi rencana, untuk yang memutuskan proyek mulai berjalan.
+            'plan' => $approval->status === ApprovalStatus::Menunggu && $approval->isPlan() ? [
+                'budget' => (int) $approval->project->budgetItems()->sum('amount'), 'risks' => $approval->project->risks()->count(), 'people' => $approval->project->members()->count(),
+            ] : null,
+            'newEnd' => $approval->new_end_date?->toDateString(),
             'old' => $approval->old_value,
             'new' => $approval->new_value,
             'reason' => $approval->reason,

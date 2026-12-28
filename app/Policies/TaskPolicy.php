@@ -3,14 +3,35 @@
 namespace App\Policies;
 
 use App\Enums\ProjectStatus;
+use App\Enums\TaskStatus;
 use App\Models\Task;
 use App\Models\User;
 
 class TaskPolicy
 {
+    /** Penanggung jawab yang sudah dikeluarkan dari tim tidak lagi memegang tugasnya. */
     public function updateStatus(User $user, Task $task): bool
     {
         return $task->project->status === ProjectStatus::Berjalan
-            && in_array($user->id, [$task->assignee_id, $task->project->manager_id], true);
+            && ($task->project->isManagedBy($user)
+                || ($task->assignee_id === $user->id && $task->project->members->contains($user)));
+    }
+
+    /** Manajer menerima hasil tugas yang sudah selesai. */
+    public function check(User $user, Task $task): bool
+    {
+        return $task->status === TaskStatus::Selesai
+            && ! $task->checked_at
+            && $task->project->status === ProjectStatus::Berjalan
+            && $task->project->isManagedBy($user);
+    }
+
+    /** Manajer mengembalikan hasil kerja orang lain. Tugasnya sendiri cukup dibuka lagi. */
+    public function sendBack(User $user, Task $task): bool
+    {
+        return $task->status === TaskStatus::Selesai
+            && $task->assignee_id !== $user->id
+            && $task->project->status === ProjectStatus::Berjalan
+            && $task->project->isManagedBy($user);
     }
 }

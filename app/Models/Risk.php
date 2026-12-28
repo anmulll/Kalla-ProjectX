@@ -21,6 +21,11 @@ class Risk extends Model
         return ['likelihood' => 'integer', 'impact' => 'integer'];
     }
 
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');

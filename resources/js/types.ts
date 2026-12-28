@@ -3,7 +3,11 @@ export type Account = { email: string; name: string; role: string; unit: string 
 export type SharedProps = {
     demo: boolean;
     today: string;
+    /** Berubah setiap kali ada data yang disimpan. Lihat usePulse di layout. */
+    pulse: string | null;
     message: string | null;
+    /** Permintaan yang mengurungkan perubahan barusan. Datang bersama message. */
+    undo: { url: string; data: Record<string, string | boolean | null> } | null;
     accounts: Account[];
     user: {
         id: number;
@@ -12,6 +16,7 @@ export type SharedProps = {
         roleLabel: string;
         unit: string | null;
         canPropose: boolean;
+        managesAccounts: boolean;
         toDecide: number;
         /** Notifikasi yang belum dibaca. */
         unread: number;
@@ -36,10 +41,13 @@ export type Project = {
     sector: string;
     manager: string;
     team: Member[];
-    status: 'diajukan' | 'berjalan' | 'ditunda' | 'selesai' | 'ditolak' | 'ditarik' | 'dibatalkan';
+    status: 'diajukan' | 'persiapan' | 'berjalan' | 'ditunda' | 'selesai' | 'ditolak' | 'ditarik' | 'dibatalkan';
     condition: Condition | null;
     daysLate: number;
+    /** Persen jumlah tugas yang selesai. */
     progress: number;
+    /** Persen pekerjaan menurut lama tiap tugas. */
+    work: { done: number; plan: number };
     tasks: number;
     done: number;
     steps: Step[];
@@ -69,6 +77,9 @@ export type ProjectTemplate = {
 
 export type TaskStatus = 'belum' | 'berjalan' | 'terhambat' | 'selesai';
 
+/** Tugas lain yang bisa ditunggu. */
+export type TaskChoice = Pick<Task, 'id' | 'title' | 'phase' | 'due' | 'status'>;
+
 export type Task = {
     id: number;
     projectId: number;
@@ -79,13 +90,25 @@ export type Task = {
     assignee: string;
     start: string;
     due: string;
+    /** Tenggat rencana. Keterlambatan proyek diukur dari sini, walaupun tenggat tugasnya sudah digeser. */
+    plannedDue: string;
     status: TaskStatus;
     state: StepState;
     reason: string | null;
+    /** Sudah berapa hari terhambat. */
+    blockedDays: number | null;
+    /** Sudah berapa hari dikerjakan tanpa kabar, bila sudah lama. */
+    quietDays: number | null;
     dependsOn: number[];
     /** Judul tugas yang ditunggu dan belum selesai. */
     waitingFor: string[];
+    /** Alasan manajer mengembalikan tugas ini, sampai selesai lagi. */
+    returned: string | null;
     canUpdate: boolean;
+    /** Hasilnya sudah diterima manajer. */
+    checked: boolean;
+    canCheck: boolean;
+    canSendBack: boolean;
 };
 
 /** Perkiraan mundurnya tugas karena tugas yang ditunggunya belum selesai. */
@@ -124,8 +147,12 @@ export type CalendarEvent = {
     canDelete: boolean;
 };
 
-/** Satu kejadian di riwayat proyek. text dibaca setelah nama pelakunya. */
-export type ProjectLog = { id: number; kind: 'pengajuan' | 'status' | 'anggaran' | 'tugas' | 'meeting' | 'tim' | 'dokumen' | 'feedback' | 'risiko'; text: string; detail: string | null; user: string; at: string };
+/** Satu kejadian di riwayat. text dibaca setelah nama pelakunya. */
+export type Log = { id: number; text: string; detail: string | null; user: string; at: string };
+export type ProjectLog = Log & { kind: 'pengajuan' | 'status' | 'anggaran' | 'tugas' | 'meeting' | 'tim' | 'dokumen' | 'feedback' | 'risiko' };
+
+/** Yang masih harus dibereskan sebelum serah terima. unproven, tugas selesai tanpa bukti, tidak menahan. */
+export type Closing = { tasks: number; unchecked: number; risks: number; feedback: number; pending: number; unproven: number };
 
 export type Approval = {
     id: number;
@@ -142,6 +169,13 @@ export type Approval = {
     tasks: number;
     done: number;
     progress: number;
+    initialEnd: string;
+    /** Hanya untuk serah terima yang masih menunggu. */
+    closing: Closing | null;
+    /** Hanya untuk rencana yang masih menunggu. budget: jumlah yang sudah dirinci. */
+    plan: { budget: number; risks: number; people: number } | null;
+    /** Tenggat baru yang ikut diajukan saat melanjutkan proyek. */
+    newEnd: string | null;
     old: string | null;
     new: string | null;
     reason: string;
