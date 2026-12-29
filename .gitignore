@@ -26,3 +26,22 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /.impeccable/review
+
+# Alat bantu AI dan catatan kerja, hanya di komputer lokal
+/CLAUDE.md
+/AGENTS.md
+/DESIGN.md
+/PRODUCT.md
+/.claude/
+/.impeccable/
+/graphify-out/
+/docs/superpowers/
+
+# Rahasia dan data
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.sql
+*.sqlite

@@ -11,7 +11,6 @@
 | **Disusun oleh** | Belum ditentukan, lihat Bab 12 (Pengembang) |
 | **Untuk** | Departemen ICT Kalla (Klien) |
 | **Tanggal** | 28 Desember 2026 |
-| **Dokumen Terkait** | [Spesifikasi Desain ProjectX – 24 Desember 2026](superpowers/specs/2026-12-24-projectx-design.md), [Perubahan lingkup ke Departemen ICT – 28 Desember 2026](superpowers/specs/2026-12-28-lingkup-ict-design.md) |
 
 ---
 

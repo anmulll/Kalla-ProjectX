@@ -60,4 +60,4 @@ npx tsc --noEmit
 - Belum ada: SSO, notifikasi lewat email (saat ini hanya di dalam aplikasi).
 - Bukti tugas dan dokumen proyek disimpan di `storage/app/private` (`bukti` dan `dokumen`). Sertakan folder ini dalam cadangan bersama database, dan atur `upload_max_filesize` minimal 25M serta `post_max_size` minimal 55M di `php.ini`.
 
-Dokumen lain: [PRD](docs/PRD.md), [spesifikasi awal](docs/superpowers/specs/2026-12-24-projectx-design.md), [lingkup ICT](docs/superpowers/specs/2026-12-28-lingkup-ict-design.md), [desain](DESIGN.md).
+Dokumen lain: [PRD](docs/PRD.md).
