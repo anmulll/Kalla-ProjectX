@@ -1,7 +1,7 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
 import { ArrowLeft, ChevronDown, FileSpreadsheet, MessageSquare, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CostList, ExpenseModal, PlanModal } from '../costs';
 import { Curve, curveNote } from '../curve';
 import { Columns, Facets, type Column } from '../facets';
@@ -46,6 +46,17 @@ export default function ProjectSection({
     const [modal, setModal] = useState<'task' | 'document' | 'import' | Task | null>(null);
     const [meeting, setMeeting] = useState<string | CalendarEvent | null>(null);
     const close = () => setModal(null);
+    // Bagian yang sedang dibuka digeser ke tengah baris, supaya tidak tersembunyi di layar sempit.
+    const tabs = useRef<HTMLElement>(null);
+    useLayoutEffect(() => {
+        const center = () => {
+            const [row, on] = [tabs.current, tabs.current?.querySelector<HTMLElement>('[aria-current]')];
+            if (row && on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+        };
+        center();
+        // Lebar tombol berubah setelah huruf web selesai dimuat.
+        document.fonts.ready.then(center);
+    }, [section]);
     const addTask = canManage && (
         <Button variant="outline" onClick={() => setModal('task')}>
             <Plus /> Tambah tugas
@@ -70,22 +81,24 @@ export default function ProjectSection({
             <PageHeader title={project.name} scope={sections[section][0]}>
                 Pengguna: {project.unit}. Manajer: {project.manager}
             </PageHeader>
-            <nav aria-label="Bagian proyek" className="mb-4 flex flex-wrap gap-2">
-                {section === 'tugas' && (
-                    <NavPill href="/tugas">
-                        <ArrowLeft aria-hidden className="size-3.5" /> Tugas
-                    </NavPill>
-                )}
+            <div className="mb-3 flex items-start gap-3">
                 <NavPill href={`/proyek/${project.id}`}>
-                    <ArrowLeft aria-hidden className="size-3.5" /> Ringkasan proyek
+                    <ArrowLeft aria-hidden className="size-3.5" />
+                    <span>
+                        Ringkasan<span className="max-sm:sr-only"> proyek</span>
+                    </span>
                 </NavPill>
-                {Object.entries(sections).map(([id, [label, count]]) => (
-                    <NavPill key={id} href={sectionUrl(project.id, id as Section)} active={id === section}>
-                        {label}
-                        {count !== undefined && <span className="tabular-nums">{count}</span>}
-                    </NavPill>
-                ))}
-            </nav>
+                <span aria-hidden className="mt-1.5 h-6 border-l" />
+                {/* Jarak dalamnya memberi ruang untuk garis fokus, yang kalau tidak terpotong area gulir. */}
+                <nav ref={tabs} aria-label="Bagian proyek" className="relative -m-1 flex min-w-0 gap-2 overflow-x-auto p-1 [scrollbar-width:thin] *:shrink-0">
+                    {Object.entries(sections).map(([id, [label, count]]) => (
+                        <NavPill key={id} href={sectionUrl(project.id, id as Section)} active={id === section}>
+                            {label}
+                            {count !== undefined && <span className="tabular-nums">{count}</span>}
+                        </NavPill>
+                    ))}
+                </nav>
+            </div>
 
             {section === 'timeline' && (
                 <div className="space-y-4">

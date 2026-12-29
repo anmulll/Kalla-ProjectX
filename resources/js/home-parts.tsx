@@ -182,27 +182,30 @@ const MOVED: Record<Task['status'], string> = { belum: 'mengembalikan ke belum m
 
 export function ActivityFeed({ activity, className }: { activity: Activity[]; className?: string }) {
     return (
-        <Block title="Aktivitas" className={className}>
-            <ul>
-                {activity.map((a) => (
-                    <li key={a.id} className={ROW}>
-                        <Avatar name={a.user} />
-                        <span className="min-w-0 flex-1">
-                            <span className="block text-sm">
-                                <strong className="font-semibold">{a.user.split(' ')[0]}</strong> {a.type === 'status' && a.status ? MOVED[a.status] : DID[a.type]}{' '}
-                                <Link href={`/tugas/${a.taskId}`} className="font-medium hover:text-primary-text">
-                                    {a.task}
-                                </Link>
+        <Card title="Aktivitas" className={className} fill>
+            {/* Daftarnya tidak ikut menentukan tinggi baris: ia mengisi setinggi kartu di sebelahnya dan digulir di dalam. */}
+            <div className="relative grow md:min-h-80">
+                <ul tabIndex={0} aria-label="Aktivitas terbaru" className="md:absolute md:inset-0 md:overflow-y-auto md:pr-1 md:[scrollbar-width:thin]">
+                    {activity.map((a) => (
+                        <li key={a.id} className={ROW}>
+                            <Avatar name={a.user} />
+                            <span className="min-w-0 flex-1">
+                                <span className="block text-sm">
+                                    <strong className="font-semibold">{a.user.split(' ')[0]}</strong> {a.type === 'status' && a.status ? MOVED[a.status] : DID[a.type]}{' '}
+                                    <Link href={`/tugas/${a.taskId}`} className="font-medium hover:text-primary-text">
+                                        {a.task}
+                                    </Link>
+                                </span>
+                                <span className="block truncate text-xs text-caption-foreground">
+                                    {a.project}, {a.ago}
+                                </span>
                             </span>
-                            <span className="block truncate text-xs text-caption-foreground">
-                                {a.project}, {a.ago}
-                            </span>
-                        </span>
-                    </li>
-                ))}
-                {!activity.length && <li className="text-xs text-caption-foreground">Belum ada aktivitas.</li>}
-            </ul>
-        </Block>
+                        </li>
+                    ))}
+                    {!activity.length && <li className="text-xs text-caption-foreground">Belum ada aktivitas.</li>}
+                </ul>
+            </div>
+        </Card>
     );
 }
 

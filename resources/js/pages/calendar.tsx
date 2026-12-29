@@ -140,8 +140,9 @@ export default function Calendar({ month, events: allEvents, deadlines: allDeadl
                                             {Number(d.date.slice(8))}
                                         </span>
                                         {items.slice(0, items.length > 3 ? 2 : 3).map((item) => (
-                                            <span key={item.key} className={clsx('truncate rounded-sm px-1.5 py-0.5 text-xs', KINDS[item.kind][2])}>
-                                                {item.text}
+                                            // Jarak dan pemotongan dipisah: kalau satu elemen, baris ketiga mengintip di jarak bawahnya.
+                                            <span key={item.key} title={item.text} className={clsx('rounded-sm px-1.5 py-0.5 text-xs', KINDS[item.kind][2])}>
+                                                <span className="line-clamp-2 break-words">{item.text}</span>
                                             </span>
                                         ))}
                                         {items.length > 3 && <span className="px-1.5 text-xs text-caption-foreground">+{items.length - 2} lagi</span>}

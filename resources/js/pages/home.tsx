@@ -81,7 +81,7 @@ export default function Home({ projects, tasks, activity, days = [], people, unc
                     <ProjectsOnTrack projects={projects} />
                 </div>
                 <Schedule projects={projects} tasks={tasks} today={today} weeks={weeks} weekStart={weekStart} people={people} person={person} onPerson={setPerson} />
-                <div className={clsx('grid grid-cols-[minmax(0,1fr)] items-start gap-4 *:min-w-0 md:grid-cols-2', people && 'xl:grid-cols-3')}>
+                <div className={clsx('grid grid-cols-[minmax(0,1fr)] gap-4 *:min-w-0 md:grid-cols-2', people && 'xl:grid-cols-3')}>
                     <DueList tasks={person ? tasks.filter((t) => t.assigneeId === person) : tasks} today={today} />
                     {people && <TeamLoad people={people} />}
                     <ActivityFeed activity={activity} className={clsx(people && 'md:col-span-2 xl:col-span-1')} />
