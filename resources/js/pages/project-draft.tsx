@@ -25,9 +25,9 @@ type Props = {
 /** Lima tugas sekaligus sudah dianggap kelebihan beban, sama dengan di halaman Tugas. */
 const OVERLOAD = 5;
 const FILES = [
-    ['PRD', 'Wajib. Formulir dan tugasnya dibaca dari sini.', '.docx'],
-    ['SRS', 'Boleh menyusul sebelum proyek berjalan.', DOCUMENTS],
-    ['Arsitektur', 'Boleh menyusul sebelum proyek berjalan.', DOCUMENTS],
+    ['PRD', 'Wajib. Form dan task-nya di-generate dari sini.', '.docx'],
+    ['SRS', 'Boleh menyusul sebelum project in progress.', DOCUMENTS],
+    ['Arsitektur', 'Boleh menyusul sebelum project in progress.', DOCUMENTS],
 ] as const;
 
 export default function ProjectDraft({ project, team, candidates, documents, tasks, units, canEdit, canDelete, managers, returned }: Props) {
@@ -42,42 +42,42 @@ export default function ProjectDraft({ project, team, candidates, documents, tas
     const upload = (kind: string, file: File) =>
         router.post(kind === 'PRD' ? `${url}/draf/prd` : `${url}/dokumen`, { file, name: kind, kind }, { preserveScroll: true, forceFormData: true, onStart: () => setUploading(true), onFinish: () => setUploading(false), onSuccess: () => setReplacement(null), onError: () => setReplacement(null) });
     const checks: [string, boolean][] = [
-        ['Tim sudah diundang', team.length > 1],
-        ['PRD diunggah', hasPrd],
-        ['Isian proyek lengkap', filled],
-        ['Tugas sudah dibagikan', tasks.length > 0],
+        ['Tim sudah di-invite', team.length > 1],
+        ['PRD sudah di-upload', hasPrd],
+        ['Data project lengkap', filled],
+        ['Task sudah di-assign', tasks.length > 0],
     ];
 
     return (
         <>
-            <Head title={`Draf ${project.name}`} />
-            <PageHeader title={project.name} scope="Draf pengajuan">
-                Manajer: {project.manager}. Lengkapi berurutan, lalu ajukan ke Kepala ICT.
+            <Head title={`Draft ${project.name}`} />
+            <PageHeader title={project.name} scope="Draft request">
+                PM:  {project.manager}. Lengkapi berurutan, lalu submit ke Kepala ICT.
             </PageHeader>
             <div className="mb-4 flex flex-wrap gap-2">
-                <NavPill href="/proyek">Semua proyek</NavPill>
+                <NavPill href="/proyek">Semua project</NavPill>
                 {managers.length > 0 && (
-                    <select className="control w-auto" aria-label="Manajer proyek" value={project.managerId} onChange={(e) => router.patch(`${url}/manajer`, { manager_id: e.target.value }, { preserveScroll: true })}>
+                    <select className="control w-auto" aria-label="Project Manager" value={project.managerId} onChange={(e) => router.patch(`${url}/manajer`, { manager_id: e.target.value }, { preserveScroll: true })}>
                         {managers.map((m) => (
                             <option key={m.id} value={m.id}>
-                                Manajer: {m.name}
+                                PM:  {m.name}
                             </option>
                         ))}
                     </select>
                 )}
                 {canDelete && (
-                    <ConfirmButton url={`${url}/draf`} title="Hapus draf?" body={`"${project.name}" beserta berkas dan tugasnya akan dihapus dan tidak bisa dikembalikan.`} confirm="Hapus draf">
-                        <Trash2 /> Hapus draf
+                    <ConfirmButton url={`${url}/draf`} title="Hapus draft?" body={`"${project.name}" beserta file dan task-nya akan dihapus permanen.`} confirm="Hapus draft">
+                        <Trash2 /> Hapus draft
                     </ConfirmButton>
                 )}
             </div>
             {returned && (
                 <p role="alert" className="mb-4 rounded-lg bg-warning-soft px-4 py-3 text-warning-soft-foreground">
-                    Dikembalikan {returned.decider}: {returned.note ?? 'tanpa catatan.'}
-                    <span className="block">Perbaiki, lalu ajukan lagi.</span>
+                    Perlu revisi {returned.decider}: {returned.note ?? 'tanpa catatan.'}
+                    <span className="block">Perbaiki, lalu submit lagi.</span>
                 </p>
             )}
-            {!canEdit && <p className="mb-4 rounded-lg bg-secondary px-4 py-3 text-secondary-foreground">Draf ini dilengkapi oleh {project.manager}.</p>}
+            {!canEdit && <p className="mb-4 rounded-lg bg-secondary px-4 py-3 text-secondary-foreground">Draft ini dilengkapi oleh  {project.manager}.</p>}
             {errors.file && (
                 <p role="alert" className="mb-4 rounded-lg bg-destructive-soft px-4 py-3 text-destructive-soft-foreground">
                     {errors.file}
@@ -86,7 +86,7 @@ export default function ProjectDraft({ project, team, candidates, documents, tas
 
             <div className="grid items-start gap-4 lg:grid-cols-2">
                 <Team url={url} team={team} candidates={candidates} canEdit={canEdit} managerId={project.managerId} />
-                <Card title="Berkas" note="PRD, SRS, dan arsitektur sistem" action={canEdit && <a href="/proyek/templat-prd" className={buttonClass({})}><Download /> Templat PRD</a>} flush>
+                <Card title="File" note="PRD, SRS, dan arsitektur sistem" action={canEdit && <a href="/proyek/templat-prd" className={buttonClass({})}><Download /> Template PRD</a>} flush>
                     <ul>
                         {FILES.map(([kind, hint, accept]) => {
                             const found = documents.filter((d) => d.kind === kind);
@@ -105,7 +105,7 @@ export default function ProjectDraft({ project, team, candidates, documents, tas
                                         <FileDrop
                                             accept={accept}
                                             megabytes={5}
-                                            label={`Unggah ${kind}`}
+                                            label={`Upload ${kind}`}
                                             disabled={uploading}
                                             onPick={([file]) => file && (kind === 'PRD' && (tasks.length > 0 || filled) ? setReplacement(file) : upload(kind, file))}
                                         />
@@ -124,8 +124,8 @@ export default function ProjectDraft({ project, team, candidates, documents, tas
                 <Submit url={url} details={details} checks={checks} ready={hasPrd && filled && tasks.length > 0} canEdit={canEdit} />
             </div>
             {replacement && (
-                <Modal title="Baca ulang dari PRD?" onClose={() => setReplacement(null)}>
-                    <p className="mb-4 text-caption-foreground">Isian proyek, {tasks.length} tugas, dan pembagian yang sudah ada akan diganti dengan isi "{replacement.name}". Nama proyek tetap.</p>
+                <Modal title="Generate ulang dari PRD?" onClose={() => setReplacement(null)}>
+                    <p className="mb-4 text-caption-foreground">Data project,  {tasks.length} task, dan assignment yang sudah ada akan diganti dengan isi "{replacement.name}". Nama project tetap.</p>
                     <div className="flex justify-end gap-2">
                         <Button onClick={() => setReplacement(null)}>Batal</Button>
                         <Button variant="primary" disabled={uploading} onClick={() => upload('PRD', replacement)}>
@@ -151,7 +151,7 @@ function Team({ url, team, candidates, canEdit, managerId }: { url: string; team
                             <p className="text-xs text-caption-foreground">{m.duty ?? m.role}</p>
                         </div>
                         {canEdit && m.id !== managerId && (
-                            <ConfirmButton variant="ghost" icon aria-label={`Keluarkan ${m.name}`} url={`${url}/tim/${m.id}`} title="Keluarkan dari tim?" body={`${m.name} tidak lagi ikut proyek ini.`} confirm="Keluarkan">
+                            <ConfirmButton variant="ghost" icon aria-label={`Remove ${m.name}`} url={`${url}/tim/${m.id}`} title="Remove dari tim?" body={`${m.name} tidak lagi ikut project ini.`} confirm="Remove">
                                 <X />
                             </ConfirmButton>
                         )}
@@ -166,7 +166,7 @@ function Team({ url, team, candidates, canEdit, managerId }: { url: string; team
                         form.post(`${url}/tim`, { preserveScroll: true, onSuccess: () => form.reset() });
                     }}
                 >
-                    <Field label="Undang anggota" error={form.errors.user_id}>
+                    <Field label="Invite member" error={form.errors.user_id}>
                         {(p) => (
                             <select {...p} required value={form.data.user_id} onChange={(e) => form.setData('user_id', e.target.value)}>
                                 <option value="">Pilih orang</option>
@@ -178,11 +178,11 @@ function Team({ url, team, candidates, canEdit, managerId }: { url: string; team
                             </select>
                         )}
                     </Field>
-                    <Field label="Peran di proyek" error={form.errors.duty}>
-                        {(p) => <input {...p} maxLength={60} placeholder="Misalnya Pengembang" value={form.data.duty} onChange={(e) => form.setData('duty', e.target.value)} />}
+                    <Field label="Role di project" error={form.errors.duty}>
+                        {(p) => <input {...p} maxLength={60} placeholder="Misalnya Developer" value={form.data.duty} onChange={(e) => form.setData('duty', e.target.value)} />}
                     </Field>
                     <Button type="submit" variant="outline" disabled={form.processing}>
-                        <Users /> Undang
+                        <Users /> Invite
                     </Button>
                 </form>
             )}
@@ -206,9 +206,9 @@ function Details({ latest, project, units, canEdit }: { latest: RefObject<Fields
     useEffect(() => {
         latest.current = data;
     }, [data, latest]);
-    const hint = (key: string) => (missing(key) ? 'Belum terisi. Lengkapi sendiri.' : undefined);
+    const hint = (key: string) => (missing(key) ? 'Belum terisi. Lengkapi manual.' : undefined);
     return (
-        <Card title="Isian proyek" note="terisi dari PRD, periksa sebelum disimpan">
+        <Card title="Data project" note="terisi dari PRD, review sebelum disimpan">
             <form
                 onSubmit={(e) => {
                     e.preventDefault();
@@ -216,10 +216,10 @@ function Details({ latest, project, units, canEdit }: { latest: RefObject<Fields
                 }}
             >
                 <fieldset disabled={!canEdit} className="grid gap-4 md:grid-cols-2">
-                    <Field label="Nama proyek" error={errors.name}>
+                    <Field label="Nama project" error={errors.name}>
                         {(p) => <input {...p} required maxLength={255} value={data.name} onChange={(e) => setData('name', e.target.value)} />}
                     </Field>
-                    <Field label="Unit pengguna" error={errors.unit_id}>
+                    <Field label="Unit user" error={errors.unit_id}>
                         {(p) => (
                             <select {...p} value={data.unit_id} onChange={(e) => setData('unit_id', e.target.value)}>
                                 <option value="0">Semua unit</option>
@@ -239,16 +239,16 @@ function Details({ latest, project, units, canEdit }: { latest: RefObject<Fields
                     <Field label="Tanggal mulai" error={errors.start_date} hint={hint('start_date')}>
                         {(p) => <input {...p} type="date" required value={data.start_date} onChange={(e) => setData('start_date', e.target.value)} />}
                     </Field>
-                    <Field label="Tenggat" error={errors.end_date} hint={hint('end_date')}>
+                    <Field label="Deadline" error={errors.end_date} hint={hint('end_date')}>
                         {(p) => <input {...p} type="date" required value={data.end_date} onChange={(e) => setData('end_date', e.target.value)} />}
                     </Field>
-                    <Field label="Anggaran" error={errors.budget} hint={hint('budget')}>
+                    <Field label="Budget" error={errors.budget} hint={hint('budget')}>
                         {(p) => <MoneyInput {...p} required value={data.budget} onValue={(v) => setData('budget', v)} />}
                     </Field>
                     {canEdit && (
                         <div className="flex items-end justify-end">
                             <Button type="submit" variant="outline" disabled={form.processing}>
-                                Simpan isian
+                                Simpan data
                             </Button>
                         </div>
                     )}
@@ -262,12 +262,12 @@ function Tasks({ url, tasks, team, canEdit }: { url: string; tasks: DraftTask[];
     const taskUrl = `/tugas/proyek/${url.split('/').pop()}`;
     return (
         <Card
-            title="Tugas dan pembagiannya"
-            note={tasks.length > 0 && `${tasks.length} tugas`}
+            title="Task dan assignment"
+            note={tasks.length > 0 && `${tasks.length} task`}
             action={
                 canEdit && (
                     <div className="flex flex-wrap gap-2">
-                        <NavPill href={taskUrl}>{tasks.length ? 'Ubah rincian tugas' : 'Tambah tugas manual'}</NavPill>
+                        <NavPill href={taskUrl}>{tasks.length ? 'Edit detail task' : 'Tambah task manual'}</NavPill>
                         {tasks.length > 0 && <SuggestButton url={url} />}
                     </div>
                 )
@@ -286,7 +286,7 @@ function Tasks({ url, tasks, team, canEdit }: { url: string; tasks: DraftTask[];
                             </div>
                             <select
                                 className="control"
-                                aria-label={`Penanggung jawab ${t.title}`}
+                                aria-label={`PIC ${t.title}`}
                                 disabled={!canEdit}
                                 value={t.assigneeId}
                                 onChange={(e) => router.patch(`${url}/draf/pembagian`, { task_id: t.id, assignee_id: e.target.value }, { preserveScroll: true })}
@@ -298,17 +298,17 @@ function Tasks({ url, tasks, team, canEdit }: { url: string; tasks: DraftTask[];
                                 ))}
                             </select>
                             <p className="flex flex-wrap items-center gap-2 text-xs text-caption-foreground">
-                                {t.fits && <Badge tone="success">Peran cocok</Badge>}
-                                {t.others + 1 >= OVERLOAD && <Badge tone="danger">Kelebihan beban</Badge>}
-                                <span>{t.others ? `${t.others} tugas lain di rentang ini` : 'tidak ada tugas lain di rentang ini'}</span>
+                                {t.fits && <Badge tone="success">Role cocok</Badge>}
+                                {t.others + 1 >= OVERLOAD && <Badge tone="danger">Overload</Badge>}
+                                <span>{t.others ? `${t.others} task lain di rentang ini` : 'tidak ada task lain di rentang ini'}</span>
                             </p>
                         </li>
                     ))}
                 </ul>
             ) : (
                 <div className="border-t border-border-faint">
-                    <Empty icon={FileText} title="Belum ada tugas">
-                        Unggah PRD, maka tugasnya disusun dan dibagikan otomatis. Bila tabelnya tidak terbaca, tambahkan sendiri.
+                    <Empty icon={FileText} title="Belum ada task">
+                        Upload PRD, maka task-nya di-generate dan di-assign otomatis. Bila tabelnya tidak terbaca, tambahkan manual.
                     </Empty>
                 </div>
             )}
@@ -321,7 +321,7 @@ function Submit({ url, details, checks, ready, canEdit }: { url: string; details
     // Isian proyek yang salah ditolak di sini juga, jadi pesannya ikut ditampilkan.
     const error = Object.values(form.errors)[0];
     return (
-        <Card title="Ajukan">
+        <Card title="Submit">
             <ul className="mb-4 flex flex-wrap gap-x-6 gap-y-1">
                 {checks.map(([label, done]) => (
                     <li key={label} className="flex items-center gap-2">
@@ -339,12 +339,12 @@ function Submit({ url, details, checks, ready, canEdit }: { url: string; details
                         form.post(`${url}/draf/kirim`, { preserveScroll: true });
                     }}
                 >
-                    <Field label="Alasan pengajuan" error={error} hint="Dibaca Kepala ICT saat memutuskan.">
+                    <Field label="Alasan request" error={error} hint="Dibaca Kepala ICT saat approval.">
                         {(p) => <textarea {...p} rows={2} required maxLength={1000} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} />}
                     </Field>
                     <div className="mt-3 flex justify-end">
                         <Button type="submit" variant="primary" disabled={!ready || form.processing}>
-                            Ajukan ke Kepala ICT
+                            Submit ke Kepala ICT
                         </Button>
                     </div>
                 </form>

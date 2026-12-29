@@ -115,7 +115,7 @@ class ProjectControlTest extends TestCase
         $this->post("$base/selesai")->assertSessionHasErrors('reason');
         $this->post("$base/selesai", ['reason' => 'Gudang siap dipakai'])->assertSessionHasNoErrors();
         $this->assertSame(ProjectStatus::Berjalan, $this->project->fresh()->status);
-        $this->assertSame(['Serah terima proyek menunggu keputusan Anda'], $this->titles($this->head));
+        $this->assertSame(['Handover project menunggu approval Anda'], $this->titles($this->head));
 
         $approval = Approval::sole();
         $this->assertSame([ApprovalType::Status, 'berjalan', 'selesai'], [$approval->type, $approval->old_value, $approval->new_value]);
@@ -128,7 +128,7 @@ class ProjectControlTest extends TestCase
 
         $this->decide($this->head, $approval)->assertSessionHasNoErrors();
         $this->assertSame(ProjectStatus::Selesai, $this->project->fresh()->status);
-        $this->assertContains('Serah terima proyek disetujui', $this->titles($task->assignee));
+        $this->assertContains('Handover project di-approve', $this->titles($task->assignee));
     }
 
     public function test_a_rejected_handover_keeps_the_project_running(): void
@@ -137,6 +137,6 @@ class ProjectControlTest extends TestCase
         $this->actingAs($this->manager)->post("/proyek/{$this->project->id}/selesai", ['reason' => 'Siap'])->assertSessionHasNoErrors();
         $this->decide($this->head, Approval::sole(), false)->assertSessionHasNoErrors();
         $this->assertSame(ProjectStatus::Berjalan, $this->project->fresh()->status);
-        $this->assertContains('Serah terima proyek ditolak', $this->titles($this->manager));
+        $this->assertContains('Handover project di-reject', $this->titles($this->manager));
     }
 }

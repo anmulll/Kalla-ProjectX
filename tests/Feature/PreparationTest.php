@@ -84,17 +84,17 @@ class PreparationTest extends TestCase
         $late = $this->task($this->project, ['status' => TaskStatus::Belum, 'assignee_id' => $member->id, 'due_date' => '2026-12-22']);
         $this->post("$this->url/mulai")->assertSessionHasErrors('project');
         $late->update(['due_date' => '2027-01-05', 'planned_due_date' => '2027-01-05']);
-        $this->post("$this->url/mulai")->assertSessionHasErrors(['project' => 'Tambahkan dokumen SRS dan Arsitektur sebelum memulai proyek.']);
+        $this->post("$this->url/mulai")->assertSessionHasErrors(['project' => 'Tambahkan dokumen SRS dan Arsitektur sebelum start project.']);
         foreach (['SRS', 'Arsitektur'] as $kind) {
             $this->post("$this->url/dokumen", ['name' => $kind, 'kind' => $kind, 'url' => 'https://example.com/a'])->assertSessionHasNoErrors();
         }
 
         $this->post("$this->url/mulai")->assertSessionHasNoErrors();
         $this->assertSame(0, Approval::count(), 'tidak ada persetujuan kedua');
-        $this->assertSame(["Proyek dimulai: {$this->project->name}"], $this->titles($this->head));
+        $this->assertSame(["Project dimulai: {$this->project->name}"], $this->titles($this->head));
         $this->assertSame(ProjectStatus::Berjalan, $this->project->fresh()->status);
-        $this->assertSame(["Proyek dimulai: {$this->project->name}"], $this->titles($member));
-        $this->assertStringContainsString('2 tugas', Notice::where('user_id', $member->id)->sole()->body);
+        $this->assertSame(["Project dimulai: {$this->project->name}"], $this->titles($member));
+        $this->assertStringContainsString('2 task', Notice::where('user_id', $member->id)->sole()->body);
         $this->post("$this->url/mulai")->assertForbidden();
     }
 
@@ -142,7 +142,7 @@ class PreparationTest extends TestCase
         $resume = ['type' => 'status', 'new_value' => 'berjalan', 'reason' => 'Lahan kosong lagi'];
         $this->actingAs($this->manager)->post("$this->url/pengajuan", $resume + ['new_end_date' => '2027-01-31'])->assertSessionHasErrors('new_end_date');
         $this->post("$this->url/pengajuan", $resume + ['new_end_date' => '2027-02-10'])->assertSessionHasNoErrors();
-        $this->assertStringContainsString('tenggat baru 10 Feb 2027', Approval::sole()->change());
+        $this->assertStringContainsString('deadline baru 10 Feb 2027', Approval::sole()->change());
 
         $this->approve($this->head, Approval::sole())->assertSessionHasNoErrors();
         $project = $this->fresh($this->project);

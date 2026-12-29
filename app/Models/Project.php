@@ -10,6 +10,7 @@ use App\Support\Forecast;
 use App\Support\Present;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -166,7 +167,7 @@ class Project extends Model
         if (! $over && ! ($this->spent >= $near && $before < $near)) {
             return;
         }
-        $title = $over ? 'Melebihi anggaran' : 'Anggaran terpakai '.intdiv($this->spent * 100, $this->budget).'%';
+        $title = $over ? 'Over budget' : 'Budget terpakai '.intdiv($this->spent * 100, $this->budget).'%';
         Notice::send([$this->manager_id, ...User::heads()->pluck('id')], $by, 'anggaran', "$title: $this->name", Present::rupiah($this->spent).' dari '.Present::rupiah($this->budget), "/proyek/$this->id/anggaran", $this);
     }
 
@@ -186,6 +187,25 @@ class Project extends Model
     public function colour(): int
     {
         return $this->color ?: $this->id % 5 + 1;
+    }
+
+    /** Orang ICT yang bisa melihat proyek ini, jadi bisa disebut di catatan tugasnya. */
+    public function mentionable(): Collection
+    {
+        return User::active()->where('role', '!=', Role::Pengguna)->where(fn (Builder $q) => $q
+            ->where('role', Role::KepalaIct)->orWhere('id', $this->manager_id)->orWhereHas('projects', fn (Builder $p) => $p->whereKey($this->id)))
+            ->orderBy('name')->get();
+    }
+
+    /** Yang disebut dengan @Nama Lengkap. Nama terpanjang dicocokkan dulu, supaya "@Rizky Aditya" bukan "@Rizky". */
+    public function mentioned(string $body): Collection
+    {
+        $people = $this->mentionable();
+        $names = $people->pluck('name')->sortByDesc(fn (string $n) => mb_strlen($n))->map(fn (string $n) => preg_quote($n, '/'))->implode('|');
+        preg_match_all("/(?<![\\p{L}\\p{N}])@($names)(?![\\p{L}\\p{N}])/iu", $body, $found);
+        $found = array_map(mb_strtolower(...), $found[1]);
+
+        return $people->filter(fn (User $u) => in_array(mb_strtolower($u->name), $found, true));
     }
 
     public function scopeVisibleTo(Builder $query, User $user): void
@@ -265,13 +285,13 @@ class Project extends Model
     public function closingProblem(): ?string
     {
         if (! $this->tasks()->exists()) {
-            return 'Proyek ini belum punya tugas.';
+            return 'Project ini belum punya task.';
         }
         $left = array_filter($this->closing());
-        $labels = ['tasks' => 'tugas belum selesai', 'unchecked' => 'tugas belum diperiksa', 'risks' => 'risiko belum ditutup', 'feedback' => 'feedback belum dijawab', 'pending' => 'pengajuan menunggu keputusan'];
+        $labels = ['tasks' => 'task belum done', 'unchecked' => 'task belum di-review', 'risks' => 'risk belum di-close', 'feedback' => 'feedback belum dibalas', 'pending' => 'request menunggu approval'];
         $problems = collect($labels)->intersectByKeys($left)->map(fn (string $label, string $key) => "$left[$key] $label");
 
-        return $problems->isEmpty() ? null : 'Belum bisa diserahterimakan: '.$problems->implode(', ').'.';
+        return $problems->isEmpty() ? null : 'Belum bisa di-handover: '.$problems->implode(', ').'.';
     }
 
     /** null bila rencananya siap dijalankan. */
@@ -281,10 +301,10 @@ class Project extends Model
         $missing = array_diff(['SRS', 'Arsitektur'], $this->documents()->pluck('kind')->all());
 
         return match (true) {
-            ! $this->tasks()->exists() => 'Tambahkan minimal satu tugas sebelum memulai proyek.',
-            $missing !== [] => 'Tambahkan dokumen '.implode(' dan ', $missing).' sebelum memulai proyek.',
-            $late > 0 => "$late tugas sudah lewat tenggat sebelum proyek dimulai. Atur ulang tanggalnya.",
-            $this->end_date->lt(today()) => 'Tenggat proyek sudah lewat. Ajukan perubahan jadwal lebih dulu.',
+            ! $this->tasks()->exists() => 'Tambahkan minimal satu task sebelum start project.',
+            $missing !== [] => 'Tambahkan dokumen '.implode(' dan ', $missing).' sebelum start project.',
+            $late > 0 => "$late task sudah overdue sebelum project dimulai. Atur ulang tanggalnya.",
+            $this->end_date->lt(today()) => 'Deadline project sudah lewat. Request perubahan jadwal lebih dulu.',
             default => null,
         };
     }

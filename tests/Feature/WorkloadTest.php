@@ -48,8 +48,9 @@ class WorkloadTest extends TestCase
 
     public function test_running_tasks_without_news_ask_for_it_every_week(): void
     {
+        $this->travelTo('2026-12-07 09:00:00'); // Senin, supaya hari pemeriksaannya hari kerja.
         $project = $this->project();
-        $task = $this->task($project, ['title' => 'Rangka', 'start_date' => '2026-12-18']);
+        $task = $this->task($project, ['title' => 'Rangka', 'start_date' => '2026-12-02']);
         $this->task($project, ['title' => 'Atap', 'assignee_id' => $task->assignee_id, 'status' => TaskStatus::Belum]);
         $unread = function () use ($task) {
             Cache::flush();

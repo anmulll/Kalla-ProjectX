@@ -101,12 +101,12 @@ class User extends Authenticatable
     {
         ['projects' => $projects, 'tasks' => $tasks, 'risks' => $risks] = $this->held();
         $list = collect([
-            $projects ? 'proyek '.implode(', ', $projects) : null,
-            $tasks ? "$tasks tugas" : null,
-            $risks ? "$risks risiko" : null,
+            $projects ? 'project '.implode(', ', $projects) : null,
+            $tasks ? "$tasks task" : null,
+            $risks ? "$risks risk" : null,
         ])->filter()->join(', ', ' dan ');
 
-        return "$this->name masih memegang $list. Alihkan lebih dulu.";
+        return "$this->name masih memegang $list. Reassign lebih dulu.";
     }
 
     /** Tim proyek yang sudah selesai tetap seperti saat proyek itu berjalan. */

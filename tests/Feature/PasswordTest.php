@@ -28,6 +28,6 @@ class PasswordTest extends TestCase
         // Perangkat yang dipakai mengganti tetap masuk.
         $this->app['auth']->forgetGuards();
         $this->get('/')->assertOk();
-        $this->assertSame(['mengganti kata sandinya sendiri'], AccountLog::pluck('text')->all());
+        $this->assertSame(['mengganti password-nya sendiri'], AccountLog::pluck('text')->all());
     }
 }

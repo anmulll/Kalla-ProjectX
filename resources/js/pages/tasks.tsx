@@ -24,9 +24,9 @@ export type Unchecked = Finished & { proof: number };
 const SMALL_TEAM = 4;
 
 const VIEWS = [
-    ['papan', 'Papan', Columns3],
-    ['daftar', 'Daftar', List],
-    ['tabel', 'Tabel', Table2],
+    ['papan', 'Board', Columns3],
+    ['daftar', 'List', List],
+    ['tabel', 'Table', Table2],
 ] as const;
 
 export default function Tasks({ people: all, finished, unchecked, done, overload }: { people: Worker[]; finished: Finished[]; unchecked: Unchecked[]; done: Finished[]; overload: number }) {
@@ -43,7 +43,7 @@ export default function Tasks({ people: all, finished, unchecked, done, overload
         setView(id);
     };
     const switcher = (
-        <div role="group" aria-label="Tampilan tugas" className="flex gap-1">
+        <div role="group" aria-label="View task" className="flex gap-1">
             {VIEWS.map(([id, label, Icon]) => (
                 <button key={id} type="button" aria-pressed={view === id} className={buttonClass({ variant: view === id ? 'outline' : 'ghost' })} onClick={() => pick(id)}>
                     <Icon aria-hidden /> {label}
@@ -55,8 +55,8 @@ export default function Tasks({ people: all, finished, unchecked, done, overload
 
     return (
         <>
-            <Head title="Tugas" />
-            <PageHeader title="Tugas" actions={<>{switcher}{/* Di layar lebar tombol ini sudah ada di bilah atas. */}{user!.role === 'manajer' && <span className="lg:hidden"><NewTaskButton /></span>}</>}>{works ? (mine.length ? `${mine.length} tugas Anda belum selesai${late ? `, ${late} lewat tenggat` : ''}` : 'Tidak ada tugas Anda yang belum selesai') : `${team.length} orang memegang tugas yang belum selesai`}</PageHeader>
+            <Head title="Task" />
+            <PageHeader title="Task" actions={<>{switcher}{/* Di layar lebar tombol ini sudah ada di bilah atas. */}{user!.role === 'manajer' && <span className="lg:hidden"><NewTaskButton /></span>}</>}>{works ? (mine.length ? `${mine.length} task Anda belum done${late ? `, ${late} overdue` : ''}` : 'Tidak ada task Anda yang belum done') : `${team.length} orang memegang task yang belum done`}</PageHeader>
             {view === 'papan' ? (
                 <TaskBoard tasks={all.flatMap((p) => p.tasks)} done={done} />
             ) : view === 'tabel' ? (
@@ -86,7 +86,7 @@ export function Problems({ tasks, all, today }: { tasks: Task[]; all: Task[]; to
         <Card flush>
             <h2 className={clsx('flex items-center gap-3 px-5 py-5 text-metric-sm font-bold tracking-tight sm:px-6', list.length ? 'text-destructive-text' : 'text-primary-text')}>
                 {list.length ? <TriangleAlert aria-hidden className="size-6 shrink-0" /> : <CheckCircle2 aria-hidden className="size-6 shrink-0" />}
-                {list.length ? `${list.length} tugas tim perlu ditangani` : 'Tidak ada tugas tim yang bermasalah'}
+                {list.length ? `${list.length} task tim perlu ditangani` : 'Tidak ada task tim yang bermasalah'}
             </h2>
             <ul>
                 {list.map(({ task: t, held }) => (
@@ -98,8 +98,8 @@ export function Problems({ tasks, all, today }: { tasks: Task[]; all: Task[]; to
                             <p className="text-secondary-foreground">{t.reason ?? (t.waitingFor.length ? `Menunggu ${t.waitingFor.join(', ')}` : (t.startOverdue ? 'Belum dimulai' : 'Alasannya belum dicatat'))}</p>
                         </div>
                         <p>
-                            <span className={clsx('block font-semibold', isLate(t, today) ? 'text-destructive-text' : 'text-warning-soft-foreground')}>{isLate(t, today) ? `Lewat ${daysBetween(t.due, today)} hari` : t.startOverdue ? `Seharusnya mulai ${t.startOverdue} hari lalu` : 'Terhambat'}</span>
-                            <span className="text-caption-foreground">{held ? `Menahan ${held} tugas lain` : 'Tidak menahan tugas lain'}</span>
+                            <span className={clsx('block font-semibold', isLate(t, today) ? 'text-destructive-text' : 'text-warning-soft-foreground')}>{isLate(t, today) ? `Overdue ${daysBetween(t.due, today)} hari` : t.startOverdue ? `Seharusnya mulai ${t.startOverdue} hari lalu` : 'Blocked'}</span>
+                            <span className="text-caption-foreground">{held ? `Blocking ${held} task lain` : 'Tidak blocking task lain'}</span>
                         </p>
                         <p>
                             <span className="block font-medium">{t.assignee}</span>
@@ -118,18 +118,18 @@ const AHEAD = 14;
 function DueCard({ tasks, names, today }: { tasks: Task[]; names: boolean; today: string }) {
     const [picked, setPicked] = useState<string | null>(null);
     const on = (day: string) => tasks.filter((t) => t.due === day);
-    const count = (n: number) => (n ? `${n} tugas` : 'tidak ada tenggat');
+    const count = (n: number) => (n ? `${n} task` : 'tidak ada deadline');
     const days = Array.from({ length: AHEAD }, (_, i) => fromDayNumber(dayNumber(today) + i));
     const columns = days.map((d, i): Column => {
         const n = on(d).length;
-        return { id: d, label: String(Number(d.slice(8))), under: i === 0 ? 'Kini' : d.endsWith('-01') ? shortMonth(d) : '', name: longDate(d), value: n, shown: count(n), now: i === 0 };
+        return { id: d, label: String(Number(d.slice(8))), under: i === 0 ? 'Now' : d.endsWith('-01') ? shortMonth(d) : '', name: longDate(d), value: n, shown: count(n), now: i === 0 };
     });
     if (!columns.some((c) => c.value)) return null;
     // Belum dipilih: hari pertama yang ada isinya.
     const selected = columns.find((c) => c.id === picked) ?? columns.find((c) => c.value)!;
     const list = on(selected.id);
     return (
-        <Card title="Tenggat dua minggu ke depan" note="klik batang untuk melihat tugasnya">
+        <Card title="Deadline dua minggu ke depan" note="klik bar untuk melihat task-nya">
             <div className="grid gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                 <Columns label="Pilih hari" items={columns} value={selected.id} onChange={setPicked} />
                 <section aria-label={selected.name} aria-live="polite" className="min-w-0">
@@ -150,7 +150,7 @@ function DueCard({ tasks, names, today }: { tasks: Task[]; names: boolean; today
                                 <Badge tone={taskStates[t.status].tone}>{taskStates[t.status].label}</Badge>
                             </li>
                         ))}
-                        {!list.length && <li className="border-t border-border-faint pt-3 text-xs text-caption-foreground">Tidak ada tugas yang jatuh tempo di hari ini.</li>}
+                        {!list.length && <li className="border-t border-border-faint pt-3 text-xs text-caption-foreground">Tidak ada task yang due di hari ini.</li>}
                     </ul>
                 </section>
             </div>
@@ -163,13 +163,13 @@ export function MyTasks({ id, tasks, finished, active, overload, today }: { id: 
     // Setiap tugas masuk satu kelompok saja, yang pertama cocok.
     const groupOf = (t: Task) => (isLate(t, today) ? 'late' : t.status === 'belum' && t.waitingFor.length ? 'waiting' : t.status !== 'belum' || t.start <= sunday ? 'week' : 'next');
     const groups = [
-        ['late', 'Lewat tenggat'],
+        ['late', 'Overdue'],
         ['week', 'Dikerjakan minggu ini'],
         ['next', 'Berikutnya'],
-        ['waiting', 'Menunggu tugas lain'],
+        ['waiting', 'Menunggu dependency'],
     ] as const;
     return (
-        <Card id={`orang-${id}`} className="scroll-mt-4" title="Tugas saya" note={active > 0 && `${active} aktif minggu ini`} action={active >= overload && <Badge tone="danger">Kelebihan beban</Badge>} flush>
+        <Card id={`orang-${id}`} className="scroll-mt-4" title="My task" note={active > 0 && `${active} aktif minggu ini`} action={active >= overload && <Badge tone="danger">Overload</Badge>} flush>
             {groups.map(([group, label]) => {
                 const list = tasks.filter((t) => groupOf(t) === group);
                 return (
@@ -184,13 +184,13 @@ export function MyTasks({ id, tasks, finished, active, overload, today }: { id: 
             })}
             {!tasks.length && (
                 <div className="border-t border-border-faint">
-                    <Empty icon={CheckCircle2} title="Tidak ada tugas yang menunggu Anda">
-                        Tugas baru dari manajer proyek akan muncul di sini dan di Notifikasi.
+                    <Empty icon={CheckCircle2} title="Tidak ada task yang menunggu Anda">
+                        Task baru dari PM akan muncul di sini dan di Notifikasi.
                     </Empty>
                 </div>
             )}
             {finished.length > 0 && (
-                <Group label="Baru selesai" count={finished.length}>
+                <Group label="Recently done" count={finished.length}>
                     {finished.map((t) => (
                         <TaskRow key={t.id} task={t} today={today} doneAt={t.at} quick />
                     ))}
@@ -203,7 +203,7 @@ export function MyTasks({ id, tasks, finished, active, overload, today }: { id: 
 /** Hasil tim yang menunggu keputusan manajer. Proyek baru bisa diserahterimakan setelah daftar ini kosong. */
 export function UncheckedTasks({ tasks }: { tasks: Unchecked[] }) {
     return (
-        <Card title="Belum diperiksa" note={`${tasks.length} tugas selesai menunggu Anda`} flush>
+        <Card title="Belum di-review" note={`${tasks.length} task done menunggu Anda`} flush>
             <ul>
                 {tasks.map((t) => (
                     <li key={t.id} className="grid gap-x-5 gap-y-2 border-t border-border-faint px-5 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-6 xl:grid-cols-[minmax(0,1fr)_9rem_16.5rem]">
@@ -214,10 +214,10 @@ export function UncheckedTasks({ tasks }: { tasks: Unchecked[] }) {
                             </p>
                         </div>
                         <p className="text-xs text-caption-foreground tabular-nums sm:text-right xl:text-left">
-                            Selesai {shortDate(t.at)}
+                            Done {shortDate(t.at)}
                             <span className={clsx('sm:block', !t.proof && 'text-warning-soft-foreground')}>
                                 <span className="sm:hidden">, </span>
-                                {t.proof ? `${t.proof} bukti` : 'belum ada bukti'}
+                                {t.proof ? `${t.proof} evidence` : 'belum ada evidence'}
                             </span>
                         </p>
                         <div className="sm:col-span-2 xl:col-span-1">
@@ -255,10 +255,10 @@ function TaskRow({ task, today, doneAt, quick }: { task: Task; today: string; do
             </div>
             <p className={clsx('text-xs tabular-nums sm:text-right @2xl:text-left', late ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>
                 {doneAt ? (
-                    `Selesai ${shortDate(doneAt)}`
+                    `Done ${shortDate(doneAt)}`
                 ) : (
                     <>
-                        Tenggat {shortDate(task.due)}
+                        Deadline {shortDate(task.due)}
                         <span className="sm:block">
                             <span className="sm:hidden">, </span>
                             {dueIn(today, task.due).toLowerCase()}
@@ -278,9 +278,9 @@ type Row = Worker & { late: Task[]; blocked: Task[] };
 /** Saringan keadaan. Jumlahnya orang, bukan tugas. */
 const STATES = {
     semua: ['Semua', () => true],
-    lewat: ['Lewat tenggat', (p: Row) => p.late.length > 0],
-    terhambat: ['Terhambat', (p: Row) => p.blocked.length > 0],
-    beban: ['Kelebihan beban', (p: Row, overload: number) => p.active >= overload],
+    lewat: ['Overdue', (p: Row) => p.late.length > 0],
+    terhambat: ['Blocked', (p: Row) => p.blocked.length > 0],
+    beban: ['Overload', (p: Row, overload: number) => p.active >= overload],
 } as const;
 type State = keyof typeof STATES;
 
@@ -311,17 +311,17 @@ function Team({ people, overload, today }: { people: Worker[]; overload: number;
     const shown = found.filter((p) => STATES[state][1](p, overload)).sort((a, b) => b.late.length - a.late.length || b.blocked.length - a.blocked.length || b.active - a.active || a.name.localeCompare(b.name));
 
     return (
-        <Card title="Tugas tim" note={`${people.length} orang, kelebihan beban mulai ${overload} tugas aktif per minggu`} flush>
+        <Card title="Task tim" note={`${people.length} orang, overload mulai ${overload} task aktif per minggu`} flush>
             {people.length > SMALL_TEAM && (
                 <div className="space-y-3 px-5 pb-5 sm:px-6">
                     <div className="flex flex-wrap items-center gap-3">
                         <div className="relative w-full sm:w-72">
                             <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                            <input type="search" aria-label="Cari di tugas tim" placeholder="Cari orang, tugas, atau proyek" className="control pl-10!" value={search} onChange={(e) => setSearch(e.target.value)} />
+                            <input type="search" aria-label="Cari di task tim" placeholder="Cari orang, task, atau project" className="control pl-10!" value={search} onChange={(e) => setSearch(e.target.value)} />
                         </div>
                         {filter.control}
                     </div>
-                    <div role="group" aria-label="Saring orang menurut keadaan" className="flex flex-wrap gap-2">
+                    <div role="group" aria-label="Filter orang per status" className="flex flex-wrap gap-2">
                         {(Object.keys(STATES) as State[]).map((id) => {
                             const count = found.filter((p) => STATES[id][1](p, overload)).length;
                             return (
@@ -352,11 +352,11 @@ function Team({ people, overload, today }: { people: Worker[]; overload: number;
                 <div className="border-t border-border-faint">
                     {people.length ? (
                         <Empty icon={Search} title="Tidak ada yang cocok">
-                            Coba kata lain atau longgarkan saringannya.
+                            Coba keyword lain atau longgarkan filter.
                         </Empty>
                     ) : (
-                        <Empty icon={ListChecks} title="Tidak ada tugas yang terbuka">
-                            Tugas dari proyek yang sedang berjalan akan muncul di sini.
+                        <Empty icon={ListChecks} title="Tidak ada open task">
+                            Task dari project yang in progress akan muncul di sini.
                         </Empty>
                     )}
                 </div>
@@ -375,13 +375,13 @@ function PersonRow({ person: p, first, overload, today, open, onToggle }: { pers
             <Avatar name={p.name} />
             <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{p.name}</span>
-                {p.hidden > 0 && <span className="block text-sm font-normal text-caption-foreground">{p.hidden} tugas lagi di proyek lain</span>}
+                {p.hidden > 0 && <span className="block text-sm font-normal text-caption-foreground">{p.hidden} task lagi di project lain</span>}
             </span>
             {/* Di ponsel labelnya turun ke bawah nama. */}
             <span className="flex flex-wrap gap-1.5 max-lg:empty:hidden max-sm:order-last max-sm:basis-full max-sm:pl-12 sm:justify-end">
-                {p.late.length > 0 && <Badge tone="danger">{p.late.length} lewat tenggat</Badge>}
-                {p.blocked.length > 0 && <Badge tone="warning">{p.blocked.length} terhambat</Badge>}
-                {full && <Badge tone="danger">Kelebihan beban</Badge>}
+                {p.late.length > 0 && <Badge tone="danger">{p.late.length} overdue</Badge>}
+                {p.blocked.length > 0 && <Badge tone="warning">{p.blocked.length} blocked</Badge>}
+                {full && <Badge tone="danger">Overload</Badge>}
             </span>
             <span className="flex shrink-0 items-center gap-3 text-sm font-normal tabular-nums">
                 <span aria-hidden className="flex gap-[3px] max-sm:hidden">
@@ -401,7 +401,7 @@ function PersonRow({ person: p, first, overload, today, open, onToggle }: { pers
                     <button type="button" aria-expanded={open} onClick={() => onToggle(!open)} className={clsx(layout, 'transition-colors hover:bg-muted-hover focus-visible:-outline-offset-2')}>
                         {head}
                         <span className="flex shrink-0 items-center justify-end gap-1 text-sm font-medium text-caption-foreground tabular-nums lg:w-28">
-                            <span className="max-sm:sr-only">{open ? 'Ringkas' : `${rest} tugas${first.length ? ' lagi' : ''}`}</span>
+                            <span className="max-sm:sr-only">{open ? 'Collapse' : `${rest} task${first.length ? ' lagi' : ''}`}</span>
                             <ChevronDown aria-hidden className={clsx('size-4 transition-transform', open && 'rotate-180')} />
                         </span>
                     </button>

@@ -9,7 +9,7 @@ export function ProposeModal({ managers, units, onClose }: { managers: Person[];
     const form = useForm({ name: '', unit_id: '', manager_id: '' });
     const { data, setData, errors } = form;
     return (
-        <Modal title="Draf proyek baru" onClose={onClose}>
+        <Modal title="Draft project baru" onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -17,11 +17,11 @@ export function ProposeModal({ managers, units, onClose }: { managers: Person[];
                     form.post('/proyek', { onSuccess: onClose });
                 }}
             >
-                <p className="text-secondary-foreground">Buat drafnya dulu. Setelah itu undang tim, unggah PRD, periksa hasilnya, lalu ajukan.</p>
-                <Field label="Nama proyek" error={errors.name}>
+                <p className="text-secondary-foreground">Buat draft-nya dulu. Setelah itu invite tim, upload PRD, review hasilnya, lalu submit.</p>
+                <Field label="Nama project" error={errors.name}>
                     {(p) => <input {...p} required maxLength={255} value={data.name} onChange={(e) => setData('name', e.target.value)} />}
                 </Field>
-                <Field label="Unit pengguna" error={errors.unit_id} hint="Unit yang akan memakai hasilnya. Orang dari unit ini bisa melihat proyek setelah disetujui.">
+                <Field label="Unit user" error={errors.unit_id} hint="Unit yang akan memakai hasilnya. User dari unit ini bisa melihat project setelah di-approve.">
                     {(p) => (
                         <select {...p} required value={data.unit_id} onChange={(e) => setData('unit_id', e.target.value)}>
                             <option value="">Pilih unit</option>
@@ -35,10 +35,10 @@ export function ProposeModal({ managers, units, onClose }: { managers: Person[];
                     )}
                 </Field>
                 {decides && (
-                    <Field label="Manajer proyek" error={errors.manager_id}>
+                    <Field label="Project Manager" error={errors.manager_id}>
                         {(p) => (
                             <select {...p} required value={data.manager_id} onChange={(e) => setData('manager_id', e.target.value)}>
-                                <option value="">Pilih manajer</option>
+                                <option value="">Pilih PM</option>
                                 {managers.map((m) => (
                                     <option key={m.id} value={m.id}>
                                         {m.name}
@@ -49,7 +49,7 @@ export function ProposeModal({ managers, units, onClose }: { managers: Person[];
                     </Field>
                 )}
                 <FormActions onCancel={onClose} busy={form.processing}>
-                    Buat draf
+                    Buat draft
                 </FormActions>
             </form>
         </Modal>

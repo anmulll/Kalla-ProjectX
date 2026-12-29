@@ -30,16 +30,16 @@ class PasswordController extends Controller
             'current_password' => $forced ? 'exclude' : ['required', 'current_password'],
             'password' => ['required', 'string', 'max:72', 'confirmed', Password::min(8)->letters()->numbers(), function (string $key, mixed $value, Closure $fail) use ($user) {
                 if (is_string($value) && Hash::check($value, $user->password)) {
-                    $fail('Pakai kata sandi yang berbeda dari yang sekarang.');
+                    $fail('Pakai password yang berbeda dari password saat ini.');
                 }
             }],
         ]);
         DB::transaction(function () use ($user, $data) {
             $user->forceFill(['password' => $data['password'], 'must_change_password' => false])->save();
-            AccountLog::record($user, 'mengganti kata sandinya sendiri');
+            AccountLog::record($user, 'mengganti password-nya sendiri');
         });
         $request->session()->regenerate();
 
-        return ($forced ? redirect('/') : back())->with('message', 'Kata sandi baru disimpan. Perangkat lain dikeluarkan.');
+        return ($forced ? redirect('/') : back())->with('message', 'Password baru disimpan. Device lain di-logout.');
     }
 }

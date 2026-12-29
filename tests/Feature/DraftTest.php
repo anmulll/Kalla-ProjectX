@@ -57,7 +57,7 @@ class DraftTest extends TestCase
         $this->actingAs($head)->post('/persetujuan/'.Approval::latest('id')->first()->id, ['approve' => true])->assertSessionHasNoErrors();
 
         $this->assertSame([ProjectStatus::Persiapan, 8], [$project->refresh()->status, $project->tasks()->count()]);
-        $this->assertTrue(Notice::where('user_id', $developer->id)->where('title', 'like', 'Anda mendapat % tugas di %')->exists());
+        $this->assertTrue(Notice::where('user_id', $developer->id)->where('title', 'like', 'Anda mendapat % task di %')->exists());
     }
 
     private function draft(): Project

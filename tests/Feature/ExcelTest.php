@@ -74,15 +74,15 @@ class ExcelTest extends TestCase
 
         $to = $this->project(['name' => 'Gudang dua', 'manager_id' => $manager->id]);
         $to->members()->attach($member);
-        $this->post("/tugas/proyek/$to->id/impor/tugas", ['file' => $file])->assertSessionHasNoErrors()->assertSessionHas('message', '2 tugas diimpor.');
+        $this->post("/tugas/proyek/$to->id/impor/tugas", ['file' => $file])->assertSessionHasNoErrors()->assertSessionHas('message', '2 task di-import.');
         [$survey, $base] = $to->tasks()->orderBy('id')->get();
         // Urutannya mengikuti tanggal mulai, bukan urutan dibuatnya.
         $this->assertSame('Survei', $survey->title);
         $this->assertSame([$survey->id], $base->dependencies->pluck('id')->all());
         $this->assertSame([$member->id, TaskStatus::Belum, '2026-12-10'], [$base->assignee_id, $base->status, $base->start_date->toDateString()]);
-        $this->assertSame('2 tugas baru untuk Anda', Notice::where('user_id', $member->id)->where('project_id', $to->id)->sole()->title);
+        $this->assertSame('2 task baru untuk Anda', Notice::where('user_id', $member->id)->where('project_id', $to->id)->sole()->title);
 
-        $this->post("/tugas/proyek/$to->id/impor/tugas", ['file' => $file])->assertSessionHas('message', 'Tidak ada tugas baru. 2 dilewati karena sudah ada.');
+        $this->post("/tugas/proyek/$to->id/impor/tugas", ['file' => $file])->assertSessionHas('message', 'Tidak ada task baru. 2 di-skip karena sudah ada.');
         $this->assertSame(2, $to->tasks()->count());
     }
 
@@ -101,8 +101,8 @@ class ExcelTest extends TestCase
         )])->assertSessionHasErrors('file');
         $error = session('errors')->first('file');
         // Nomor barisnya sama dengan yang terlihat di Excel, termasuk baris kosong.
-        $this->assertStringContainsString('Baris 6: Siapa Dia belum masuk tim proyek ini.', $error);
-        $this->assertStringContainsString('Baris 7: Tenggat melewati tenggat proyek.', $error);
+        $this->assertStringContainsString('Baris 6: Siapa Dia belum masuk tim project ini.', $error);
+        $this->assertStringContainsString('Baris 7: Deadline melewati deadline project.', $error);
         $this->assertStringNotContainsString('Baris 4', $error);
         $this->assertSame(0, $project->tasks()->count());
     }
@@ -135,7 +135,7 @@ class ExcelTest extends TestCase
         $this->assertSame(1_750_000, $project->refresh()->spent);
 
         $this->post("/proyek/$project->id/impor/pengeluaran", ['file' => $this->file(self::EXPENSE, ['24/12/2026', 'Hiburan', '12,5', null])])->assertSessionHasErrors('file');
-        $this->assertStringContainsString('Tanggal pengeluaran tidak boleh setelah hari ini.', session('errors')->first('file'));
+        $this->assertStringContainsString('Tanggal expense tidak boleh setelah hari ini.', session('errors')->first('file'));
         $this->assertSame(2, $project->expenses()->count());
     }
 
@@ -156,11 +156,11 @@ class ExcelTest extends TestCase
         $project = $this->project();
         $url = "/tugas/proyek/$project->id/impor/tugas";
         $this->actingAs($project->manager)->post($url)->assertSessionHasErrors('file');
-        $this->post($url, ['file' => UploadedFile::fake()->createWithContent('data.xlsx', 'bukan excel')])->assertSessionHasErrors(['file' => 'Berkas ini tidak bisa dibaca. Buka di Excel, simpan ulang sebagai .xlsx, lalu coba lagi.']);
+        $this->post($url, ['file' => UploadedFile::fake()->createWithContent('data.xlsx', 'bukan excel')])->assertSessionHasErrors(['file' => 'File ini tidak bisa dibaca. Buka di Excel, save ulang sebagai .xlsx, lalu coba lagi.']);
         $this->post($url, ['file' => UploadedFile::fake()->createWithContent('data.csv', 'a,b')])->assertSessionHasErrors('file');
         $this->post($url, ['file' => $this->file(['Nama', 'Nilai'], ['A', 1])])->assertSessionHasErrors('file');
         $this->assertStringContainsString('Kolom Tahap, Judul tugas', session('errors')->first('file'));
-        $this->post($url, ['file' => $this->file(self::TASK)])->assertSessionHasErrors(['file' => 'Belum ada data di bawah judul kolomnya.']);
+        $this->post($url, ['file' => $this->file(self::TASK)])->assertSessionHasErrors(['file' => 'Belum ada data di bawah header kolomnya.']);
     }
 
     public function test_text_is_never_exported_as_a_formula(): void
@@ -185,7 +185,7 @@ class ExcelTest extends TestCase
     {
         $mine = $this->project(['name' => 'Milik saya']);
         $other = $this->project(['name' => 'Unit lain', 'unit_id' => $this->unit('Kalla Toyota')->id]);
-        $names = fn (string $url) => array_map(fn (array $cells) => $cells[0]->getValue(), array_slice($this->sheets($this->get($url))['Proyek'], 1));
+        $names = fn (string $url) => array_map(fn (array $cells) => $cells[0]->getValue(), array_slice($this->sheets($this->get($url))['Project'], 1));
         $this->actingAs($mine->manager);
         $this->assertSame(['Milik saya'], $names('/proyek/ekspor'));
         $this->assertSame([], $names("/proyek/ekspor?proyek=$other->id"));

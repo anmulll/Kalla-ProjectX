@@ -8,7 +8,7 @@ import { Badge, badgeTones, Button, Field, FormActions, Modal, taskStates } from
 /** Tugas yang masih menunggu tugas lain belum bisa dimulai atau diselesaikan. */
 export const waits = (task: Task, status: TaskStatus) => task.waitingFor.length > 0 && status !== task.status && (status === 'berjalan' || status === 'selesai');
 
-export const NEXT: Partial<Record<TaskStatus, [TaskStatus, string]>> = { belum: ['berjalan', 'Mulai'], berjalan: ['selesai', 'Selesaikan'], terhambat: ['berjalan', 'Lanjutkan'] };
+export const NEXT: Partial<Record<TaskStatus, [TaskStatus, string]>> = { belum: ['berjalan', 'Start'], berjalan: ['selesai', 'Mark done'], terhambat: ['berjalan', 'Resume'] };
 
 /** Status yang bisa diubah di tempat. "Terhambat" meminta alasan lebih dulu. quick: ditambah satu tombol untuk langkah berikutnya. */
 export function TaskStatusControl({ task, quick }: { task: Task; quick?: boolean }) {
@@ -50,7 +50,7 @@ export function TaskStatusPicker({ task }: { task: Task }) {
     const { change, busy, after } = useStatusChange(task);
     return (
         <>
-            <div role="group" aria-label="Ubah status" className="flex flex-wrap gap-2">
+            <div role="group" aria-label="Update status" className="flex flex-wrap gap-2">
                 {(Object.keys(taskStates) as TaskStatus[]).map((status) => {
                     const on = status === task.status;
                     const Icon = status === 'terhambat' ? TriangleAlert : Check;
@@ -108,7 +108,7 @@ export function useStatusChange(task: Task) {
 function BlockedModal({ url, task, onClose }: { url: string; task: Task; onClose: () => void }) {
     const form = useForm({ status: 'terhambat', blocked_reason: task.reason ?? '' });
     return (
-        <Modal title="Apa yang menghambat?" onClose={onClose}>
+        <Modal title="Apa blocker-nya?" onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -116,11 +116,11 @@ function BlockedModal({ url, task, onClose }: { url: string; task: Task; onClose
                     form.patch(url, { preserveScroll: true, onSuccess: onClose });
                 }}
             >
-                <Field label={`Alasan "${task.title}" terhambat`} error={form.errors.blocked_reason} hint="Tulis juga bantuan yang dibutuhkan. Bila lama belum teratasi, Kepala ICT ikut dikabari.">
+                <Field label={`Alasan "${task.title}" blocked`} error={form.errors.blocked_reason} hint="Tulis juga bantuan yang dibutuhkan. Bila lama belum solved, Kepala ICT ikut diberi notif.">
                     {(p) => <textarea {...p} rows={3} required maxLength={500} value={form.data.blocked_reason} onChange={(e) => form.setData('blocked_reason', e.target.value)} />}
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing}>
-                    {task.status === 'terhambat' ? 'Simpan alasan' : 'Tandai terhambat'}
+                    {task.status === 'terhambat' ? 'Simpan alasan' : 'Tandai blocked'}
                 </FormActions>
             </form>
         </Modal>
@@ -136,10 +136,10 @@ export function CheckButtons({ task }: { task: Task }) {
                 <Button
                     variant="primary"
                     disabled={busy}
-                    aria-label={`Terima ${task.title}`}
+                    aria-label={`Approve ${task.title}`}
                     onClick={() => router.post(`/tugas/${task.id}/terima`, {}, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) })}
                 >
-                    <Check /> Terima
+                    <Check /> Approve
                 </Button>
             )}
             {task.canSendBack && <SendBackButton task={task} />}
@@ -152,7 +152,7 @@ function SendBackButton({ task }: { task: Task }) {
     return (
         <>
             <Button variant="outline" onClick={() => setOpen(true)}>
-                <Undo2 /> Kembalikan
+                <Undo2 /> Minta revisi
             </Button>
             {open && <SendBackModal task={task} onClose={() => setOpen(false)} />}
         </>
@@ -162,7 +162,7 @@ function SendBackButton({ task }: { task: Task }) {
 function SendBackModal({ task, onClose }: { task: Task; onClose: () => void }) {
     const form = useForm({ reason: '' });
     return (
-        <Modal title={`Kembalikan ke ${task.assignee}?`} onClose={onClose}>
+        <Modal title={`Minta revisi ke ${task.assignee}?`} onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -170,12 +170,12 @@ function SendBackModal({ task, onClose }: { task: Task; onClose: () => void }) {
                     form.post(`/tugas/${task.id}/kembalikan`, { preserveScroll: true, onSuccess: onClose });
                 }}
             >
-                <p className="text-caption-foreground">"{task.title}" kembali berjalan. Tugas lain yang menunggunya ikut diberi tahu.</p>
-                <Field label="Apa yang masih kurang?" error={form.errors.reason} hint={`Dikirim ke ${task.assignee} dan tampil di tugasnya sampai selesai lagi.`}>
+                <p className="text-caption-foreground">"{task.title}" kembali in progress. Task lain yang menunggunya ikut diberi notif.</p>
+                <Field label="Apa yang masih kurang?" error={form.errors.reason} hint={`Dikirim ke ${task.assignee} dan tampil di task-nya sampai done lagi.`}>
                     {(p) => <textarea {...p} rows={3} required maxLength={500} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} />}
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing}>
-                    Kembalikan tugas
+                    Minta revisi
                 </FormActions>
             </form>
         </Modal>

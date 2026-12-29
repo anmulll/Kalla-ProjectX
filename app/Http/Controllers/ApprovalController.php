@@ -50,18 +50,18 @@ class ApprovalController extends Controller
                 ? ['nullable', 'date_format:Y-m-d', 'after:'.$project->end_date->toDateString(), 'after_or_equal:today', 'before:2100-01-01'] : 'exclude',
             'reason' => 'required|string|max:1000',
         ], [
-            'new_end_date.after' => 'Tenggat baru harus setelah tenggat sekarang.',
-            'new_end_date.after_or_equal' => 'Tenggat baru tidak boleh sudah lewat.',
-            'new_value.after' => 'Tenggat baru harus setelah tenggat sekarang.',
+            'new_end_date.after' => 'Deadline baru harus setelah deadline sekarang.',
+            'new_end_date.after_or_equal' => 'Deadline baru tidak boleh sudah lewat.',
+            'new_value.after' => 'Deadline baru harus setelah deadline sekarang.',
             'new_value.min' => $planned > $project->spent
-                ? 'Anggaran baru tidak boleh di bawah rinciannya, '.Present::rupiah($planned).'. Kurangi rinciannya lebih dulu.'
-                : 'Anggaran baru tidak boleh di bawah realisasi, '.Present::rupiah($project->spent).'.',
-            'new_value.not_in' => 'Anggaran baru sama dengan anggaran sekarang.',
+                ? 'Budget baru tidak boleh di bawah breakdown-nya, '.Present::rupiah($planned).'. Kurangi breakdown-nya lebih dulu.'
+                : 'Budget baru tidak boleh di bawah actual, '.Present::rupiah($project->spent).'.',
+            'new_value.not_in' => 'Budget baru sama dengan budget sekarang.',
         ]);
 
         Approval::submit($project, $request->user(), $type, $data['new_value'], $data['reason'], $data['new_end_date'] ?? null);
 
-        return back()->with('message', 'Pengajuan dikirim ke Kepala ICT.');
+        return back()->with('message', 'Request di-submit ke Kepala ICT.');
     }
 
     public function decide(Request $request, Approval $approval): RedirectResponse
@@ -73,7 +73,7 @@ class ApprovalController extends Controller
         ]);
         $approval->decide($request->user(), $request->boolean('approve'), $data['note'] ?? null);
 
-        return back()->with('message', $request->boolean('approve') ? 'Pengajuan disetujui.' : 'Pengajuan ditolak.');
+        return back()->with('message', $request->boolean('approve') ? 'Request di-approve.' : 'Request di-reject.');
     }
 
     public function withdraw(Request $request, Approval $approval): RedirectResponse
@@ -81,6 +81,6 @@ class ApprovalController extends Controller
         Gate::authorize('withdraw', $approval);
         $approval->withdraw($request->user());
 
-        return back()->with('message', 'Pengajuan ditarik.');
+        return back()->with('message', 'Request di-withdraw.');
     }
 }

@@ -100,6 +100,7 @@ class TaskController extends Controller
                 'id' => $l->id, 'type' => $l->type, 'status' => $l->status?->value, 'body' => $l->body,
                 'user' => $l->user->name, 'at' => $l->created_at->format('Y-m-d H:i'),
             ]),
+            'mentionable' => $project->mentionable()->map(Present::person(...)),
             'documents' => $task->documents()->with('adder')->latest('id')->get()->map(Present::document(...)),
             // Dokumen proyek yang masih bisa dikaitkan dengan tugas ini.
             'available' => $work ? $project->documents()->whereDoesntHave('tasks', fn ($q) => $q->whereKey($task->id))->orderBy('name')->get(['id', 'name']) : [],
@@ -130,13 +131,13 @@ class TaskController extends Controller
             $task = $project->tasks()->create($data + ['status' => TaskStatus::Belum]);
             $task->dependencies()->attach($before);
             $due = $task->due_date->translatedFormat('j M Y');
-            $project->log($request->user(), 'tugas', "menambahkan tugas $task->title", "Penanggung jawab {$task->assignee->name}, tenggat $due");
+            $project->log($request->user(), 'tugas', "menambahkan task $task->title", "PIC {$task->assignee->name}, deadline $due");
             if (! $project->isPlanning()) {
-                Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas baru: $task->title", "$project->name, tenggat $due", $task->url(), $project);
+                Notice::send([$task->assignee_id], $request->user(), 'tugas', "Task baru: $task->title", "$project->name, deadline $due", $task->url(), $project);
             }
         });
 
-        return back()->with('message', 'Tugas ditambahkan.');
+        return back()->with('message', 'Task ditambahkan.');
     }
 
     /** Untuk formulir Tugas baru yang dibuka dari halaman mana pun. */
@@ -157,7 +158,7 @@ class TaskController extends Controller
         Gate::authorize('manage', $task->project);
         $this->change($request, $task, $this->validated($request, $task->project, $task));
 
-        return back()->with('message', 'Tugas diperbarui.');
+        return back()->with('message', 'Task diperbarui.');
     }
 
     /** Jadwal yang digeser di linimasa. Aturannya sama dengan formulir. */
@@ -167,7 +168,7 @@ class TaskController extends Controller
         $old = ['start_date' => $task->start_date->toDateString(), 'due_date' => $task->due_date->toDateString()];
         $this->change($request, $task, $request->validate(Arr::only(Task::rules($task->project), ['start_date', 'due_date']), Task::MESSAGES));
 
-        return back()->with('message', 'Jadwal tugas digeser.')->with('undo', ['url' => $task->url().'/jadwal', 'data' => $old]);
+        return back()->with('message', 'Jadwal task digeser.')->with('undo', ['url' => $task->url().'/jadwal', 'data' => $old]);
     }
 
     private function change(Request $request, Task $task, array $data): void
@@ -176,7 +177,7 @@ class TaskController extends Controller
         $assignee = $task->assignee;
         // Riwayat tugas yang sudah selesai tidak boleh berubah.
         if ($task->status === TaskStatus::Selesai && $data['due_date'] !== $task->due_date->toDateString()) {
-            throw ValidationException::withMessages(['due_date' => 'Tenggat tugas yang sudah selesai tidak bisa diubah.']);
+            throw ValidationException::withMessages(['due_date' => 'Deadline task yang sudah done tidak bisa diubah.']);
         }
         // null berarti formulirnya tidak mengirim ketergantungan, jadi yang sudah ada tidak diubah.
         $before = Arr::pull($data, 'depends_on');
@@ -189,12 +190,12 @@ class TaskController extends Controller
         }
         $date = fn ($value) => $value->translatedFormat('j M Y');
         $changes = array_filter([
-            $task->isDirty('assignee_id') ? "Penanggung jawab $assignee->name menjadi ".User::find($task->assignee_id)->name : null,
+            $task->isDirty('assignee_id') ? "PIC $assignee->name menjadi ".User::find($task->assignee_id)->name : null,
             $task->isDirty('start_date') ? "Mulai {$date($task->getOriginal('start_date'))} menjadi {$date($task->start_date)}" : null,
-            $task->isDirty('due_date') ? "Tenggat {$date($task->getOriginal('due_date'))} menjadi {$date($task->due_date)}" : null,
-            $task->isDirty('hours') ? 'Perkiraan '.($task->hours ? "$task->hours jam" : 'dikosongkan') : null,
-            $task->isDirty('priority') ? 'Prioritas '.Task::PRIORITIES[$task->priority] : null,
-            $relinked ? ($before ? 'Menunggu '.Task::whereKey($before)->orderBy('due_date')->pluck('title')->implode(', ') : 'Tidak lagi menunggu tugas lain') : null,
+            $task->isDirty('due_date') ? "Deadline {$date($task->getOriginal('due_date'))} menjadi {$date($task->due_date)}" : null,
+            $task->isDirty('hours') ? 'Estimasi '.($task->hours ? "$task->hours jam" : 'dikosongkan') : null,
+            $task->isDirty('priority') ? 'Priority '.Task::PRIORITIES[$task->priority] : null,
+            $relinked ? ($before ? 'Menunggu '.Task::whereKey($before)->orderBy('due_date')->pluck('title')->implode(', ') : 'Tidak lagi menunggu task lain') : null,
         ]);
         DB::transaction(function () use ($project, $task, $assignee, $changes, $before, $request, $preparing) {
             $task->save();
@@ -203,18 +204,18 @@ class TaskController extends Controller
             }
             if ($changes) {
                 $task->log($request->user(), 'ubah', implode("\n", $changes));
-                $project->log($request->user(), 'tugas', "mengubah tugas $task->title", implode("\n", $changes));
+                $project->log($request->user(), 'tugas', "meng-edit task $task->title", implode("\n", $changes));
             }
             if ($preparing) {
                 return;
             }
             if ($task->wasChanged('assignee_id')) {
-                Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas baru: $task->title", "$project->name, tenggat {$task->due_date->translatedFormat('j M Y')}", $task->url(), $project);
+                Notice::send([$task->assignee_id], $request->user(), 'tugas', "Task baru: $task->title", "$project->name, deadline {$task->due_date->translatedFormat('j M Y')}", $task->url(), $project);
                 // Pengingat tenggat dan kabar lama tugas ini bukan urusannya lagi.
                 Notice::where('user_id', $assignee->id)->where('url', $task->url())->whereNull('read_at')->update(['read_at' => now()]);
-                Notice::send([$assignee->id], $request->user(), 'tugas', "Tugas dialihkan: $task->title", 'Sekarang dipegang '.User::find($task->assignee_id)->name, $task->url(), $project);
+                Notice::send([$assignee->id], $request->user(), 'tugas', "Task di-reassign: $task->title", 'Sekarang dipegang '.User::find($task->assignee_id)->name, $task->url(), $project);
             } elseif ($changes && $task->status !== TaskStatus::Selesai) {
-                Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas diubah: $task->title", implode("\n", $changes), $task->url(), $project);
+                Notice::send([$task->assignee_id], $request->user(), 'tugas', "Task diubah: $task->title", implode("\n", $changes), $task->url(), $project);
             }
         });
     }
@@ -225,20 +226,20 @@ class TaskController extends Controller
         Gate::authorize('manage', $project);
         // Setelah proyek berjalan, menghapusnya akan menyembunyikan keterlambatan atau menghilangkan bukti.
         if (! $project->isPlanning() && ($task->status === TaskStatus::Selesai || $task->planned_due_date->lt(today()) || $task->files()->exists())) {
-            throw ValidationException::withMessages(['task' => 'Tugas yang sudah selesai, sudah punya bukti, atau lewat tenggat rencananya tidak bisa dihapus.']);
+            throw ValidationException::withMessages(['task' => 'Task yang sudah done, sudah punya evidence, atau sudah overdue dari plan tidak bisa dihapus.']);
         }
         DB::transaction(function () use ($project, $task, $request) {
             Notice::where('url', $task->url())->delete();
             $task->delete();
-            $project->log($request->user(), 'tugas', "menghapus tugas $task->title");
+            $project->log($request->user(), 'tugas', "menghapus task $task->title");
             if (! $project->isPlanning()) {
-                Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas dihapus: $task->title", null, $project->tasksUrl(), $project);
+                Notice::send([$task->assignee_id], $request->user(), 'tugas', "Task dihapus: $task->title", null, $project->tasksUrl(), $project);
             }
         });
         Storage::deleteDirectory($task->fileFolder());
 
         // Bukan back(): bila dihapus dari halaman tugas itu sendiri, alamatnya sudah tidak ada.
-        return redirect($project->tasksUrl())->with('message', 'Tugas dihapus.');
+        return redirect($project->tasksUrl())->with('message', 'Task dihapus.');
     }
 
     /** undo: mengurungkan perubahan yang baru disimpan, jadi alasan pengembalian yang lama tetap berlaku. */
@@ -256,7 +257,7 @@ class TaskController extends Controller
         $waits = fn (TaskStatus $status) => in_array($status, [TaskStatus::Berjalan, TaskStatus::Selesai], true) && $task->waitingFor()->isNotEmpty();
         $to = TaskStatus::from($data['status']);
         if ($to !== $from && $waits($to)) {
-            throw ValidationException::withMessages(['status' => 'Tugas ini masih menunggu '.$task->waitingFor()->implode(', ').'.']);
+            throw ValidationException::withMessages(['status' => 'Task ini masih menunggu '.$task->waitingFor()->implode(', ').'.']);
         }
         $task->fill(['status' => $to, 'blocked_reason' => $to === TaskStatus::Terhambat ? $data['blocked_reason'] : null]);
         if (! $task->isDirty()) {
@@ -276,9 +277,9 @@ class TaskController extends Controller
                 $task->closeEscalation();
             }
             if ($reopened) {
-                $task->project->log($by, 'tugas', "membuka lagi tugas $task->title");
+                $task->project->log($by, 'tugas', "membuka lagi task $task->title");
                 // Manajer yang belum membaca kabar selesainya tidak perlu tahu bahwa tugas ini dibuka lagi.
-                Notice::send([$task->assignee_id, ...($withdrawn ? [] : [$task->project->manager_id])], $by, 'tugas', "Tugas dibuka lagi: $task->title", "Oleh $by->name", $task->url(), $task->project);
+                Notice::send([$task->assignee_id, ...($withdrawn ? [] : [$task->project->manager_id])], $by, 'tugas', "Task dibuka lagi: $task->title", "Oleh $by->name", $task->url(), $task->project);
                 $task->hold($by);
             } elseif ($by->id !== $task->assignee_id) {
                 $task->tellAssignee($by, $undo);
@@ -287,13 +288,13 @@ class TaskController extends Controller
             if ($to === TaskStatus::Selesai) {
                 Notice::where('url', $task->url())->where('kind', 'tenggat')->whereNull('read_at')->update(['read_at' => now()]);
                 $proof = $task->files()->count();
-                Notice::send([$task->project->manager_id], $by, 'tugas', "Tugas selesai: $task->title", "$by->name, ".($proof ? "$proof bukti" : 'belum ada bukti'), $task->url(), $task->project);
+                Notice::send([$task->project->manager_id], $by, 'tugas', "Task done: $task->title", "$by->name, ".($proof ? "$proof evidence" : 'belum ada evidence'), $task->url(), $task->project);
                 $task->release($by);
             } elseif ($from === TaskStatus::Terhambat && $to !== $from) {
-                Notice::send([$task->project->manager_id], $by, 'tugas', "Tidak lagi terhambat: $task->title", "Diperbarui $by->name", $task->url(), $task->project);
+                Notice::send([$task->project->manager_id], $by, 'tugas', "Tidak lagi blocked: $task->title", "Diperbarui $by->name", $task->url(), $task->project);
             }
         });
-        $response = back()->with('message', $undo ? 'Perubahan diurungkan.' : ($to === TaskStatus::Selesai ? 'Tugas selesai.' : 'Status tugas diperbarui.'));
+        $response = back()->with('message', $undo ? 'Perubahan di-undo.' : ($to === TaskStatus::Selesai ? 'Task done.' : 'Status task diperbarui.'));
 
         // Selesai tanpa bukti tidak ditahan, hanya ditawari mengunggahnya.
         if (! $undo && $to === TaskStatus::Selesai && $by->id === $task->assignee_id && ! $task->files()->exists()) {
@@ -313,7 +314,7 @@ class TaskController extends Controller
             $task->withdrawStatusNotices();
         });
 
-        return back()->with('message', 'Hasil tugas diterima.');
+        return back()->with('message', 'Hasil task di-approve.');
     }
 
     /** Hasil kerja yang belum cukup dikembalikan kepada penanggung jawabnya, dengan alasan. */
@@ -326,13 +327,13 @@ class TaskController extends Controller
         DB::transaction(function () use ($project, $task, $data, $by) {
             $task->update(['status' => TaskStatus::Berjalan, 'returned_reason' => $data['reason']]);
             $task->log($by, 'kembali', $data['reason'], TaskStatus::Berjalan);
-            $project->log($by, 'tugas', "mengembalikan tugas $task->title", $data['reason']);
+            $project->log($by, 'tugas', "meminta revisi task $task->title", $data['reason']);
             $task->withdrawStatusNotices();
-            Notice::send([$task->assignee_id], $by, 'tugas', "Tugas dikembalikan: $task->title", $data['reason'], $task->url(), $project);
+            Notice::send([$task->assignee_id], $by, 'tugas', "Task perlu revisi: $task->title", $data['reason'], $task->url(), $project);
             $task->hold($by);
         });
 
-        return back()->with('message', "Tugas dikembalikan kepada {$task->assignee->name}.");
+        return back()->with('message', "Task dikembalikan ke {$task->assignee->name} untuk revisi.");
     }
 
     /** task: tugas yang diubah, null untuk tugas baru. */
@@ -341,7 +342,7 @@ class TaskController extends Controller
         $data = $request->validate(Task::rules($project), Task::MESSAGES);
         // Ketergantungan yang berputar ditolak, karena tidak ada tugas yang bisa dimulai lebih dulu.
         if ($task?->loops($data['depends_on'] ?? [])) {
-            throw ValidationException::withMessages(['depends_on' => 'Tugas yang dipilih sudah menunggu tugas ini, langsung atau lewat tugas lain.']);
+            throw ValidationException::withMessages(['depends_on' => 'Task yang dipilih sudah menunggu task ini, langsung atau lewat task lain.']);
         }
 
         return $data;

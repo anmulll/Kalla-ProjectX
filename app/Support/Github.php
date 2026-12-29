@@ -35,14 +35,14 @@ class Github
             $keep = now()->addMinutes(10);
         } catch (RequestException $e) {
             $data = ['error' => match ($e->response->status()) {
-                404 => 'Repo tidak ditemukan, atau token tidak diberi akses ke repo ini.',
-                401 => 'Token GitHub tidak berlaku.',
-                403, 429 => 'Batas permintaan GitHub habis. Coba lagi beberapa saat.',
-                default => 'GitHub sedang tidak bisa dihubungi.',
+                404 => 'Repo tidak ditemukan, atau token tidak punya akses ke repo ini.',
+                401 => 'Token GitHub tidak valid.',
+                403, 429 => 'Rate limit GitHub habis. Coba lagi beberapa saat.',
+                default => 'GitHub sedang tidak bisa diakses.',
             }];
             $keep = now()->addMinute();
         } catch (ConnectionException) {
-            $data = ['error' => 'GitHub sedang tidak bisa dihubungi.'];
+            $data = ['error' => 'GitHub sedang tidak bisa diakses.'];
             $keep = now()->addMinute();
         }
         Cache::put("github:$repo", $data, $keep);

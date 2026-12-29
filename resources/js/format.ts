@@ -24,7 +24,7 @@ export const dateTime = (value: string) => `${date(value)}, ${time(value)}`;
 /** Lewat 8 hari, Hari ini, Besok, atau 10 hari lagi. */
 export const dueIn = (today: string, due: string) => {
     const days = daysBetween(today, due);
-    return days < 0 ? `Lewat ${-days} hari` : days === 0 ? 'Hari ini' : days === 1 ? 'Besok' : `${days} hari lagi`;
+    return days < 0 ? `Overdue ${-days} hari` : days === 0 ? 'Hari ini' : days === 1 ? 'Besok' : `${days} hari lagi`;
 };
 
 const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });

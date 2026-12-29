@@ -40,7 +40,7 @@ export function WeekCard({ people, days, title = 'Lima hari kerja ke depan', cla
                             <Tip title={longDate(day)} className="left-1/2">
                                 <span>
                                     {hours(value)} dari {hours(limit)}
-                                    {value > limit && `, lebih ${hours(value - limit)}`}
+                                    {value > limit && `, over ${hours(value - limit)}`}
                                 </span>
                             </Tip>
                             <span className="sr-only">
@@ -62,12 +62,12 @@ export function WeekCard({ people, days, title = 'Lima hari kerja ke depan', cla
             {/* Jumlah tim bisa terlihat longgar padahal satu orang penuh. */}
             {people.length > 1 && over.length > 0 && (
                 <Link href="/tim" className="mt-3 w-fit text-xs font-semibold text-destructive-text underline-offset-4 hover:underline">
-                    {over.map((p) => p.name).join(', ')} melebihi jam kerja
+                    {over.map((p) => p.name).join(', ')} over capacity
                 </Link>
             )}
             <p className="mt-auto pt-3 text-xs text-caption-foreground">
-                {capacity > 0 && `${Math.round((booked / capacity) * 100)}% jam kerja terpakai, garis putus adalah batasnya.`}
-                {unestimated > 0 && ` ${unestimated} tugas belum punya perkiraan jam.`}
+                {capacity > 0 && `${Math.round((booked / capacity) * 100)}% kapasitas terpakai, garis putus adalah batasnya.`}
+                {unestimated > 0 && ` ${unestimated} task belum punya estimasi jam.`}
             </p>
         </section>
     );
@@ -75,11 +75,11 @@ export function WeekCard({ people, days, title = 'Lima hari kerja ke depan', cla
 
 /** Warna petak menurut bagian jam kerja yang terpakai. Angkanya selalu tertulis di petak. */
 const LEVELS = [
-    { upTo: 0, label: 'Kosong', fill: 'bg-track text-caption-foreground' },
+    { upTo: 0, label: 'Kosong', fill: 'bg-secondary text-caption-foreground' },
     { upTo: 0.5, label: 'Sampai 50%', fill: 'bg-linear-to-b from-primary/30 to-primary/10 text-foreground' },
     { upTo: 0.85, label: 'Sampai 85%', fill: 'bg-linear-to-b from-primary/60 to-primary/30 text-foreground' },
-    { upTo: 1, label: 'Penuh', fill: 'bg-linear-to-b from-primary to-primary/85 text-primary-foreground shadow-[0_0_10px_-2px] shadow-primary/70' },
-    { upTo: Infinity, label: 'Melebihi jam kerja', fill: 'bg-linear-to-b from-destructive to-destructive/85 text-primary-foreground shadow-[0_0_10px_-2px] shadow-destructive/70' },
+    { upTo: 1, label: 'Full', fill: 'bg-linear-to-b from-primary to-primary/85 text-primary-foreground shadow-[0_0_10px_-2px] shadow-primary/70' },
+    { upTo: Infinity, label: 'Over capacity', fill: 'bg-linear-to-b from-destructive to-destructive/85 text-primary-foreground shadow-[0_0_10px_-2px] shadow-destructive/70' },
 ];
 const level = (part: number) => LEVELS.find((l) => part <= l.upTo)!;
 
@@ -89,7 +89,7 @@ export function HeatMap({ people, days }: { people: Load[]; days: string[] }) {
     const person = people.find((p) => p.id === picked?.id);
     const at = picked ? days.indexOf(picked.day) : -1;
     return (
-        <Card title="Peta beban" note="jam per hari kerja, klik petak untuk melihat tugasnya">
+        <Card title="Heatmap workload" note="jam per hari kerja, klik cell untuk melihat task-nya">
             <div className="relative overflow-x-auto pb-1">
                 <table className="w-full min-w-[46rem] table-fixed border-separate border-spacing-1 text-xs tabular-nums">
                     <thead>
@@ -133,7 +133,7 @@ export function HeatMap({ people, days }: { people: Load[]; days: string[] }) {
                     </tbody>
                 </table>
             </div>
-            <ul aria-label="Keterangan warna" className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-caption-foreground">
+            <ul aria-label="Legend" className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-caption-foreground">
                 {LEVELS.map((l) => (
                     <li key={l.label} className="inline-flex items-center gap-1.5">
                         <span aria-hidden className={clsx('size-3 rounded-sm', l.fill)} />
@@ -150,7 +150,7 @@ function DayTasks({ person: p, day, booked }: { person: Load; day: string; booke
     const list = p.tasks.filter((t) => t.load[day]).sort((a, b) => b.load[day] - a.load[day]);
     const rest = booked - sum(list.map((t) => t.load[day]));
     return (
-        <section aria-label={`Tugas ${p.name}`} className="mt-4 border-t pt-4">
+        <section aria-label={`Task ${p.name}`} className="mt-4 border-t pt-4">
             <h3 className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
                 <Avatar name={p.name} />
                 {p.name}
@@ -164,15 +164,15 @@ function DayTasks({ person: p, day, booked }: { person: Load; day: string; booke
                         <div className="min-w-0">
                             <TaskLink task={t} />
                             <p className="text-xs text-caption-foreground">
-                                {t.project}, tenggat {date(t.due)}
+                                {t.project}, deadline {date(t.due)}
                             </p>
                         </div>
                         <span className="shrink-0 font-semibold tabular-nums">{hours(t.load[day])}</span>
                     </li>
                 ))}
                 {/* Pembulatan per tugas bisa menyisakan sepersekian jam. */}
-                {rest > 0.3 && <li className="border-t border-border-faint py-2 text-caption-foreground first:border-t-0">{hours(rest)} di proyek lain yang tidak Anda ikuti</li>}
-                {!list.length && rest <= 0.3 && <li className="py-2 text-caption-foreground">Tidak ada jam tugas di hari ini.</li>}
+                {rest > 0.3 && <li className="border-t border-border-faint py-2 text-caption-foreground first:border-t-0">{hours(rest)} di project lain yang tidak Anda ikuti</li>}
+                {!list.length && rest <= 0.3 && <li className="py-2 text-caption-foreground">Tidak ada jam task di hari ini.</li>}
             </ul>
         </section>
     );

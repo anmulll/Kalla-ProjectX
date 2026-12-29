@@ -12,10 +12,10 @@ import { Avatar, Badge, Button, buttonClass, morph, Pill, taskStates } from './u
 type BoardTask = Task & { at?: string };
 
 const EMPTY: Record<TaskStatus, string> = {
-    belum: 'Tidak ada tugas yang belum mulai.',
-    berjalan: 'Tidak ada tugas yang sedang dikerjakan.',
-    terhambat: 'Tidak ada tugas yang terhambat.',
-    selesai: 'Tugas yang selesai seminggu terakhir tampil di sini.',
+    belum: 'Tidak ada task To Do.',
+    berjalan: 'Tidak ada task yang In Progress.',
+    terhambat: 'Tidak ada task yang Blocked.',
+    selesai: 'Task yang done seminggu terakhir tampil di sini.',
 };
 
 /** Papan kanban: satu kolom per status. Kartu digeser, atau statusnya dipilih di kartu (ponsel dan keyboard). */
@@ -41,27 +41,27 @@ export function TaskBoard({ tasks, done }: { tasks: Task[]; done: (Task & { at: 
     return (
         <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
-                <select aria-label="Saring proyek" className="control w-full! sm:w-64!" value={project} onChange={(e) => morph(() => setProject(Number(e.target.value)))}>
-                    <option value={0}>Semua proyek</option>
+                <select aria-label="Filter project" className="control w-full! sm:w-64!" value={project} onChange={(e) => morph(() => setProject(Number(e.target.value)))}>
+                    <option value={0}>Semua project</option>
                     {projects.map(([id, name]) => (
                         <option key={id} value={id}>
                             {name}
                         </option>
                     ))}
                 </select>
-                <select aria-label="Saring orang" className="control w-full! sm:w-56!" value={person} onChange={(e) => morph(() => setPerson(Number(e.target.value)))}>
+                <select aria-label="Filter orang" className="control w-full! sm:w-56!" value={person} onChange={(e) => morph(() => setPerson(Number(e.target.value)))}>
                     <option value={0}>Semua orang</option>
                     {people.map(([id, name]) => (
                         <option key={id} value={id}>
-                            {id === user!.id ? 'Tugas saya' : name}
+                            {id === user!.id ? 'My task' : name}
                         </option>
                     ))}
                 </select>
                 <Pill on={lateOnly} count={late.length} disabled={!late.length && !lateOnly} onClick={() => morph(() => setLateOnly(!lateOnly))}>
-                    Lewat tenggat
+                    Overdue
                 </Pill>
                 <Pill on={urgentOnly} count={urgent.length} disabled={!urgent.length && !urgentOnly} onClick={() => morph(() => setUrgentOnly(!urgentOnly))}>
-                    Prioritas tinggi
+                    High priority
                 </Pill>
             </div>
             {move && <Move key={move.key} task={move.task} to={move.to} />}
@@ -72,7 +72,7 @@ export function TaskBoard({ tasks, done }: { tasks: Task[]; done: (Task & { at: 
                         <section
                             key={status}
                             aria-label={taskStates[status].label}
-                            className={clsx('min-h-48 rounded-xl border p-2 transition-colors', over === status ? 'border-primary-soft-border bg-primary-soft' : 'border-transparent bg-secondary')}
+                            className={clsx('flex max-h-[75dvh] min-h-48 flex-col rounded-xl border p-2 transition-colors', over === status ? 'border-primary-soft-border bg-primary-soft' : 'border-transparent bg-secondary')}
                             onDragOver={(e) => {
                                 if (!dragged || dragged.status === status) return;
                                 e.preventDefault();
@@ -89,7 +89,8 @@ export function TaskBoard({ tasks, done }: { tasks: Task[]; done: (Task & { at: 
                                 <Badge tone={taskStates[status].tone}>{taskStates[status].label}</Badge>
                                 <span className="pr-1 text-xs font-semibold text-caption-foreground tabular-nums">{list.length}</span>
                             </h2>
-                            <ul className="space-y-2">
+                            {/* Kolomnya digulir sendiri, jadi nama status tetap terlihat. Jarak dalamnya memberi ruang untuk garis fokus dan bayangan kartu. */}
+                            <ul className="-m-0.5 min-h-0 space-y-2 overflow-y-auto p-0.5 [scrollbar-width:thin]">
                                 {list.map((t) => (
                                     <BoardCard
                                         key={t.id}
@@ -156,13 +157,13 @@ function BoardCard({ task: t, onDrag }: { task: BoardTask; onDrag: (on: boolean)
                 <p className="min-w-0 flex-1 text-xs">
                     <span className="block truncate font-medium">{t.assignee}</span>
                     <span className={clsx('block tabular-nums', late ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>
-                        {t.at ? `Selesai ${shortDate(t.at)}` : late ? `Lewat ${daysBetween(t.due, today)} hari` : `Tenggat ${shortDate(t.due)}`}
+                        {t.at ? `Done ${shortDate(t.at)}` : late ? `Overdue ${daysBetween(t.due, today)} hari` : `Deadline ${shortDate(t.due)}`}
                     </span>
                 </p>
                 {t.canUpdate && !check && (
                     // Pilihan bawaan di atas ikon, supaya tetap bisa dipakai dengan sentuhan, keyboard, dan pembaca layar.
                     <span className="relative shrink-0" title="Pindahkan">
-                        <select aria-label={`Pindahkan ${t.title}`} disabled={busy} className="control peer absolute inset-0 opacity-0" value={t.status} onChange={(e) => change(e.target.value as TaskStatus)}>
+                        <select aria-label={`Pindahkan ${t.title}`} disabled={busy} className="control peer absolute inset-0 overflow-hidden opacity-0" value={t.status} onChange={(e) => change(e.target.value as TaskStatus)}>
                             {Object.entries(taskStates).map(([key, { label }]) => (
                                 <option key={key} value={key} disabled={waits(t, key as TaskStatus)}>
                                     {label}

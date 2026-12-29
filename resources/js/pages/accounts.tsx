@@ -27,14 +27,14 @@ type Issued = { name: string; email: string; password: string };
 
 const GROUPS = {
     aktif: ['Aktif', (p: Person) => p.active],
-    pengelola: ['Pengelola akun', (p: Person) => p.active && p.manages],
-    sementara: ['Belum membuat kata sandi', (p: Person) => p.active && p.temporary],
+    pengelola: ['Admin akun', (p: Person) => p.active && p.manages],
+    sementara: ['Belum set password', (p: Person) => p.active && p.temporary],
     nonaktif: ['Nonaktif', (p: Person) => !p.active],
 } as const;
 type Group = keyof typeof GROUPS;
 
 const heldList = ({ projects, tasks, risks }: Person['held'], named = false) =>
-    [projects.length && (named ? `proyek ${projects.join(', ')}` : `${projects.length} proyek`), tasks && `${tasks} tugas`, risks && `${risks} risiko`].filter(Boolean).join(', ');
+    [projects.length && (named ? `project ${projects.join(', ')}` : `${projects.length} project`), tasks && `${tasks} task`, risks && `${risks} risk`].filter(Boolean).join(', ');
 
 export default function Accounts({ people, units, roles }: { people: Person[]; units: Unit[]; roles: Role[] }) {
     const [group, setGroup] = useRemember<Group>('aktif', 'kelompok');
@@ -62,7 +62,7 @@ export default function Accounts({ people, units, roles }: { people: Person[]; u
                 actions={
                     <>
                         <LinkButton href="/akun/riwayat">
-                            <History /> Riwayat
+                            <History /> History
                         </LinkButton>
                         <LinkButton href="/akun/unit">
                             <Building2 /> Kelola unit
@@ -73,7 +73,7 @@ export default function Accounts({ people, units, roles }: { people: Person[]; u
                     </>
                 }
             >
-                Siapa yang bisa masuk, perannya, dan unitnya
+                Siapa yang bisa login, role-nya, dan unitnya
             </PageHeader>
 
             <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -82,8 +82,8 @@ export default function Accounts({ people, units, roles }: { people: Person[]; u
                     <input type="search" aria-label="Cari akun" placeholder="Cari nama atau email" className="control pl-10!" value={search} onChange={(e) => setSearch(e.target.value)} />
                 </div>
                 {filter.control}
-                <select aria-label="Saring menurut peran" className="control w-48! max-w-full" value={role} onChange={(e) => setRole(e.target.value)}>
-                    <option value="">Semua peran</option>
+                <select aria-label="Filter per role" className="control w-48! max-w-full" value={role} onChange={(e) => setRole(e.target.value)}>
+                    <option value="">Semua role</option>
                     {roles.map((r) => (
                         <option key={r.value} value={r.value}>
                             {r.label}
@@ -91,7 +91,7 @@ export default function Accounts({ people, units, roles }: { people: Person[]; u
                     ))}
                 </select>
             </div>
-            <div role="group" aria-label="Saring menurut keadaan" className="mb-5 flex flex-wrap gap-2">
+            <div role="group" aria-label="Filter per status" className="mb-5 flex flex-wrap gap-2">
                 {(Object.keys(GROUPS) as Group[]).map((id) => {
                     const count = found.filter(GROUPS[id][1]).length;
                     return (
@@ -120,16 +120,16 @@ export default function Accounts({ people, units, roles }: { people: Person[]; u
                                 <div className="col-span-2 min-w-0 max-lg:order-1 lg:col-span-1">
                                     <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                                         {p.roleLabel}
-                                        {p.manages && <Badge tone="info">Pengelola akun</Badge>}
+                                        {p.manages && <Badge tone="info">Admin akun</Badge>}
                                         {!p.active && <Badge>Nonaktif</Badge>}
                                     </p>
                                     <p className="text-xs text-caption-foreground">{p.unit ?? 'Departemen ICT'}</p>
                                 </div>
                                 <p className={clsx('col-span-2 text-xs tabular-nums max-lg:order-1 lg:col-span-1', heldList(p.held) ? 'text-secondary-foreground' : 'text-caption-foreground')}>
-                                    {heldList(p.held) || 'Tidak memegang pekerjaan'}
-                                    {p.active && p.temporary && <span className="block text-caption-foreground">Belum membuat kata sandi sendiri</span>}
+                                    {heldList(p.held) || 'Tidak memegang task'}
+                                    {p.active && p.temporary && <span className="block text-caption-foreground">Belum set password sendiri</span>}
                                 </p>
-                                <Button variant="ghost" icon aria-label={`Ubah ${p.name}`} title="Ubah" onClick={() => setEditing(p.id)}>
+                                <Button variant="ghost" icon aria-label={`Edit ${p.name}`} title="Edit" onClick={() => setEditing(p.id)}>
                                     <Pencil />
                                 </Button>
                             </li>
@@ -148,11 +148,11 @@ export default function Accounts({ people, units, roles }: { people: Person[]; u
                                     filter.clear();
                                 }}
                             >
-                                Hapus saringan
+                                Reset filter
                             </Button>
                         }
                     >
-                        Coba nama, unit, atau peran lain.
+                        Coba nama, unit, atau role lain.
                     </Empty>
                 )}
             </Card>
@@ -177,7 +177,7 @@ function AccountModal({ person, units, roles, onIssued, onClose }: ModalProps) {
     const needsUnit = roles.find((r) => r.value === data.role)?.needsUnit;
     const sectors = [...new Set(units.map((u) => u.sector))].sort();
     return (
-        <Modal title={person ? `Ubah akun ${person.name}` : 'Tambah akun'} onClose={onClose}>
+        <Modal title={person ? `Edit akun ${person.name}` : 'Tambah akun'} onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -190,17 +190,17 @@ function AccountModal({ person, units, roles, onIssued, onClose }: ModalProps) {
                 <Field label="Nama" error={errors.name}>
                     {(p) => <input {...p} required maxLength={100} autoComplete="off" value={data.name} onChange={(e) => setData('name', e.target.value)} />}
                 </Field>
-                <Field label="Email" error={errors.email} hint="Dipakai untuk masuk.">
+                <Field label="Email" error={errors.email} hint="Dipakai untuk login.">
                     {(p) => <input {...p} type="email" required maxLength={255} autoComplete="off" value={data.email} onChange={(e) => setData('email', e.target.value)} />}
                 </Field>
                 {self ? (
-                    <p className="text-xs text-caption-foreground">Peran, unit, dan izin Anda hanya bisa diubah pengelola akun lain. Untuk kata sandi, tekan nama Anda di menu samping.</p>
+                    <p className="text-xs text-caption-foreground">Role, unit, dan permission Anda hanya bisa di-edit admin akun lain. Untuk password, klik nama Anda di menu samping.</p>
                 ) : (
                     <>
-                        <Field label="Peran" error={errors.role} hint={held && `Masih memegang ${held}. Alihkan dulu sebelum mengganti peran.`}>
+                        <Field label="Role" error={errors.role} hint={held && `Masih memegang ${held}. Reassign dulu sebelum mengganti role.`}>
                             {(p) => (
                                 <select {...p} required disabled={!!held} value={data.role} onChange={(e) => setData('role', e.target.value)}>
-                                    <option value="">Pilih peran</option>
+                                    <option value="">Pilih role</option>
                                     {roles.map((r) => (
                                         <option key={r.value} value={r.value}>
                                             {r.label}
@@ -210,7 +210,7 @@ function AccountModal({ person, units, roles, onIssued, onClose }: ModalProps) {
                             )}
                         </Field>
                         {needsUnit && (
-                            <Field label="Unit" error={errors.unit_id} hint="Orang ini melihat proyek untuk unitnya dan proyek untuk semua unit.">
+                            <Field label="Unit" error={errors.unit_id} hint="User ini melihat project untuk unitnya dan project untuk semua unit.">
                                 {(p) => (
                                     <select {...p} required value={data.unit_id} onChange={(e) => setData('unit_id', e.target.value)}>
                                         <option value="">Pilih unit</option>
@@ -232,8 +232,8 @@ function AccountModal({ person, units, roles, onIssued, onClose }: ModalProps) {
                         <label className="flex cursor-pointer items-start gap-2.5">
                             <input type="checkbox" className="checkbox mt-0.5" checked={data.manages_accounts} onChange={(e) => setData('manages_accounts', e.target.checked)} />
                             <span>
-                                <span className="font-medium">Pengelola akun</span>
-                                <span className="block text-xs text-caption-foreground">Bisa menambah dan mengubah semua akun dan unit, termasuk membuat kata sandi sementara untuk Kepala ICT.</span>
+                                <span className="font-medium">Admin akun</span>
+                                <span className="block text-xs text-caption-foreground">Bisa menambah dan meng-edit semua akun dan unit, termasuk generate password sementara untuk Kepala ICT.</span>
                             </span>
                         </label>
                     </>
@@ -248,7 +248,7 @@ function AccountModal({ person, units, roles, onIssued, onClose }: ModalProps) {
                 </FormActions>
             </form>
             {person && !self && (
-                <div className="mt-5 flex flex-wrap items-center gap-2 border-t pt-4">
+                <div className="flex flex-wrap items-center gap-2 border-t pt-4">
                     {person.active ? (
                         <>
                             <TemporaryPassword person={person} onIssued={onIssued} />
@@ -258,16 +258,16 @@ function AccountModal({ person, units, roles, onIssued, onClose }: ModalProps) {
                                 errorKey="account"
                                 disabled={!!held}
                                 title="Nonaktifkan akun?"
-                                body={`${person.name} langsung keluar dan tidak bisa masuk lagi. Namanya tetap ada di riwayat, dan akunnya bisa diaktifkan lagi.`}
+                                body={`${person.name} langsung ter-logout dan tidak bisa login lagi. Namanya tetap ada di history, dan akunnya bisa diaktifkan lagi.`}
                                 confirm="Nonaktifkan"
                             >
                                 <UserRoundX /> Nonaktifkan
                             </ConfirmButton>
-                            {held && <p className="w-full text-xs text-caption-foreground">Akun bisa dinonaktifkan setelah pekerjaannya dialihkan.</p>}
+                            {held && <p className="w-full text-xs text-caption-foreground">Akun bisa dinonaktifkan setelah task-nya di-reassign.</p>}
                         </>
                     ) : (
                         <>
-                            <p className="flex-1 text-xs text-caption-foreground">Akun ini nonaktif dan tidak bisa masuk.</p>
+                            <p className="flex-1 text-xs text-caption-foreground">Akun ini nonaktif dan tidak bisa login.</p>
                             <Button onClick={() => router.post(`/akun/${person.id}/aktif`, {}, { preserveScroll: true, onSuccess: onClose })}>
                                 <UserRoundCheck /> Aktifkan lagi
                             </Button>
@@ -285,15 +285,15 @@ function TemporaryPassword({ person, onIssued }: { person: Person; onIssued: (is
     return (
         <>
             <Button onClick={() => setOpen(true)}>
-                <KeyRound /> Kata sandi sementara
+                <KeyRound /> Password sementara
             </Button>
             {open && (
-                <Modal title="Buat kata sandi sementara?" onClose={() => setOpen(false)}>
-                    <p className="mb-4 text-caption-foreground">Kata sandi {person.name} yang sekarang tidak berlaku lagi, dan semua perangkatnya keluar.</p>
+                <Modal title="Generate password sementara?" onClose={() => setOpen(false)}>
+                    <p className="mb-4 text-caption-foreground">Password {person.name} yang sekarang tidak berlaku lagi, dan semua device-nya ter-logout.</p>
                     <div className="flex justify-end gap-2">
                         <Button onClick={() => setOpen(false)}>Batal</Button>
                         <Button variant="primary" disabled={request.processing} onClick={() => request.post(`/akun/${person.id}/sandi`, { onSuccess: onIssued }).catch(() => router.reload())}>
-                            Buat kata sandi
+                            Generate password
                         </Button>
                     </div>
                 </Modal>
@@ -305,19 +305,19 @@ function TemporaryPassword({ person, onIssued }: { person: Person; onIssued: (is
 function IssuedModal({ issued, onClose }: { issued: Issued; onClose: () => void }) {
     const [copied, setCopied] = useState(false);
     const copy = async () => {
-        await navigator.clipboard.writeText(`Email: ${issued.email}\nKata sandi sementara: ${issued.password}`);
+        await navigator.clipboard.writeText(`Email: ${issued.email}\nPassword sementara: ${issued.password}`);
         setCopied(true);
     };
     return (
-        <Modal title="Kata sandi sementara" onClose={onClose}>
-            <p className="text-caption-foreground">Sampaikan langsung kepada {issued.name}. Kata sandi ini hanya tampil sekali, dan harus diganti saat pertama kali masuk.</p>
+        <Modal title="Password sementara" onClose={onClose}>
+            <p className="text-caption-foreground">Sampaikan langsung kepada {issued.name}. Password ini hanya tampil sekali, dan harus diganti saat pertama kali login.</p>
             <dl className="mt-4 space-y-3 rounded-lg border border-input bg-field px-4 py-3">
                 <div>
                     <dt className="text-xs text-caption-foreground">Email</dt>
                     <dd className="break-all select-all">{issued.email}</dd>
                 </div>
                 <div>
-                    <dt className="text-xs text-caption-foreground">Kata sandi sementara</dt>
+                    <dt className="text-xs text-caption-foreground">Password sementara</dt>
                     <dd className="font-mono text-lg font-semibold tracking-wide select-all">{issued.password}</dd>
                 </div>
             </dl>
@@ -325,11 +325,11 @@ function IssuedModal({ issued, onClose }: { issued: Issued; onClose: () => void 
                 {/* Browser hanya mengizinkan salin otomatis di alamat https atau localhost. */}
                 {'clipboard' in navigator && (
                     <Button onClick={copy}>
-                        <Copy /> {copied ? 'Tersalin' : 'Salin'}
+                        <Copy /> {copied ? 'Copied' : 'Copy'}
                     </Button>
                 )}
                 <Button variant="primary" onClick={onClose}>
-                    Selesai
+                    Done
                 </Button>
             </div>
         </Modal>

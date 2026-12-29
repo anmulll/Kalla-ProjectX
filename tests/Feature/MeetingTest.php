@@ -52,7 +52,7 @@ class MeetingTest extends TestCase
         // Perbaikan notulen dicatat, tetapi tidak memberi tahu peserta lagi.
         $this->patch("$url/notulen", ['minutes' => 'Material terlambat dua minggu.', 'decisions' => ['Pesan baja baru'], 'revision' => $this->revision($url)]);
         $this->assertSame(1, Notice::where('user_id', $guest->id)->count());
-        $this->assertContains('memperbarui notulen Rapat mingguan', $project->logs()->pluck('text')->all());
+        $this->assertContains('memperbarui MoM Rapat mingguan', $project->logs()->pluck('text')->all());
     }
 
     public function test_who_writes_minutes_and_when(): void

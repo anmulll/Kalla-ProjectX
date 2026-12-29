@@ -14,9 +14,9 @@ enum Role: string
     {
         return match ($this) {
             self::KepalaIct => 'Kepala ICT',
-            self::Manajer => 'Manajer Proyek',
-            self::Anggota => 'Anggota',
-            self::Pengguna => 'Pengguna',
+            self::Manajer => 'Project Manager',
+            self::Anggota => 'Member',
+            self::Pengguna => 'User',
         };
     }
 

@@ -15,7 +15,7 @@ class SettingsTest extends TestCase
     {
         $task = $this->task($this->project(), ['start_date' => '2026-12-21', 'due_date' => '2026-12-22']);
 
-        $this->actingAs($task->assignee)->put('/pengaturan/peringatan', ['alerts' => ['rangkuman', 'beban']])->assertSessionHasNoErrors();
+        $this->actingAs($task->assignee)->put('/pengaturan/peringatan', ['alerts' => ['rangkuman', 'beban', 'email']])->assertSessionHasNoErrors();
         $this->assertSame(['tenggat'], $task->assignee->fresh()->muted_alerts);
 
         Notice::query()->delete();

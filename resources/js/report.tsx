@@ -22,7 +22,7 @@ export function Report({ title, kind, at, back, controls, badge, children }: { t
                 <div className="flex flex-wrap items-center gap-2">
                     {controls}
                     <Button variant="primary" onClick={() => window.print()}>
-                        <Printer /> Cetak atau simpan PDF
+                        <Printer /> Print / Save PDF
                     </Button>
                 </div>
             </div>
@@ -41,7 +41,7 @@ export function Report({ title, kind, at, back, controls, badge, children }: { t
                 </header>
                 <div className="space-y-5 print:space-y-4">{children}</div>
                 <footer className="mt-6 border-t pt-3 print:mt-4 print:pt-2 text-caption-foreground">
-                    Dibuat dari ProjectX oleh {user!.name}, {user!.roleLabel}.{demo && ' Memakai data contoh.'}
+                    Generated dari ProjectX oleh  {user!.name}, {user!.roleLabel}.{demo && ' Memakai data demo.'}
                 </footer>
             </main>
         </div>
@@ -120,7 +120,7 @@ export function ReportTable({ head, rows, right = [], foot }: { head: string[]; 
 export function WaitingTable({ waiting, named }: { waiting: Waiting[]; named?: boolean }) {
     return (
         <ReportTable
-            head={[...(named ? ['Proyek'] : []), 'Pengajuan', 'Isi', 'Menunggu sejak']}
+            head={[...(named ? ['Project'] : []), 'Request', 'Detail', 'Pending sejak']}
             rows={waiting.map((w) => ({ key: w.id, cells: [...(named ? [<span className="font-medium">{w.project}</span>] : []), w.title, w.change.replaceAll('Rp ', 'Rp\u00a0'), <span className="whitespace-nowrap">{date(w.since)}</span>] }))}
         />
     );

@@ -12,9 +12,9 @@ enum ApprovalType: string
     public function label(): string
     {
         return match ($this) {
-            self::ProyekBaru => 'proyek baru',
+            self::ProyekBaru => 'project baru',
             self::Jadwal => 'perubahan jadwal',
-            self::Anggaran => 'perubahan anggaran',
+            self::Anggaran => 'perubahan budget',
             self::Status => 'perubahan status',
         };
     }

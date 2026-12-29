@@ -34,7 +34,7 @@ class BudgetTest extends TestCase
         $this->patch("$url/pengeluaran/$first->id", $this->expense(300));
         $this->delete("$url/pengeluaran/$first->id");
         $this->assertSame(500, $project->fresh()->spent);
-        $this->assertSame(['mencatat pengeluaran', 'mencatat pengeluaran', 'mengubah pengeluaran', 'menghapus pengeluaran'], $project->logs()->orderBy('id')->pluck('text')->all());
+        $this->assertSame(['mencatat expense', 'mencatat expense', 'meng-edit expense', 'menghapus expense'], $project->logs()->orderBy('id')->pluck('text')->all());
 
         $this->get("$url/anggaran")->assertInertia(fn (Page $page) => $page->has('budget.expenses', 1)->where('budget.used', ['Peralatan' => 500])->where('expenseCount', 1));
         $this->get($url)->assertInertia(fn (Page $page) => $page->has('budget.expenses', 0));
@@ -107,7 +107,7 @@ class BudgetTest extends TestCase
         $project = $this->project();
         $this->actingAs($project->manager)->put("/proyek/$project->id/anggaran", ['amounts' => ['Material' => 900_000]])->assertSessionHasNoErrors();
         $ask = fn (int $budget) => $this->post("/proyek/$project->id/pengajuan", ['type' => 'anggaran', 'new_value' => $budget, 'reason' => 'Hemat']);
-        $ask(899_999)->assertSessionHasErrors(['new_value' => 'Anggaran baru tidak boleh di bawah rinciannya, Rp 900.000. Kurangi rinciannya lebih dulu.']);
+        $ask(899_999)->assertSessionHasErrors(['new_value' => 'Budget baru tidak boleh di bawah breakdown-nya, Rp 900.000. Kurangi breakdown-nya lebih dulu.']);
         $ask(900_000)->assertSessionHasNoErrors();
 
         // Rinciannya bisa bertambah selama pengajuan menunggu.

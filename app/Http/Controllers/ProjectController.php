@@ -156,11 +156,11 @@ class ProjectController extends Controller
         $request->merge(['repo' => $repo ?: null]);
         $data = $request->validate(
             ['repo' => ['nullable', 'max:140', 'regex:~^[A-Za-z0-9-]+/(?!\.\.?$)[A-Za-z0-9._-]+$~']],
-            ['repo.regex' => 'Tulis alamat repo GitHub, misalnya https://github.com/pemilik/nama.'],
+            ['repo.regex' => 'Isi URL repo GitHub, misalnya https://github.com/pemilik/nama.'],
         );
         $project->update(['github_repo' => $data['repo']]);
 
-        return back()->with('message', $data['repo'] ? 'Repo dipasangkan.' : 'Repo dilepas.');
+        return back()->with('message', $data['repo'] ? 'Repo di-connect.' : 'Repo di-disconnect.');
     }
 
     public function store(Request $request): RedirectResponse
@@ -179,13 +179,13 @@ class ProjectController extends Controller
                 'start_date' => today(), 'end_date' => today()->addDays(90), 'budget' => 0, 'draft_missing' => ['description', 'start_date', 'end_date', 'budget'],
             ]);
             $project->members()->attach($project->manager_id);
-            $project->log($user, 'status', 'membuat draf pengajuan proyek');
-            Notice::send([$project->manager_id], $user, 'proyek', "Lengkapi draf proyek $project->name", 'Undang tim, unggah PRD, lalu ajukan.', "/proyek/$project->id", $project);
+            $project->log($user, 'status', 'membuat draft request project');
+            Notice::send([$project->manager_id], $user, 'proyek', "Lengkapi draft project $project->name", 'Invite tim, upload PRD, lalu submit.', "/proyek/$project->id", $project);
 
             return $project;
         });
 
-        return redirect("/proyek/{$project->id}")->with('message', 'Draf dibuat. Undang tim, lalu unggah PRD.');
+        return redirect("/proyek/{$project->id}")->with('message', 'Draft dibuat. Invite tim, lalu upload PRD.');
     }
 
     public function propose(Project $project, User $by, string $reason): void
@@ -226,13 +226,13 @@ class ProjectController extends Controller
             DB::transaction(function () use ($project, $id, $request) {
                 [$old, $new] = [$project->manager, User::find($id)];
                 $project->assignManager($id);
-                $project->log($request->user(), 'tim', 'mengganti manajer proyek', "$old->name menjadi $new->name");
+                $project->log($request->user(), 'tim', 'mengganti Project Manager', "$old->name menjadi $new->name");
                 Notice::send([$new], $request->user(), 'tim', "Anda sekarang mengelola $project->name", "Menggantikan $old->name", "/proyek/$project->id", $project);
-                Notice::send([$old], $request->user(), 'tim', "$project->name sekarang dikelola $new->name", 'Anda tetap di tim proyek ini.', "/proyek/$project->id", $project);
+                Notice::send([$old], $request->user(), 'tim', "$project->name sekarang dikelola $new->name", 'Anda tetap di tim project ini.', "/proyek/$project->id", $project);
             });
         }
 
-        return back()->with('message', 'Manajer proyek diganti.');
+        return back()->with('message', 'Project Manager diganti.');
     }
 
     /** Masa persiapan selesai. Proyeknya sudah disetujui, jadi manajer memulainya sendiri. */
@@ -244,18 +244,18 @@ class ProjectController extends Controller
             $project = Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
             abort_unless($project->status === ProjectStatus::Persiapan, 403);
             $asked = $project->approvals()->where('type', ApprovalType::Status)->where('status', ApprovalStatus::Menunggu)->exists();
-            if ($problem = $asked ? 'Masih ada pengajuan perubahan status yang menunggu keputusan.' : $project->startingProblem()) {
+            if ($problem = $asked ? 'Masih ada request perubahan status yang menunggu approval.' : $project->startingProblem()) {
                 throw ValidationException::withMessages(['project' => $problem]);
             }
             $project->update(['status' => ProjectStatus::Berjalan]);
-            $project->log($by, 'status', 'memulai proyek');
-            Notice::send(User::heads()->get(), $by, 'proyek', "Proyek dimulai: $project->name", "Oleh $by->name", "/proyek/$project->id", $project);
+            $project->log($by, 'status', 'start project');
+            Notice::send(User::heads()->get(), $by, 'proyek', "Project dimulai: $project->name", "Oleh $by->name", "/proyek/$project->id", $project);
             foreach ($project->tasks()->get()->groupBy('assignee_id') as $id => $tasks) {
-                Notice::send([$id], $by, 'tugas', "Proyek dimulai: $project->name", "{$tasks->count()} tugas untuk Anda, yang pertama mulai {$tasks->min('start_date')->translatedFormat('j M Y')}", '/tugas', $project);
+                Notice::send([$id], $by, 'tugas', "Project dimulai: $project->name", "{$tasks->count()} task untuk Anda, yang pertama mulai {$tasks->min('start_date')->translatedFormat('j M Y')}", '/tugas', $project);
             }
         });
 
-        return back()->with('message', 'Proyek dimulai.');
+        return back()->with('message', 'Project dimulai.');
     }
 
     /** Serah terima: manajer mengajukan proyeknya selesai, lalu Kepala ICT memeriksanya. */
@@ -265,9 +265,9 @@ class ProjectController extends Controller
         if ($problem = $project->closingProblem()) {
             throw ValidationException::withMessages(['project' => $problem]);
         }
-        $data = $request->validate(['reason' => 'required|string|max:1000'], attributes: ['reason' => 'hasil proyek']);
+        $data = $request->validate(['reason' => 'required|string|max:1000'], attributes: ['reason' => 'output project']);
         Approval::submit($project, $request->user(), ApprovalType::Status, ProjectStatus::Selesai->value, $data['reason']);
 
-        return back()->with('message', 'Serah terima diajukan ke Kepala ICT.');
+        return back()->with('message', 'Handover di-submit ke Kepala ICT.');
     }
 }

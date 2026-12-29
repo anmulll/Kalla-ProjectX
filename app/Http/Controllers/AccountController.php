@@ -54,7 +54,7 @@ class AccountController extends Controller
         DB::transaction(function () use ($account, $request) {
             $account->save();
             AccountLog::record($request->user(), "menambahkan akun $account->name", implode(', ', array_filter([
-                $account->email, $account->role->label(), $account->unit?->name, $account->manages_accounts ? 'pengelola akun' : null,
+                $account->email, $account->role->label(), $account->unit?->name, $account->manages_accounts ? 'admin akun' : null,
             ])));
         });
 
@@ -119,7 +119,7 @@ class AccountController extends Controller
         $password = $account->issuePassword();
         DB::transaction(function () use ($account, $request) {
             $account->save();
-            AccountLog::record($request->user(), "membuat kata sandi sementara untuk $account->name");
+            AccountLog::record($request->user(), "generate password sementara untuk $account->name");
         });
 
         return $this->issued($account, $password);
@@ -143,7 +143,7 @@ class AccountController extends Controller
                 $this->reject($errorKey, 'Harus ada minimal satu Kepala ICT yang aktif.');
             }
             if (! User::active()->where('manages_accounts', true)->exists()) {
-                $this->reject('account', 'Harus ada minimal satu pengelola akun yang aktif.');
+                $this->reject('account', 'Harus ada minimal satu admin akun yang aktif.');
             }
         });
     }
@@ -183,9 +183,9 @@ class AccountController extends Controller
         return array_values(array_filter([
             $new->isDirty('name') ? "Nama $old->name menjadi $new->name" : null,
             $new->isDirty('email') ? "Email $old->email menjadi $new->email" : null,
-            $new->isDirty('role') ? "Peran {$old->role->label()} menjadi {$new->role->label()}" : null,
+            $new->isDirty('role') ? "Role {$old->role->label()} menjadi {$new->role->label()}" : null,
             $new->isDirty('unit_id') ? "Unit {$unit($old->unit_id)} menjadi {$unit($new->unit_id)}" : null,
-            $new->isDirty('manages_accounts') ? ($new->manages_accounts ? 'Dijadikan pengelola akun' : 'Tidak lagi menjadi pengelola akun') : null,
+            $new->isDirty('manages_accounts') ? ($new->manages_accounts ? 'Dijadikan admin akun' : 'Tidak lagi menjadi admin akun') : null,
         ]));
     }
 }

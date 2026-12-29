@@ -39,7 +39,7 @@ class TaskFileController extends Controller
             }
         });
 
-        return back()->with('message', count($data['files']) > 1 ? count($data['files']).' bukti diunggah.' : 'Bukti diunggah.');
+        return back()->with('message', count($data['files']) > 1 ? count($data['files']).' evidence di-upload.' : 'Evidence di-upload.');
     }
 
     public function show(Task $task, TaskFile $file): StreamedResponse
@@ -59,6 +59,6 @@ class TaskFileController extends Controller
         });
         Storage::delete($file->path);
 
-        return back()->with('message', 'Bukti dihapus.');
+        return back()->with('message', 'Evidence dihapus.');
     }
 }

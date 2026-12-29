@@ -51,6 +51,10 @@ export type ProjectProps = {
     managers: Person[];
 };
 
+/** Yang bermasalah lebih dulu: paling lama overdue, lalu at risk, blocked, dan over budget. */
+export const byTrouble = (a: Project, b: Project) =>
+    b.daysLate - a.daysLate || Number(b.condition === 'berisiko') - Number(a.condition === 'berisiko') || b.blocked - a.blocked || Number(b.overBudget) - Number(a.overBudget);
+
 export const phasesOf = (tasks: Task[]) => [...new Set(tasks.map((t) => t.phase))];
 
 export const isLate = (t: Task, today: string) => t.status !== 'selesai' && t.due < today;
@@ -94,9 +98,9 @@ export function Screen({ title, next, children }: { title?: string; next?: strin
         <div
             ref={box}
             className={clsx(
-                'contents fit:flex fit:snap-start fit:snap-always fit:flex-col fit:gap-3 fit:overflow-hidden fit:px-5 fit:py-3',
-                // Layar pertama berbagi jendela dengan bilah atas (3.125rem): tingginya dikurangi itu dan titik tempelnya di puncak halaman.
-                title ? 'fit:h-[calc(100dvh/var(--skala))]' : 'fit:h-[calc((100dvh-3.125rem)/var(--skala))] fit:scroll-mt-[calc(3.125rem/var(--skala))]',
+                'contents fit:flex fit:snap-start fit:snap-always fit:flex-col fit:gap-3 fit:overflow-hidden fit:px-[calc(2rem/var(--skala))] fit:pt-4 fit:pb-3',
+                // Layar pertama berbagi jendela dengan bilah atas (3.875rem): tingginya dikurangi itu dan titik tempelnya di puncak halaman.
+                title ? 'fit:h-[calc(100dvh/var(--skala))]' : 'fit:h-[calc((100dvh-3.875rem)/var(--skala))] fit:scroll-mt-[calc(3.875rem/var(--skala))]',
             )}
         >
             {title && <h2 className="hidden text-lg font-semibold tracking-tight fit:block">{title}</h2>}
@@ -124,15 +128,15 @@ export function TaskLink({ task }: { task: Task }) {
     );
 }
 
-export const priorities: Record<Priority, string> = { tinggi: 'Tinggi', normal: 'Normal', rendah: 'Rendah' };
+export const priorities: Record<Priority, string> = { tinggi: 'High', normal: 'Normal', rendah: 'Low' };
 
 /** Tanda kecil di kartu tugas: prioritas selain normal, checklist, catatan, dan perkiraan jam. */
 export function TaskMarks({ task: t, className }: { task: Task; className?: string }) {
     const marks: [LucideIcon, string, string, string?][] = [];
-    if (t.priority !== 'normal') marks.push([t.priority === 'tinggi' ? ChevronsUp : ChevronsDown, priorities[t.priority], `Prioritas ${t.priority}`, t.priority === 'tinggi' ? 'font-semibold text-destructive-text' : undefined]);
-    if (t.items) marks.push([ListChecks, `${t.itemsDone}/${t.items}`, `${t.itemsDone} dari ${t.items} langkah selesai`]);
+    if (t.priority !== 'normal') marks.push([t.priority === 'tinggi' ? ChevronsUp : ChevronsDown, priorities[t.priority], `Priority ${t.priority}`, t.priority === 'tinggi' ? 'font-semibold text-destructive-text' : undefined]);
+    if (t.items) marks.push([ListChecks, `${t.itemsDone}/${t.items}`, `${t.itemsDone} dari ${t.items} step done`]);
     if (t.notes) marks.push([MessageSquare, String(t.notes), `${t.notes} catatan`]);
-    if (t.hours) marks.push([Clock, `${t.hours} jam`, `Perkiraan ${t.hours} jam`]);
+    if (t.hours) marks.push([Clock, `${t.hours} jam`, `Estimasi ${t.hours} jam`]);
     if (!marks.length) return null;
     return (
         <p className={clsx('flex flex-wrap gap-x-3 gap-y-1 text-xs text-caption-foreground tabular-nums', className)}>
@@ -153,25 +157,25 @@ export function TaskNote({ task: t, delay }: { task: Task; delay?: Delay }) {
         <>
             {t.status !== 'selesai' && t.due > t.plannedDue && (
                 <p className="mt-1 text-xs text-caption-foreground">
-                    Mundur {daysBetween(t.plannedDue, t.due)} hari dari rencana {shortDate(t.plannedDue)}
+                    Delay {daysBetween(t.plannedDue, t.due)} hari dari plan {shortDate(t.plannedDue)}
                 </p>
             )}
             {t.startOverdue && <p className="mt-1 text-sm font-medium text-warning-soft-foreground">Seharusnya mulai {t.startOverdue} hari lalu</p>}
             <TaskState task={t} delay={delay} />
-            {t.quietDays && <p className="mt-1 text-xs text-caption-foreground">Belum ada kabar {t.quietDays} hari</p>}
+            {t.quietDays && <p className="mt-1 text-xs text-caption-foreground">Belum ada update {t.quietDays} hari</p>}
         </>
     );
 }
 
 function TaskState({ task: t, delay }: { task: Task; delay?: Delay }) {
-    if (t.reason) return <p className="mt-1 text-xs text-warning-soft-foreground">{`Terhambat${t.blockedDays ? ` ${t.blockedDays} hari` : ''}: ${t.reason}`}</p>;
-    if (t.returned) return <p className="mt-1 text-xs text-warning-soft-foreground">Dikembalikan: {t.returned}</p>;
-    if (!t.waitingFor.length) return t.status === 'selesai' && !t.checked ? <p className="mt-1 text-xs text-caption-foreground">Belum diperiksa manajer</p> : null;
-    if (t.status === 'selesai') return <p className="mt-1 text-xs text-warning-soft-foreground">Perlu dicek lagi, {t.waitingFor.join(', ')} belum selesai</p>;
+    if (t.reason) return <p className="mt-1 text-xs text-warning-soft-foreground">{`Blocked${t.blockedDays ? ` ${t.blockedDays} hari` : ''}: ${t.reason}`}</p>;
+    if (t.returned) return <p className="mt-1 text-xs text-warning-soft-foreground">Revisi:  {t.returned}</p>;
+    if (!t.waitingFor.length) return t.status === 'selesai' && !t.checked ? <p className="mt-1 text-xs text-caption-foreground">Belum di-review PM</p> : null;
+    if (t.status === 'selesai') return <p className="mt-1 text-xs text-warning-soft-foreground">Perlu dicek lagi, {t.waitingFor.join(', ')} belum done</p>;
     return (
         <p className="mt-1 text-xs text-caption-foreground">
             Menunggu {t.waitingFor.join(', ')}
-            {delay && <span className="text-warning-soft-foreground">, perkiraan mundur {delay.days} hari</span>}
+            {delay && <span className="text-warning-soft-foreground">, estimasi delay {delay.days} hari</span>}
         </p>
     );
 }
@@ -194,16 +198,16 @@ export function NavPill({ href, active, children }: { href: string; active?: boo
 /** Membagikan lagi semua tugas yang belum dimulai. */
 export function SuggestButton({ url, className }: { url: string; className?: string }) {
     return (
-        <ConfirmButton className={className} method="post" url={`${url}/usulkan-pembagian`} title="Usulkan pembagian?" body="Tugas yang belum dimulai dibagikan lagi menurut peran dan beban tim. Penanggung jawab yang sudah Anda pilih akan diganti." confirm="Bagikan">
-            <Users /> Usulkan pembagian
+        <ConfirmButton className={className} method="post" url={`${url}/usulkan-pembagian`} title="Auto-assign task?" body="Task yang belum dimulai di-assign ulang berdasarkan role dan workload tim. PIC yang sudah Anda pilih akan diganti." confirm="Assign">
+            <Users /> Auto-assign
         </ConfirmButton>
     );
 }
 
 export function NoTasks({ status }: { status: Project['status'] }) {
     return (
-        <Empty icon={ListChecks} title="Belum ada tugas">
-            {status === 'diajukan' ? 'Tugas bisa ditambahkan setelah Kepala ICT menyetujui proyek ini.' : 'Tugas yang ditambahkan manajer proyek akan muncul di sini.'}
+        <Empty icon={ListChecks} title="Belum ada task">
+            {status === 'diajukan' ? 'Task bisa ditambahkan setelah Kepala ICT approve project ini.' : 'Task yang ditambahkan PM akan muncul di sini.'}
         </Empty>
     );
 }
@@ -211,15 +215,15 @@ export function NoTasks({ status }: { status: Project['status'] }) {
 export function NoDocuments() {
     return (
         <Empty icon={FileText} title="Belum ada dokumen">
-            Kontrak, gambar, dan laporan proyek akan terkumpul di sini.
+            Kontrak, gambar, dan report project akan terkumpul di sini.
         </Empty>
     );
 }
 
 export function NoLogs() {
     return (
-        <Empty icon={History} title="Belum ada riwayat">
-            Pengajuan, keputusan, tugas, meeting, dan perubahan lain di proyek ini akan tercatat di sini.
+        <Empty icon={History} title="Belum ada history">
+            Request, approval, task, meeting, dan perubahan lain di project ini akan tercatat di sini.
         </Empty>
     );
 }
@@ -230,7 +234,7 @@ export const tomorrow = (today: string) => fromDayNumber(dayNumber(today) + 1);
 export function NoMeetings({ status }: { status: Project['status'] }) {
     return (
         <Empty icon={CalendarClock} title="Belum ada meeting terjadwal">
-            {status === 'berjalan' || status === 'persiapan' ? 'Meeting proyek yang dijadwalkan akan muncul di sini dan di Kalender.' : 'Meeting hanya bisa dijadwalkan selama proyek disiapkan atau berjalan.'}
+            {status === 'berjalan' || status === 'persiapan' ? 'Meeting project yang dijadwalkan akan muncul di sini dan di Calendar.' : 'Meeting hanya bisa dijadwalkan selama project planning atau in progress.'}
         </Empty>
     );
 }
@@ -257,7 +261,7 @@ export function MeetingItem({ meeting: m, href, today, names, children }: { meet
                     <p className="break-words">
                         {link ? (
                             <a href={m.location} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-primary-text underline-offset-4 hover:underline">
-                                Buka tautan rapat <ExternalLink aria-label="buka di tab baru" className="size-3.5 shrink-0" />
+                                Buka link meeting <ExternalLink aria-label="buka di tab baru" className="size-3.5 shrink-0" />
                             </a>
                         ) : (
                             m.location
@@ -268,7 +272,7 @@ export function MeetingItem({ meeting: m, href, today, names, children }: { meet
             </div>
             {/* Di ponsel, label hari dan tombol turun ke baris sendiri supaya teksnya tidak terjepit. */}
             <div className={clsx('flex shrink-0 items-start gap-4', children && 'max-sm:w-full max-sm:items-center max-sm:pl-9')}>
-                {m.past && <Badge tone={m.hasMinutes ? 'success' : 'neutral'}>{m.hasMinutes ? 'Ada notulen' : names ? 'Belum ada notulen' : 'Sudah lewat'}</Badge>}
+                {m.past && <Badge tone={m.hasMinutes ? 'success' : 'neutral'}>{m.hasMinutes ? 'Ada MoM' : names ? 'Belum ada MoM' : 'Sudah lewat'}</Badge>}
                 {!m.past && <Badge tone={m.start.slice(0, 10) <= today ? 'warning' : 'info'}>{m.start.slice(0, 10) <= today ? 'Hari ini' : dueIn(today, m.start)}</Badge>}
                 {children}
             </div>
@@ -327,21 +331,21 @@ export function FeedbackItem({ feedback: f, answerUrl }: { feedback: Feedback; a
                             {f.role}, {dateTime(f.at)}
                         </span>
                     </p>
-                    {f.open && <Badge tone="warning">Belum ditindaklanjuti</Badge>}
-                    {f.handledAt && <Badge tone="success">Ditindaklanjuti</Badge>}
+                    {f.open && <Badge tone="warning">Belum di-follow up</Badge>}
+                    {f.handledAt && <Badge tone="success">Sudah di-follow up</Badge>}
                 </div>
                 <p className="mt-0.5 max-w-[70ch] break-words whitespace-pre-line">{f.body}</p>
                 {f.reply && (
                     <div className="mt-3 rounded-lg bg-secondary px-3.5 py-2.5">
                         <p className="text-xs text-caption-foreground">
-                            Jawaban {f.handler}, {dateTime(f.handledAt!)}
+                            Reply {f.handler}, {dateTime(f.handledAt!)}
                         </p>
                         <p className="mt-0.5 max-w-[70ch] break-words whitespace-pre-line">{f.reply}</p>
                     </div>
                 )}
                 {f.open && answerUrl && (
                     <Button className="mt-3" onClick={() => setAnswering(true)}>
-                        Tandai ditindaklanjuti
+                        Tandai sudah follow up
                     </Button>
                 )}
             </div>
@@ -353,7 +357,7 @@ export function FeedbackItem({ feedback: f, answerUrl }: { feedback: Feedback; a
 function AnswerModal({ feedback: f, url, onClose }: { feedback: Feedback; url: string; onClose: () => void }) {
     const form = useForm({ reply: '' });
     return (
-        <Modal title="Tandai ditindaklanjuti" onClose={onClose}>
+        <Modal title="Tandai sudah follow up" onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -364,11 +368,11 @@ function AnswerModal({ feedback: f, url, onClose }: { feedback: Feedback; url: s
                 <p className="break-words whitespace-pre-line text-secondary-foreground">
                     <span className="font-semibold text-foreground">{f.author}:</span> {f.body}
                 </p>
-                <Field label="Jawaban singkat" error={form.errors.reply} hint="Jelaskan apa yang sudah dilakukan. Jawaban tidak bisa diubah setelah disimpan.">
+                <Field label="Reply singkat" error={form.errors.reply} hint="Jelaskan apa yang sudah dilakukan. Reply tidak bisa di-edit setelah disimpan.">
                     {(p) => <textarea {...p} rows={3} required maxLength={500} value={form.data.reply} onChange={(e) => form.setData('reply', e.target.value)} />}
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing}>
-                    Simpan jawaban
+                    Simpan reply
                 </FormActions>
             </form>
         </Modal>

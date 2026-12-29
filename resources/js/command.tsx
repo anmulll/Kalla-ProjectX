@@ -47,8 +47,8 @@ export function CommandBox({ pages, onNewTask, onTheme, onClose }: { pages: [str
         run();
     };
     const fixed: Command[] = [
-        ...(onNewTask ? [{ id: 'tugas-baru', group: 'Perintah', title: 'Tugas baru', icon: Plus, run: act(onNewTask) }] : []),
-        { id: 'tema', group: 'Perintah', title: 'Ganti mode terang atau gelap', icon: Moon, run: act(onTheme) },
+        ...(onNewTask ? [{ id: 'tugas-baru', group: 'Command', title: 'Task baru', icon: Plus, run: act(onNewTask) }] : []),
+        { id: 'tema', group: 'Command', title: 'Ganti light / dark mode', icon: Moon, run: act(onTheme) },
         ...pages.map(([href, title, icon]) => ({ id: href, group: 'Buka halaman', title, icon, run: go(href) })),
     ];
     const results = (found?.groups ?? []).flatMap((g) =>
@@ -67,7 +67,7 @@ export function CommandBox({ pages, onNewTask, onTheme, onClose }: { pages: [str
     const items = [
         ...fixed.filter((c) => c.title.toLowerCase().includes(q.toLowerCase())),
         ...(q.length > 1 ? results : []),
-        ...(q.length > 1 ? [{ id: 'semua', group: 'Pencarian', title: `Lihat semua hasil untuk "${q}"`, icon: Search, run: go(`/cari?q=${encodeURIComponent(q)}`) }] : []),
+        ...(q.length > 1 ? [{ id: 'semua', group: 'Search', title: `Lihat semua hasil untuk "${q}"`, icon: Search, run: go(`/cari?q=${encodeURIComponent(q)}`) }] : []),
     ];
     const active = Math.min(at, items.length - 1);
     const move = (to: number) => {
@@ -95,8 +95,8 @@ export function CommandBox({ pages, onNewTask, onTheme, onClose }: { pages: [str
                     aria-expanded="true"
                     aria-controls={list}
                     aria-activedescendant={items.length ? `${list}-${active}` : undefined}
-                    aria-label="Cari halaman, perintah, proyek, tugas, atau orang"
-                    placeholder="Cari halaman, proyek, tugas, atau orang"
+                    aria-label="Cari halaman, command, project, task, atau orang"
+                    placeholder="Cari halaman, project, task, atau orang"
                     maxLength={100}
                     className="w-full bg-transparent py-4 pr-4 pl-11 text-sm outline-none placeholder:text-placeholder"
                     value={text}
@@ -137,7 +137,7 @@ export function CommandBox({ pages, onNewTask, onTheme, onClose }: { pages: [str
                 ))}
             </ul>
             <p role="status" className="flex flex-wrap justify-between gap-2 border-t px-4 py-2.5 text-xs text-caption-foreground">
-                <span>{failed ? 'Pencarian gagal. Periksa sambungan, lalu coba lagi.' : q.length > 1 && found?.q !== q ? 'Mencari…' : q.length > 1 && !results.length ? 'Tidak ada proyek, tugas, atau orang yang cocok' : 'Panah untuk memilih, Enter untuk membuka'}</span>
+                <span>{failed ? 'Search gagal. Cek koneksi, lalu coba lagi.' : q.length > 1 && found?.q !== q ? 'Mencari…' : q.length > 1 && !results.length ? 'Tidak ada project, task, atau orang yang cocok' : 'Panah untuk memilih, Enter untuk membuka'}</span>
                 <span className="max-sm:hidden">Esc untuk menutup</span>
             </p>
         </dialog>

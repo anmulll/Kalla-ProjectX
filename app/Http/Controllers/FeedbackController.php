@@ -31,11 +31,11 @@ class FeedbackController extends Controller
             $answered = Feedback::whereKey($feedback->id)->whereNull('handled_at')
                 ->update($data + ['handled_by' => $request->user()->id, 'handled_at' => now()]);
             if (! $answered) {
-                throw ValidationException::withMessages(['reply' => 'Feedback ini sudah ditindaklanjuti.']);
+                throw ValidationException::withMessages(['reply' => 'Feedback ini sudah di-follow up.']);
             }
             $feedback->refresh()->record('jawab', $request->user());
         });
 
-        return back()->with('message', 'Feedback ditandai sudah ditindaklanjuti.');
+        return back()->with('message', 'Feedback ditandai sudah di-follow up.');
     }
 }

@@ -19,7 +19,7 @@ class TaskItemController extends Controller
         Gate::authorize('editItems', $task);
         $data = $request->validate(['text' => 'required|string|max:255'], attributes: ['text' => 'langkah']);
         if ($task->items()->count() >= self::MAX) {
-            throw ValidationException::withMessages(['text' => 'Paling banyak '.self::MAX.' langkah. Pecah menjadi tugas lain bila perlu.']);
+            throw ValidationException::withMessages(['text' => 'Maksimal '.self::MAX.' step. Pecah menjadi task lain bila perlu.']);
         }
         $task->items()->create($data);
 

@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
-import { dayNumber, fromDayNumber, shortDate } from './format';
+import { dayNumber, fromDayNumber, longDate, shortDate } from './format';
 import { priorities } from './project-parts';
 import type { Member, Priority, Project, Task, TaskChoice } from './types';
 import { Button, CheckList, Field, FormActions, Modal } from './ui';
@@ -33,7 +33,7 @@ export function TaskModal({ project, members, phases, others, task, from, head, 
     // Tahap dipilih dari yang sudah ada di proyek, atau ditulis bila baru.
     const [newPhase, setNewPhase] = useState(!phases.length);
     return (
-        <Modal title={task ? 'Ubah tugas' : from ? 'Jadikan tugas' : 'Tambah tugas'} onClose={onClose}>
+        <Modal wide title={task ? 'Edit task' : from ? 'Jadikan task' : 'Tambah task'} onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -44,17 +44,17 @@ export function TaskModal({ project, members, phases, others, task, from, head, 
                 }}
             >
                 {head}
-                <Field label="Judul tugas" error={errors.title}>
+                <Field label="Judul task" error={errors.title}>
                     {(p) => <input {...p} required maxLength={255} value={data.title} onChange={(e) => setData('title', e.target.value)} />}
                 </Field>
                 {writesDescription && (
                     <Field label="Deskripsi (opsional)" error={errors.description}>
-                        {(p) => <textarea {...p} rows={4} maxLength={3000} placeholder="Apa yang dikerjakan dan hasil yang diharapkan" value={data.description} onChange={(e) => setData('description', e.target.value)} />}
+                        {(p) => <textarea {...p} rows={3} maxLength={3000} placeholder="Apa yang dikerjakan dan output yang diharapkan" value={data.description} onChange={(e) => setData('description', e.target.value)} />}
                     </Field>
                 )}
                 <div className="grid gap-4 sm:grid-cols-2">
                     {phases.length > 0 && (
-                        <Field label="Tahap" error={newPhase ? undefined : errors.phase}>
+                        <Field label="Phase" error={newPhase ? undefined : errors.phase}>
                             {(p) => (
                                 <select
                                     {...p}
@@ -65,25 +65,25 @@ export function TaskModal({ project, members, phases, others, task, from, head, 
                                         setData('phase', e.target.value === NEW ? '' : e.target.value);
                                     }}
                                 >
-                                    <option value="">Pilih tahap</option>
+                                    <option value="">Pilih phase</option>
                                     {phases.map((phase) => (
                                         <option key={phase}>{phase}</option>
                                     ))}
-                                    <option value={NEW}>Tahap baru</option>
+                                    <option value={NEW}>Phase baru</option>
                                 </select>
                             )}
                         </Field>
                     )}
                     {newPhase && (
-                        <Field label="Nama tahap baru" error={errors.phase}>
+                        <Field label="Nama phase baru" error={errors.phase}>
                             {(p) => <input {...p} required maxLength={60} value={data.phase} onChange={(e) => setData('phase', e.target.value)} />}
                         </Field>
                     )}
                     <div className={newPhase && phases.length ? 'sm:col-span-2' : undefined}>
-                        <Field label="Penanggung jawab" error={errors.assignee_id}>
+                        <Field label="PIC" error={errors.assignee_id}>
                             {(p) => (
                                 <select {...p} required value={data.assignee_id} onChange={(e) => setData('assignee_id', e.target.value)}>
-                                    <option value="">Pilih anggota tim</option>
+                                    <option value="">Pilih member tim</option>
                                     {members.map((m) => (
                                         <option key={m.id} value={m.id}>
                                             {m.name}, {m.role}
@@ -93,16 +93,20 @@ export function TaskModal({ project, members, phases, others, task, from, head, 
                             )}
                         </Field>
                     </div>
-                    <Field label="Mulai" error={errors.start_date}>
+                    <Field label="Mulai" error={errors.start_date} hint={data.start_date ? longDate(data.start_date) : undefined}>
                         {(p) => <input {...p} type="date" required min={project.start} max={project.end} value={data.start_date} onChange={(e) => setData('start_date', e.target.value)} />}
                     </Field>
-                    <Field label="Tenggat" error={errors.due_date} hint={finished ? 'Tetap, karena tugasnya sudah selesai.' : undefined}>
+                    <Field
+                        label="Deadline"
+                        error={errors.due_date}
+                        hint={finished ? 'Tetap, karena task-nya sudah done.' : data.due_date ? `${longDate(data.due_date)}${data.start_date && data.due_date >= data.start_date ? `, durasi ${dayNumber(data.due_date) - dayNumber(data.start_date) + 1} hari` : ''}` : undefined}
+                    >
                         {(p) => <input {...p} type="date" required disabled={finished} min={data.start_date || project.start} max={project.end} value={data.due_date} onChange={(e) => setData('due_date', e.target.value)} />}
                     </Field>
-                    <Field label="Perkiraan jam kerja (opsional)" error={errors.hours} hint="Dibagi rata ke hari kerjanya, untuk menghitung beban tim.">
+                    <Field label="Perkiraan jam kerja (opsional)" error={errors.hours} hint="Dibagi rata ke hari kerjanya, untuk menghitung workload tim.">
                         {(p) => <input {...p} type="number" inputMode="numeric" min={1} max={2000} value={data.hours} onChange={(e) => setData('hours', e.target.value)} />}
                     </Field>
-                    <Field label="Prioritas" error={errors.priority}>
+                    <Field label="Priority" error={errors.priority}>
                         {(p) => (
                             <select {...p} value={data.priority} onChange={(e) => setData('priority', e.target.value as Priority)}>
                                 {Object.entries(priorities).map(([id, label]) => (
@@ -116,24 +120,24 @@ export function TaskModal({ project, members, phases, others, task, from, head, 
                 </div>
                 {choices.length > 0 && (
                     <CheckList
-                        legend="Menunggu tugas lain (opsional)"
+                        legend="Dependency (opsional)"
                         options={choices.map((t) => [t.id, t.title, t.phase])}
                         value={data.depends_on}
                         onChange={(v) => setData('depends_on', v)}
                         error={errors.depends_on ?? Object.entries(errors).find(([key]) => key.startsWith('depends_on.'))?.[1]}
-                        hint="Tugas ini baru bisa dimulai setelah yang dipilih selesai."
+                        hint="Task ini baru bisa dimulai setelah task yang dipilih done."
                     />
                 )}
                 {clash && after && (
                     <div role="status" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground">
                         <p className="min-w-0 flex-1 basis-56">
-                            Jadwalnya bertabrakan: {clash.title} baru jatuh tempo {shortDate(clash.due)}.
+                            Jadwalnya bentrok:  {clash.title} baru due {shortDate(clash.due)}.
                         </p>
                         {after <= project.end && <Button onClick={() => setData('start_date', after)}>Mulai {shortDate(after)}</Button>}
                     </div>
                 )}
                 <FormActions onCancel={onClose} busy={form.processing}>
-                    {task ? 'Simpan perubahan' : 'Tambah tugas'}
+                    {task ? 'Simpan perubahan' : 'Tambah task'}
                 </FormActions>
             </form>
         </Modal>

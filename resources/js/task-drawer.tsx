@@ -3,10 +3,11 @@ import clsx from 'clsx';
 import { ExternalLink, Pencil, Plus, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { date, dateTime, daysBetween, dueIn } from './format';
+import { Mention, Mentioned } from './mention';
 import { priorities, taskUrl } from './project-parts';
 import { TaskModal } from './task-modal';
 import { CheckButtons, TaskStatusPicker } from './task-status';
-import type { Member, SharedProps, Task, TaskChoice } from './types';
+import type { Member, Person, SharedProps, Task, TaskChoice } from './types';
 import { Avatar, Badge, Button, buttonClass, Progress, taskStates } from './ui';
 
 type Linked = { id: number; title: string; done: boolean };
@@ -16,6 +17,7 @@ type Detail = {
     project: { id: number; name: string; unit: string; start: string; end: string; team: Member[] };
     items: { id: number; text: string; done: boolean }[];
     canEditItems: boolean;
+    mentionable: Person[];
     files: unknown[];
     documents: unknown[];
     logs: { id: number; type: string; body: string | null; user: string; at: string }[];
@@ -64,7 +66,7 @@ function TaskDrawer({ url, onOpen, onClose }: { url: string; onOpen: (url: strin
     return (
         <dialog
             ref={ref}
-            aria-label={shown ? `Tugas: ${shown.task.title}` : 'Rincian tugas'}
+            aria-label={shown ? `Task: ${shown.task.title}` : 'Detail task'}
             onCancel={(e) => {
                 e.preventDefault();
                 if (e.target === e.currentTarget) onClose();
@@ -81,11 +83,11 @@ function TaskDrawer({ url, onOpen, onClose }: { url: string; onOpen: (url: strin
                     )}
                     <span className="ml-auto flex shrink-0 gap-1">
                         {shown?.canManage && (
-                            <Button variant="ghost" icon aria-label="Ubah tugas" title="Ubah tugas" onClick={() => setEditing(true)}>
+                            <Button variant="ghost" icon aria-label="Edit task" title="Edit task" onClick={() => setEditing(true)}>
                                 <Pencil />
                             </Button>
                         )}
-                        <Link href={url} aria-label="Buka halaman tugas" title="Buka halaman tugas" className={buttonClass({ variant: 'ghost', icon: true })}>
+                        <Link href={url} aria-label="Buka halaman task" title="Buka halaman task" className={buttonClass({ variant: 'ghost', icon: true })}>
                             <ExternalLink />
                         </Link>
                         <Button variant="ghost" icon onClick={onClose} aria-label="Tutup">
@@ -97,7 +99,7 @@ function TaskDrawer({ url, onOpen, onClose }: { url: string; onOpen: (url: strin
                     <Body data={shown} onOpen={onOpen} />
                 ) : (
                     <p role="status" className="px-5 py-8 text-caption-foreground">
-                        {failed ? 'Rincian tugas tidak bisa dimuat. Buka halaman tugasnya lewat tombol di atas.' : 'Memuat rincian tugas…'}
+                        {failed ? 'Detail task tidak bisa di-load. Buka halaman task-nya lewat tombol di atas.' : 'Loading detail task…'}
                     </p>
                 )}
             </div>
@@ -107,7 +109,7 @@ function TaskDrawer({ url, onOpen, onClose }: { url: string; onOpen: (url: strin
 }
 
 function Body({ data, onOpen }: { data: Detail; onOpen: (url: string) => void }) {
-    const { task, project, items, canEditItems, files, documents, logs, before, after } = data;
+    const { task, project, items, canEditItems, files, documents, logs, mentionable, before, after } = data;
     const { today, user } = usePage<SharedProps>().props;
     const url = taskUrl(task);
     const member = project.team.find((m) => m.id === task.assigneeId);
@@ -126,7 +128,7 @@ function Body({ data, onOpen }: { data: Detail; onOpen: (url: string) => void })
                     <button type="button" onClick={() => onOpen(taskUrl(t))} className="rounded-sm text-left font-medium text-primary-text underline-offset-4 hover:underline">
                         {t.title}
                     </button>
-                    {t.done && <span className="text-caption-foreground"> (selesai)</span>}
+                    {t.done && <span className="text-caption-foreground"> (done)</span>}
                 </li>
             ))}
         </ul>
@@ -137,17 +139,17 @@ function Body({ data, onOpen }: { data: Detail; onOpen: (url: string) => void })
             <div>
                 <h2 className="text-lg font-semibold tracking-tight">{task.title}</h2>
                 <p className="text-xs text-caption-foreground">
-                    {project.unit}, tahap {task.phase}
+                    {project.unit}, phase  {task.phase}
                 </p>
             </div>
 
             {task.canUpdate ? <TaskStatusPicker task={task} /> : <Badge tone={taskStates[task.status].tone}>{taskStates[task.status].label}</Badge>}
             {(task.canCheck || task.canSendBack) && done && !task.checked && <CheckButtons task={task} />}
             {task.reason && <p className="rounded-lg border border-accent-border bg-warning-soft px-3 py-2 text-warning-soft-foreground">{task.reason}</p>}
-            {task.returned && <p className="text-warning-soft-foreground">Dikembalikan manajer: {task.returned}</p>}
+            {task.returned && <p className="text-warning-soft-foreground">Revisi dari PM:  {task.returned}</p>}
 
             <dl className="divide-y divide-border-faint border-y border-border-faint">
-                <Row label="Pemilik">
+                <Row label="PIC">
                     <span className="flex items-center gap-2.5">
                         <Avatar name={task.assignee} />
                         <span>
@@ -164,14 +166,14 @@ function Body({ data, onOpen }: { data: Detail; onOpen: (url: string) => void })
                         {length} hari{done ? '' : late ? `, ${dueIn(today, task.due).toLowerCase()}` : day < 1 ? `, mulai ${1 - day} hari lagi` : `, hari ke-${day} dari ${length}`}
                     </span>
                 </Row>
-                <Row label="Prioritas">
+                <Row label="Priority">
                     <Badge tone={task.priority === 'tinggi' ? 'danger' : 'neutral'}>{priorities[task.priority]}</Badge>
                 </Row>
-                <Row label="Jam kerja">{task.hours ? `${task.hours} jam untuk seluruh tugas` : <span className="text-caption-foreground">Belum diperkirakan</span>}</Row>
-                {before.length > 0 && <Row label="Menunggu">{links(before)}</Row>}
-                {after.length > 0 && <Row label="Ditunggu">{links(after)}</Row>}
-                <Row label="Lampiran">
-                    {files.length} bukti, {documents.length} dokumen
+                <Row label="Jam kerja">{task.hours ? `${task.hours} jam untuk seluruh task` : <span className="text-caption-foreground">Belum diestimasi</span>}</Row>
+                {before.length > 0 && <Row label="Dependency">{links(before)}</Row>}
+                {after.length > 0 && <Row label="Blocking">{links(after)}</Row>}
+                <Row label="Attachment">
+                    {files.length} evidence, {documents.length} dokumen
                 </Row>
             </dl>
 
@@ -188,7 +190,7 @@ function Body({ data, onOpen }: { data: Detail; onOpen: (url: string) => void })
                             </span>
                         )}
                     </h3>
-                    {items.length > 0 && <Progress value={Math.round((checked / items.length) * 100)} label="Langkah selesai" />}
+                    {items.length > 0 && <Progress value={Math.round((checked / items.length) * 100)} label="Step done" />}
                     <ul className="mt-1">
                         {items.map((i) => (
                             <li key={i.id}>
@@ -201,7 +203,7 @@ function Body({ data, onOpen }: { data: Detail; onOpen: (url: string) => void })
                     </ul>
                     {canEditItems && (
                         <Add
-                            label="Langkah baru"
+                            label="Step baru"
                             value={step.data.text}
                             error={step.errors.text}
                             busy={step.processing}
@@ -225,7 +227,9 @@ function Body({ data, onOpen }: { data: Detail; onOpen: (url: string) => void })
                                 <p className="text-xs">
                                     <span className="font-semibold">{l.user}</span> <span className="text-caption-foreground">{dateTime(l.at)}</span>
                                 </p>
-                                <p className="break-words whitespace-pre-line">{l.body}</p>
+                                <p className="break-words whitespace-pre-line">
+                                    <Mentioned text={l.body ?? ''} people={mentionable} />
+                                </p>
                             </div>
                         </li>
                     ))}
@@ -233,6 +237,7 @@ function Body({ data, onOpen }: { data: Detail; onOpen: (url: string) => void })
                 {user!.role !== 'pengguna' && (
                     <Add
                         label="Tulis catatan"
+                        people={mentionable}
                         value={note.data.body}
                         error={note.errors.body}
                         busy={note.processing}
@@ -253,7 +258,7 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
     </div>
 );
 
-function Add({ label, value, error, busy, max, onChange, onSubmit }: { label: string; value: string; error?: string; busy: boolean; max: number; onChange: (v: string) => void; onSubmit: () => void }) {
+function Add({ label, people = [], value, error, busy, max, onChange, onSubmit }: { label: string; people?: Person[]; value: string; error?: string; busy: boolean; max: number; onChange: (v: string) => void; onSubmit: () => void }) {
     return (
         <form
             className="mt-3"
@@ -263,7 +268,9 @@ function Add({ label, value, error, busy, max, onChange, onSubmit }: { label: st
             }}
         >
             <div className="flex gap-2">
-                <input aria-label={label} placeholder={label} required maxLength={max} className="control min-w-0 flex-1" value={value} onChange={(e) => onChange(e.target.value)} />
+                <Mention people={people} value={value} onChange={onChange} up className="min-w-0 flex-1">
+                    {(aria) => <input {...(people.length ? aria : {})} aria-label={label} placeholder={people.length ? `${label}, @ untuk menyebut orang` : label} required maxLength={max} className="control" value={value} onChange={(e) => onChange(e.target.value)} />}
+                </Mention>
                 <Button type="submit" icon disabled={busy} aria-label={`Tambah: ${label}`} className="size-auto! w-11!">
                     <Plus />
                 </Button>

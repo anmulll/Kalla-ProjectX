@@ -3,10 +3,10 @@ import { Brand } from '../layout';
 import { LinkButton } from '../ui';
 
 const MESSAGES: Record<number, [string, string]> = {
-    403: ['Anda tidak punya akses', 'Halaman atau tindakan ini tidak tersedia untuk peran Anda.'],
-    404: ['Halaman tidak ditemukan', 'Alamatnya salah, datanya sudah dihapus, atau proyek ini bukan untuk Anda.'],
-    500: ['Terjadi kesalahan', 'Server gagal memproses permintaan. Coba lagi sebentar lagi.'],
-    503: ['Sedang dalam pemeliharaan', 'ProjectX akan kembali sebentar lagi.'],
+    403: ['Anda tidak punya akses', 'Halaman atau action ini tidak tersedia untuk role Anda.'],
+    404: ['Halaman tidak ditemukan', 'URL-nya salah, datanya sudah dihapus, atau project ini bukan untuk Anda.'],
+    500: ['Terjadi error', 'Server gagal memproses request. Coba lagi sebentar lagi.'],
+    503: ['Sedang maintenance', 'ProjectX akan kembali sebentar lagi.'],
 };
 
 export default function ErrorPage({ status }: { status: number }) {
@@ -19,7 +19,7 @@ export default function ErrorPage({ status }: { status: number }) {
                 <h1 className="mt-8 text-xl font-semibold tracking-tight">{title}</h1>
                 <p className="mt-1 mb-6 text-caption-foreground">{body}</p>
                 <LinkButton href="/" variant="primary">
-                    Ke halaman awal
+                    Ke Dashboard
                 </LinkButton>
             </div>
         </main>

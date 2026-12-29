@@ -19,7 +19,7 @@ class DocumentController extends Controller
         Gate::authorize('manage', $project);
         $document = Document::add($request, $project);
 
-        return back()->with('message', $document->path ? 'Dokumen diunggah.' : 'Tautan dokumen ditambahkan.');
+        return back()->with('message', $document->path ? 'Dokumen di-upload.' : 'Link dokumen ditambahkan.');
     }
 
     public function show(Project $project, Document $document): StreamedResponse
@@ -41,6 +41,6 @@ class DocumentController extends Controller
             Storage::delete($document->path);
         }
 
-        return back()->with('message', $document->path ? 'Dokumen dihapus.' : 'Tautan dokumen dihapus.');
+        return back()->with('message', $document->path ? 'Dokumen dihapus.' : 'Link dokumen dihapus.');
     }
 }

@@ -172,7 +172,7 @@ class TaskDetailTest extends TestCase
 
         $this->get($this->url)->assertInertia(fn (Page $page) => $page->where('task.description', 'Ukur lahan')
             ->where('logs', fn ($logs) => $logs->pluck('type')->all() === ['ubah', 'catatan', 'status'])
-            ->where('logs.0.body', "Penanggung jawab {$this->task->assignee->name} menjadi {$next->name}\nTenggat 10 Jan 2027 menjadi 12 Jan 2027")
+            ->where('logs.0.body', "PIC {$this->task->assignee->name} menjadi {$next->name}\nDeadline 10 Jan 2027 menjadi 12 Jan 2027")
             ->where('logs.2.status', 'terhambat')->where('logs.2.body', 'Izin'));
     }
 

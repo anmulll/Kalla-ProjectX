@@ -20,18 +20,18 @@ export function NewTask({ onClose, initial = 0 }: { onClose: () => void; initial
     const project = list?.find((p) => p.id === id) ?? list?.[0];
     if (!project) {
         return (
-            <Modal title="Tambah tugas" onClose={onClose}>
+            <Modal title="Tambah task" onClose={onClose}>
                 {failed ? (
-                    <Empty icon={TriangleAlert} title="Daftar proyek tidak bisa dimuat">
-                        Periksa sambungan, lalu buka formulir ini lagi.
+                    <Empty icon={TriangleAlert} title="List project tidak bisa di-load">
+                        Cek koneksi, lalu buka form ini lagi.
                     </Empty>
                 ) : list ? (
-                    <Empty icon={FolderKanban} title="Belum ada proyek untuk diisi">
-                        Tugas bisa ditambahkan ke proyek Anda yang sedang disiapkan atau berjalan.
+                    <Empty icon={FolderKanban} title="Belum ada project untuk diisi">
+                        Task bisa ditambahkan ke project Anda yang sedang planning atau in progress.
                     </Empty>
                 ) : (
                     <p role="status" className="py-10 text-center text-caption-foreground">
-                        Memuat proyek…
+                        Loading project…
                     </p>
                 )}
             </Modal>
@@ -47,7 +47,7 @@ export function NewTask({ onClose, initial = 0 }: { onClose: () => void; initial
             others={project.others}
             onClose={onClose}
             head={
-                <Field label="Proyek">
+                <Field label="Project">
                     {(p) => (
                         <select {...p} value={project.id} onChange={(e) => setId(Number(e.target.value))}>
                             {list!.map((c) => (
@@ -68,7 +68,7 @@ export function NewTaskButton() {
     return (
         <>
             <Button variant="primary" onClick={() => setOpen(true)}>
-                <Plus /> Tugas baru
+                <Plus /> Task baru
             </Button>
             {open && <NewTask onClose={() => setOpen(false)} />}
         </>

@@ -52,7 +52,7 @@ class MeetingController extends Controller
         Gate::authorize('addEvent', $project);
         abort_unless($event->type === 'meeting', 404);
         if ($event->starts_at->isFuture()) {
-            throw ValidationException::withMessages(['minutes' => 'Notulen bisa ditulis setelah meeting dimulai.']);
+            throw ValidationException::withMessages(['minutes' => 'MoM bisa ditulis setelah meeting dimulai.']);
         }
         $data = $request->validate([
             'minutes' => 'required|string|max:10000',
@@ -60,13 +60,13 @@ class MeetingController extends Controller
             'decisions' => 'array|max:30',
             // Sama dengan batas judul tugas, karena keputusan bisa langsung menjadi tugas.
             'decisions.*' => 'required|string|max:255',
-        ], attributes: ['minutes' => 'ringkasan pembahasan', 'decisions' => 'keputusan', 'decisions.*' => 'keputusan']);
+        ], attributes: ['minutes' => 'summary pembahasan', 'decisions' => 'keputusan', 'decisions.*' => 'keputusan']);
 
         DB::transaction(function () use ($event, $project, $data, $request) {
             $user = $request->user();
             $event = CalendarEvent::whereKey($event->id)->lockForUpdate()->firstOrFail();
             if ($event->revision() !== ($data['revision'] ?? null)) {
-                throw ValidationException::withMessages(['minutes' => "Notulen ini baru saja disimpan {$event->minutesAuthor?->name}. Salin tulisan Anda, buka lagi formulirnya, lalu gabungkan."]);
+                throw ValidationException::withMessages(['minutes' => "MoM ini baru saja disimpan {$event->minutesAuthor?->name}. Copy tulisan Anda, buka lagi form-nya, lalu gabungkan."]);
             }
             $first = ! $event->minutes_at;
             $event->fill(['minutes' => $data['minutes'], 'decisions' => implode("\n", array_unique(preg_replace('/\s+/', ' ', $data['decisions'] ?? []))) ?: null]);
@@ -76,9 +76,9 @@ class MeetingController extends Controller
             $event->fill(['minutes_by' => $user->id, 'minutes_at' => now()])->save();
             $event->setRelation('project', $project);
             // Peserta diberi tahu sekali saja. Perbaikan berikutnya cukup tercatat di riwayat.
-            $first ? $event->recordMinutes($user) : $project->log($user, 'meeting', "memperbarui notulen $event->title", $event->decisions);
+            $first ? $event->recordMinutes($user) : $project->log($user, 'meeting', "memperbarui MoM $event->title", $event->decisions);
         });
 
-        return back()->with('message', 'Notulen disimpan.');
+        return back()->with('message', 'MoM disimpan.');
     }
 }

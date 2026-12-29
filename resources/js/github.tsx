@@ -32,17 +32,17 @@ export function GithubCard({ project, repo, github, canLink, today }: Props) {
     const [linking, setLinking] = useState(false);
     const link = canLink && (
         <Button variant="ghost" onClick={() => setLinking(true)}>
-            {repo ? 'Ganti repo' : 'Pasangkan repo'}
+            {repo ? 'Ganti repo' : 'Connect repo'}
         </Button>
     );
     return (
-        <Card title="Repositori" note={repo ? 'GitHub, hanya terlihat oleh ICT' : undefined} className={FULL} action={link}>
+        <Card title="Repository" note={repo ? 'GitHub, hanya terlihat oleh ICT' : undefined} className={FULL} action={link}>
             {!repo ? (
                 <Empty icon={GitBranch} title="Belum ada repo">
-                    Commit, kontribusi, dan pull request tampil di sini setelah repo GitHub proyek dipasangkan.
+                    Commit, kontribusi, dan pull request tampil di sini setelah repo GitHub project di-connect.
                 </Empty>
             ) : (
-                <Deferred data="github" fallback={<p className="py-6 text-center text-sm text-caption-foreground">Mengambil data dari GitHub…</p>}>
+                <Deferred data="github" fallback={<p className="py-6 text-center text-sm text-caption-foreground">Fetching data dari GitHub…</p>}>
                     {github?.error !== undefined ? (
                         <p role="alert" className="text-sm text-destructive-text">
                             {github.error}
@@ -73,16 +73,16 @@ function Activity({ data, today }: { data: Exclude<GithubActivity, { error: stri
                 <External href={data.url} className="inline-flex items-center gap-1.5 font-medium">
                     {data.name} <ExternalLink aria-hidden className="size-3.5" />
                 </External>
-                <Badge>{data.private ? 'Privat' : 'Publik'}</Badge>
+                <Badge>{data.private ? 'Private' : 'Public'}</Badge>
             </p>
             {/* Tanpa bingkai: DESIGN.md melarang kartu di dalam kartu. */}
             <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 {(
                     [
                         ['Commit', data.truncated ? `${data.commits}+` : data.commits, `sejak ${date(data.since)}`],
-                        ['Pull request terbuka', data.pullCount >= 30 ? '30+' : data.pullCount, 'menunggu digabung'],
-                        ['Kontributor', data.authors.length, 'pada rentang yang sama'],
-                        ['Rilis terakhir', data.release ? <External href={data.release.url}>{data.release.name}</External> : '–', data.release ? date(data.release.at) : 'belum ada rilis'],
+                        ['Open pull request', data.pullCount >= 30 ? '30+' : data.pullCount, 'menunggu di-merge'],
+                        ['Contributor', data.authors.length, 'pada rentang yang sama'],
+                        ['Release terakhir', data.release ? <External href={data.release.url}>{data.release.name}</External> : '–', data.release ? date(data.release.at) : 'belum ada release'],
                     ] as [string, ReactNode, string][]
                 ).map(([label, value, note]) => (
                     <div key={label}>
@@ -111,7 +111,7 @@ function Activity({ data, today }: { data: Exclude<GithubActivity, { error: stri
                     {!data.recent.length && <p className="text-sm text-caption-foreground">Belum ada commit pada rentang ini.</p>}
                 </section>
                 <section>
-                    <h3 className={title}>Pull request terbuka</h3>
+                    <h3 className={title}>Open pull request</h3>
                     <ul>
                         {data.pulls.map((p) => (
                             <li key={p.number} className={row}>
@@ -120,12 +120,12 @@ function Activity({ data, today }: { data: Exclude<GithubActivity, { error: stri
                                 </External>
                                 <p className="text-xs text-caption-foreground">
                                     {p.author}, dibuka {shortDate(p.at)}
-                                    {p.draft && ', masih draf'}
+                                    {p.draft && ', masih draft'}
                                 </p>
                             </li>
                         ))}
                     </ul>
-                    {!data.pulls.length && <p className="text-sm text-caption-foreground">Tidak ada pull request yang terbuka.</p>}
+                    {!data.pulls.length && <p className="text-sm text-caption-foreground">Tidak ada pull request yang open.</p>}
                 </section>
                 <section>
                     <h3 className={title}>Commit per orang</h3>
@@ -191,7 +191,7 @@ function Contributions({ data, today }: { data: Exclude<GithubActivity, { error:
 function LinkModal({ project, repo, onClose }: { project: Project; repo: string | null; onClose: () => void }) {
     const form = useForm({ repo: repo ?? '' });
     return (
-        <Modal title="Repo GitHub proyek" onClose={onClose}>
+        <Modal title="Repo GitHub project" onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -199,11 +199,11 @@ function LinkModal({ project, repo, onClose }: { project: Project; repo: string 
                     form.patch(`/proyek/${project.id}/repo`, { preserveScroll: true, onSuccess: onClose });
                 }}
             >
-                <Field label="Alamat repo" error={form.errors.repo} hint="Kosongkan untuk melepas repo.">
-                    {(props) => <input {...props} value={form.data.repo} onChange={(e) => form.setData('repo', e.target.value)} placeholder="https://github.com/pemilik/nama" />}
+                <Field label="URL repo (opsional)" error={form.errors.repo} hint="Kosongkan untuk disconnect repo.">
+                    {(props) => <input {...props} inputMode="url" value={form.data.repo} onChange={(e) => form.setData('repo', e.target.value)} placeholder="https://github.com/pemilik/nama" />}
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing}>
-                    Simpan
+                    Simpan repo
                 </FormActions>
             </form>
         </Modal>

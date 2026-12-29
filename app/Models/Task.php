@@ -19,11 +19,11 @@ class Task extends Model
     /** Jumlah tugas aktif dalam seminggu yang dianggap kelebihan beban. */
     public const OVERLOAD = 5;
 
-    public const PRIORITIES = ['tinggi' => 'Tinggi', 'normal' => 'Normal', 'rendah' => 'Rendah'];
+    public const PRIORITIES = ['tinggi' => 'High', 'normal' => 'Normal', 'rendah' => 'Low'];
 
     public const MESSAGES = [
-        'start_date.after_or_equal' => 'Tanggal mulai tidak boleh sebelum proyek dimulai.',
-        'due_date.before_or_equal' => 'Tenggat melewati tenggat proyek. Ajukan perubahan jadwal lebih dulu.',
+        'start_date.after_or_equal' => 'Tanggal mulai tidak boleh sebelum project dimulai.',
+        'due_date.before_or_equal' => 'Deadline melewati deadline project. Request perubahan jadwal lebih dulu.',
     ];
 
     protected $guarded = [];
@@ -176,31 +176,31 @@ class Task extends Model
     public function recordStatus(User $by, TaskStatus $status, ?string $reason, ?\DateTimeInterface $at = null): void
     {
         if ($status === TaskStatus::Selesai) {
-            $this->project->log($by, 'tugas', "menyelesaikan tugas $this->title", null, $at);
+            $this->project->log($by, 'tugas', "menyelesaikan task $this->title", null, $at);
         } elseif ($status === TaskStatus::Terhambat) {
-            $this->project->log($by, 'tugas', "menandai tugas $this->title terhambat", $reason, $at);
-            Notice::send([$this->project->manager_id], $by, 'tugas', "Tugas terhambat: $this->title", $reason, $this->url(), $this->project, $at);
+            $this->project->log($by, 'tugas', "menandai task $this->title blocked", $reason, $at);
+            Notice::send([$this->project->manager_id], $by, 'tugas', "Task blocked: $this->title", $reason, $this->url(), $this->project, $at);
         }
     }
 
     /** Kabar status yang belum dibaca manajer tidak berlaku lagi begitu statusnya berubah. Mengembalikan jumlah yang ditarik. */
     public function withdrawStatusNotices(): int
     {
-        return $this->unreadNotices($this->project->manager_id, ['Tugas selesai: ', 'Tugas terhambat: ', 'Tidak lagi terhambat: ', 'Tugas dibuka lagi: '])->delete();
+        return $this->unreadNotices($this->project->manager_id, ['Task done: ', 'Task blocked: ', 'Tidak lagi blocked: ', 'Task dibuka lagi: '])->delete();
     }
 
     /** Kabar ke Kepala ICT tidak perlu dibaca lagi setelah hambatannya selesai. */
     public function closeEscalation(): void
     {
-        Notice::where('url', $this->url())->where('title', 'like', 'Terhambat % hari: %')->whereNull('read_at')->update(['read_at' => now()]);
+        Notice::where('url', $this->url())->where('title', 'like', 'Blocked % hari: %')->whereNull('read_at')->update(['read_at' => now()]);
     }
 
     /** Status yang diubah orang lain dikabarkan ke penanggung jawabnya. undo: bila kabar sebelumnya belum dibaca, cukup ditarik. */
     public function tellAssignee(User $by, bool $undo): void
     {
-        $withdrawn = $this->unreadNotices($this->assignee_id, ['Status tugas Anda diubah: '])->delete();
+        $withdrawn = $this->unreadNotices($this->assignee_id, ['Status task Anda diubah: '])->delete();
         if (! $undo || ! $withdrawn) {
-            Notice::send([$this->assignee_id], $by, 'tugas', "Status tugas Anda diubah: $this->title", "Menjadi {$this->status->label()} oleh $by->name".($this->blocked_reason ? ". $this->blocked_reason" : ''), $this->url(), $this->project);
+            Notice::send([$this->assignee_id], $by, 'tugas', "Status task Anda diubah: $this->title", "Menjadi {$this->status->label()} oleh $by->name".($this->blocked_reason ? ". $this->blocked_reason" : ''), $this->url(), $this->project);
         }
     }
 
@@ -210,7 +210,7 @@ class Task extends Model
         foreach ($this->dependents()->where('status', TaskStatus::Belum)->with('dependencies')->get() as $next) {
             if ($next->waitingFor()->isEmpty()) {
                 $next->unreadNotices($next->assignee_id, ['Menunggu lagi: '])->delete();
-                Notice::send([$next->assignee_id], $by, 'tugas', "Tugas bisa dimulai: $next->title", "$this->title sudah selesai", $next->url(), $this->project);
+                Notice::send([$next->assignee_id], $by, 'tugas', "Task bisa dimulai: $next->title", "$this->title sudah done", $next->url(), $this->project);
             }
         }
     }
@@ -222,7 +222,7 @@ class Task extends Model
             if ($next->waitingFor()->count() > 1) {
                 continue; // sejak awal masih menunggu tugas lain
             }
-            $withdrawn = $next->unreadNotices($next->assignee_id, ['Tugas bisa dimulai: '])->delete();
+            $withdrawn = $next->unreadNotices($next->assignee_id, ['Task bisa dimulai: '])->delete();
             if ($next->status !== TaskStatus::Belum || ! $withdrawn) {
                 $title = $next->status === TaskStatus::Selesai ? 'Periksa lagi' : 'Menunggu lagi';
                 Notice::send([$next->assignee_id], $by, 'tugas', "$title: $next->title", "$this->title dibuka lagi", $next->url(), $this->project);

@@ -5,22 +5,22 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CommandBox } from './command';
 import { LogoKalla } from './logo';
 import { NewTask } from './new-task';
-import { date, daysBetween } from './format';
+import { daysBetween, shortDate } from './format';
 import { PasswordForm } from './password-form';
 import type { Account, SharedProps } from './types';
 import { Avatar, Badge, Button, ConfirmButton, Dot, LinkButton, Modal } from './ui';
 
 type Page = [string, string, LucideIcon];
 const NAV: Page[] = [
-    ['/', 'Beranda', House],
-    ['/ringkasan', 'Ringkasan', LayoutGrid],
-    ['/proyek', 'Proyek', FolderKanban],
-    ['/tugas', 'Tugas', ListChecks],
+    ['/', 'Dashboard', House],
+    ['/ringkasan', 'Overview', LayoutGrid],
+    ['/proyek', 'Project', FolderKanban],
+    ['/tugas', 'Task', ListChecks],
     ['/tim', 'Tim', Users],
-    ['/kalender', 'Kalender', CalendarDays],
-    ['/kinerja', 'Kinerja', Target],
-    ['/persetujuan', 'Persetujuan', ClipboardCheck],
-    ['/pengaturan', 'Pengaturan', Settings],
+    ['/kalender', 'Calendar', CalendarDays],
+    ['/kinerja', 'Performance', Target],
+    ['/persetujuan', 'Approval', ClipboardCheck],
+    ['/pengaturan', 'Settings', Settings],
 ];
 /** Halaman yang bukan urusan peran itu tidak masuk menunya. Alamatnya tetap bisa dibuka lewat tautan. */
 const HIDDEN: Record<NonNullable<SharedProps['user']>['role'], string[]> = {
@@ -30,8 +30,8 @@ const HIDDEN: Record<NonNullable<SharedProps['user']>['role'], string[]> = {
     pengguna: ['/ringkasan', '/tugas', '/tim', '/persetujuan'],
 };
 const ACCOUNTS: Page = ['/akun', 'Akun', UserCog];
-/** Yang muat di bilah bawah ponsel. */
-const BOTTOM = ['/', '/proyek', '/tugas', '/tim', '/pengaturan'];
+/** Yang muat di bilah bawah ponsel. Kepala ICT lebih sering memutuskan pengajuan daripada mengubah pengaturan; Pengaturan tetap ada di menu atas. */
+const bottomFor = (role: NonNullable<SharedProps['user']>['role']) => ['/', '/proyek', '/tugas', '/tim', role === 'kepala_ict' ? '/persetujuan' : '/pengaturan'];
 function pagesFor(user: NonNullable<SharedProps['user']>): Page[] {
     return [...NAV.filter(([href]) => !HIDDEN[user.role].includes(href)), ...(user.managesAccounts ? [ACCOUNTS] : [])];
 }
@@ -67,7 +67,7 @@ export function useDark() {
 export function ThemeToggle() {
     const dark = useDark();
     return (
-        <Button icon onClick={() => setTheme(!dark)} aria-label={dark ? 'Pakai mode terang' : 'Pakai mode gelap'} title={dark ? 'Mode terang' : 'Mode gelap'}>
+        <Button icon onClick={() => setTheme(!dark)} aria-label={dark ? 'Pakai light mode' : 'Pakai dark mode'} title={dark ? 'Light mode' : 'Dark mode'}>
             {dark ? <Sun /> : <Moon />}
         </Button>
     );
@@ -103,37 +103,37 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     const [path] = url.split('?');
     const [password, setPassword] = useState(false);
     return (
-        <div className="relative flex h-full flex-col gap-6 overflow-y-auto p-5">
-            <nav aria-label="Menu utama" className="space-y-1.5">
-                {pagesFor(user).map(([href, label, Icon]) => {
-                    const active = isActive(href, path);
-                    return (
-                        <Link
-                            key={href}
-                            href={href}
-                            onClick={onNavigate}
-                            aria-current={active ? 'page' : undefined}
-                            className={clsx(
-                                'flex items-center gap-3 rounded-lg border px-3.5 py-2.5 text-sm font-medium transition-colors',
-                                active ? 'border-sidebar-accent-border bg-sidebar-accent text-sidebar-accent-foreground' : 'border-transparent text-sidebar-foreground hover:bg-secondary hover:text-foreground',
-                            )}
-                        >
-                            <Icon aria-hidden className={clsx('size-[18px] shrink-0', active && 'text-sidebar-primary')} />
-                            <span className="flex-1">{label}</span>
-                            {href === '/persetujuan' && user.toDecide > 0 && <Count n={user.toDecide} label="menunggu keputusan Anda" className={menuCount} />}
-                            {active && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-sidebar-primary shadow-glow-dot" />}
-                        </Link>
-                    );
-                })}
-            </nav>
+        <div className="flex h-full flex-col">
+            <div className="relative flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 pt-4 not-hover:not-focus-within:[scrollbar-color:transparent_transparent]">
+                <nav aria-label="Menu utama" className="space-y-1">
+                    {pagesFor(user).map(([href, label, Icon]) => {
+                        const active = isActive(href, path);
+                        return (
+                            <Link
+                                key={href}
+                                href={href}
+                                onClick={onNavigate}
+                                aria-current={active ? 'page' : undefined}
+                                className={clsx(
+                                    'flex items-center gap-3 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors',
+                                    active ? 'border-sidebar-accent-border bg-sidebar-accent text-sidebar-accent-foreground' : 'border-transparent text-sidebar-foreground hover:bg-secondary hover:text-foreground',
+                                )}
+                            >
+                                <Icon aria-hidden className={clsx('size-[18px] shrink-0', active && 'text-sidebar-primary')} />
+                                <span className="flex-1">{label}</span>
+                                {href === '/persetujuan' && user.toDecide > 0 && <Count n={user.toDecide} label="menunggu approval Anda" className={menuCount} />}
+                                {active && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-sidebar-primary shadow-glow-dot" />}
+                            </Link>
+                        );
+                    })}
+                </nav>
 
-            <RunningProjects onNavigate={onNavigate} />
+                <RunningProjects onNavigate={onNavigate} />
 
-            <div className="mt-auto space-y-4">
                 {props.demo && (
-                    <div className="space-y-2 border-t pt-4">
+                    <div className="mt-auto space-y-2 border-t pt-4">
                         <label className="block text-xs font-medium text-caption-foreground">
-                            Lihat sebagai
+                            View as
                             <select
                                 className="control mt-1.5"
                                 value={props.accounts.find((a) => a.name === user.name)?.email ?? ''}
@@ -148,31 +148,32 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                                 className="w-full"
                                 method="post"
                                 url="/demo/reset"
-                                title="Kembalikan data contoh?"
-                                body="Semua perubahan pada proyek dan kalender, termasuk bukti yang diunggah, akan hilang. Akun contoh kembali ke peran dan unit awalnya. Akun yang Anda tambahkan tetap ada."
-                                confirm="Kembalikan"
+                                title="Reset data demo?"
+                                body="Semua perubahan pada project dan calendar, termasuk evidence yang di-upload, akan hilang. Akun demo kembali ke role dan unit awalnya. Akun yang Anda tambahkan tetap ada."
+                                confirm="Reset"
                             >
-                                <RotateCcw /> Kembalikan data contoh
+                                <RotateCcw /> Reset data demo
                             </ConfirmButton>
                         )}
                     </div>
                 )}
-                <div className="flex items-center gap-2.5 border-t pt-4">
-                    <button type="button" title="Ganti kata sandi" aria-haspopup="dialog" onClick={() => setPassword(true)} className="-m-1.5 flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-secondary">
-                        <Avatar name={user.name} self />
-                        <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold">{user.name}</span>
-                            <span className="block text-xs text-caption-foreground">{user.unit ? `${user.roleLabel}, ${user.unit}` : user.roleLabel}</span>
-                            <span className="sr-only">Ganti kata sandi</span>
-                        </span>
-                    </button>
-                    <Button variant="ghost" icon aria-label="Keluar" title="Keluar" onClick={() => router.post('/keluar')}>
-                        <LogOut />
-                    </Button>
-                </div>
+            </div>
+            {/* Akun dan logout selalu terlihat, menu di atasnya yang digulir. */}
+            <div className="flex items-center gap-2.5 border-t border-sidebar-border px-5 py-3">
+                <button type="button" title="Ganti password" aria-haspopup="dialog" onClick={() => setPassword(true)} className="-m-1.5 flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-secondary">
+                    <Avatar name={user.name} self />
+                    <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">{user.name}</span>
+                        <span className="block text-xs text-caption-foreground">{user.unit ? `${user.roleLabel}, ${user.unit}` : user.roleLabel}</span>
+                        <span className="sr-only">Ganti password</span>
+                    </span>
+                </button>
+                <Button variant="ghost" icon aria-label="Logout" title="Logout" onClick={() => router.post('/keluar')}>
+                    <LogOut />
+                </Button>
             </div>
             {password && (
-                <Modal title="Ganti kata sandi" onClose={() => setPassword(false)}>
+                <Modal title="Ganti password" onClose={() => setPassword(false)}>
                     <PasswordForm onCancel={() => setPassword(false)} />
                 </Modal>
             )}
@@ -211,11 +212,11 @@ function RunningProjects({ onNavigate }: { onNavigate?: () => void }) {
     const part = next?.tasks ? Math.round((next.done / next.tasks) * 100) : 0;
     return (
         <div className="space-y-4">
-            <nav aria-label="Proyek berjalan">
+            <nav aria-label="Project aktif">
                 <div className="flex items-center justify-between border-t px-3.5 pt-4 pb-1">
-                    <h2 className="text-xs font-medium text-caption-foreground">Proyek berjalan</h2>
+                    <h2 className="text-xs font-medium text-caption-foreground">Project aktif</h2>
                     {user!.canPropose && (
-                        <Link href="/proyek" onClick={onNavigate} aria-label="Usulkan proyek baru" className="-my-1.5 -mr-1.5 rounded-md p-1.5 text-caption-foreground hover:text-foreground">
+                        <Link href="/proyek" onClick={onNavigate} aria-label="Usulkan project baru" className="-my-1.5 -mr-1.5 rounded-md p-1.5 text-caption-foreground hover:text-foreground">
                             <Plus aria-hidden className="size-4" />
                         </Link>
                     )}
@@ -226,14 +227,14 @@ function RunningProjects({ onNavigate }: { onNavigate?: () => void }) {
                             <Link href={`/proyek/${p.id}`} onClick={onNavigate} aria-current={url === `/proyek/${p.id}` ? 'page' : undefined} className="flex items-center gap-3 rounded-lg px-3.5 py-1.5 text-sm text-sidebar-foreground hover:bg-secondary hover:text-foreground aria-[current=page]:bg-secondary">
                                 <Dot color={p.color} />
                                 <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                                {p.late > 0 && <Count n={p.late} label="tugas terlambat" className="bg-destructive-soft px-2 py-px text-destructive-soft-foreground" />}
+                                {p.late > 0 && <Count n={p.late} label="task overdue" className="bg-destructive-soft px-2 py-px text-destructive-soft-foreground" />}
                             </Link>
                         </li>
                     ))}
                 </ul>
                 {running.length > 5 && (
                     <Link href="/proyek" onClick={onNavigate} className="block rounded-md px-3.5 py-1.5 text-xs text-primary-text hover:underline">
-                        Semua {running.length} proyek
+                        Semua {running.length} project
                     </Link>
                 )}
             </nav>
@@ -243,11 +244,11 @@ function RunningProjects({ onNavigate }: { onNavigate?: () => void }) {
                         {part}%
                     </span>
                     <span className="min-w-0">
-                        <span className="block text-xs text-caption-foreground">Akan selesai</span>
+                        <span className="block text-xs text-caption-foreground">Deadline terdekat</span>
                         <span className="block truncate text-sm font-semibold">{next.name}</span>
                         <span className="block text-xs text-caption-foreground tabular-nums">
-                            {date(next.end)}, {daysBetween(today, next.end)} hari lagi
-                            <span className="sr-only">, {part}% selesai</span>
+                            {shortDate(next.end)}, {daysBetween(today, next.end)} hari lagi
+                            <span className="sr-only">, {part}% done</span>
                         </span>
                     </span>
                 </Link>
@@ -258,9 +259,9 @@ function RunningProjects({ onNavigate }: { onNavigate?: () => void }) {
 
 function Notifications({ unread }: { unread: number }) {
     return (
-        <LinkButton icon href="/notifikasi" aria-label={unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'} className="relative">
+        <LinkButton icon href="/notifikasi" aria-label={unread ? `Notifikasi, ${unread} unread` : 'Notifikasi'} className="relative">
             <Bell />
-            {unread > 0 && <Count n={unread} label="belum dibaca" className="absolute -top-2 -right-2 bg-accent px-1.5 text-accent-foreground" />}
+            {unread > 0 && <Count n={unread} label="unread" className="absolute -top-2 -right-2 bg-accent px-1.5 text-accent-foreground" />}
         </LinkButton>
     );
 }
@@ -287,7 +288,7 @@ function Toast() {
                     {/* Di halaman tugasnya sendiri kotak unggahnya sudah ada. */}
                     {shown.proof && shown.proof !== url.split('?')[0] && (
                         <Link href={shown.proof} onClick={() => setShown(null)} className="pointer-events-auto -my-2 rounded-md px-2 py-2 font-semibold text-primary-text underline-offset-4 hover:underline">
-                            Unggah bukti
+                            Upload evidence
                         </Link>
                     )}
                     {shown.undo && (
@@ -299,7 +300,7 @@ function Toast() {
                                 setShown(null);
                             }}
                         >
-                            Urungkan
+                            Undo
                         </button>
                     )}
                 </p>
@@ -359,7 +360,7 @@ export function Layout({ children }: { children: ReactNode }) {
     return (
         <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
             <a href="#isi" className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
-                Langsung ke isi
+                Skip ke konten
             </a>
             <aside className="sticky top-0 hidden h-dvh flex-col border-r border-sidebar-border bg-sidebar lg:flex">
                 <div className="px-6 pt-6 pb-2">
@@ -381,7 +382,7 @@ export function Layout({ children }: { children: ReactNode }) {
                     <div className="flex items-center gap-3">
                         {demo && (
                             <Badge tone="warning" className="max-[26rem]:hidden">
-                                Data contoh
+                                Data demo
                             </Badge>
                         )}
                         <Button icon onClick={search} aria-label="Cari">
@@ -394,16 +395,16 @@ export function Layout({ children }: { children: ReactNode }) {
                 <div className="hidden items-center gap-3 px-8 pt-5 lg:flex">
                     <button type="button" aria-haspopup="dialog" onClick={search} className="flex w-full max-w-md items-center gap-3 rounded-lg border border-input bg-field px-3.5 py-2.5 text-sm text-caption-foreground transition-colors hover:bg-muted-hover hover:text-foreground">
                         <Search aria-hidden className="size-[18px] shrink-0" />
-                        <span className="flex-1 text-left">Cari atau jalankan perintah</span>
+                        <span className="flex-1 text-left">Cari atau jalankan command</span>
                         <kbd className="rounded-sm border border-border-control px-1.5 text-xs">Ctrl K</kbd>
                     </button>
                     <span className="ml-auto flex items-center gap-3">
-                        {demo && <Badge tone="warning">Data contoh</Badge>}
+                        {demo && <Badge tone="warning">Data demo</Badge>}
                         <Notifications unread={unread} />
                         <ThemeToggle />
                         {user!.role === 'manajer' && (
                             <Button variant="primary" onClick={() => setBox('tugas')}>
-                                <Plus aria-hidden /> Tugas baru
+                                <Plus aria-hidden /> Task baru
                             </Button>
                         )}
                     </span>
@@ -414,7 +415,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
             <nav aria-label="Menu bawah" className="fixed inset-x-3 bottom-3 z-40 flex justify-around rounded-2xl border border-sidebar-border bg-sidebar p-1.5 shadow-overlay lg:hidden">
                 {pagesFor(user!)
-                    .filter(([href]) => BOTTOM.includes(href))
+                    .filter(([href]) => bottomFor(user!.role).includes(href))
                     .map(([href, label, Icon]) => {
                         const active = isActive(href, url.split('?')[0]);
                         return (

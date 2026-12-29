@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import clsx from 'clsx';
 import { X, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { date, initials, thousands } from './format';
 import type { Member, Project, Step, StepState, TaskStatus } from './types';
@@ -45,29 +45,29 @@ export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; 
 }
 
 export const projectStatuses: Record<Project['status'], string> = {
-    draf: 'Draf',
-    diajukan: 'Menunggu persetujuan',
-    persiapan: 'Persiapan',
-    berjalan: 'Berjalan',
-    ditunda: 'Ditunda',
-    selesai: 'Selesai',
-    ditolak: 'Ditolak',
-    ditarik: 'Ditarik',
-    dibatalkan: 'Dibatalkan',
+    draf: 'Draft',
+    diajukan: 'Menunggu approval',
+    persiapan: 'Planning',
+    berjalan: 'In Progress',
+    ditunda: 'On Hold',
+    selesai: 'Done',
+    ditolak: 'Rejected',
+    ditarik: 'Withdrawn',
+    dibatalkan: 'Cancelled',
 };
 
 export function projectState(p: Pick<Project, 'status' | 'condition' | 'daysLate'>): { tone: Tone; label: string } {
     if (p.status !== 'berjalan') return { tone: p.status === 'diajukan' || p.status === 'persiapan' ? 'info' : p.status === 'ditunda' ? 'warning' : 'neutral', label: projectStatuses[p.status] };
-    if (p.condition === 'terlambat') return { tone: 'danger', label: `Terlambat ${p.daysLate} hari` };
-    if (p.condition === 'berisiko') return { tone: 'warning', label: 'Berisiko' };
-    return { tone: 'success', label: 'Sesuai jadwal' };
+    if (p.condition === 'terlambat') return { tone: 'danger', label: `Overdue ${p.daysLate} hari` };
+    if (p.condition === 'berisiko') return { tone: 'warning', label: 'At Risk' };
+    return { tone: 'success', label: 'On Track' };
 }
 
 export const taskStates: Record<TaskStatus, { tone: Tone; label: string }> = {
-    belum: { tone: 'neutral', label: 'Belum mulai' },
-    berjalan: { tone: 'info', label: 'Berjalan' },
-    terhambat: { tone: 'warning', label: 'Terhambat' },
-    selesai: { tone: 'success', label: 'Selesai' },
+    belum: { tone: 'neutral', label: 'To Do' },
+    berjalan: { tone: 'info', label: 'In Progress' },
+    terhambat: { tone: 'warning', label: 'Blocked' },
+    selesai: { tone: 'success', label: 'Done' },
 };
 
 /** footer menempel di dasar kartu, juga saat kartu ikut setinggi kartu di sebelahnya. */
@@ -170,11 +170,11 @@ const emptyStep = 'bg-track dark:bg-muted-foreground/30';
 
 /** fill: titik di keterangan. bar: potongan batangnya. */
 export const stepStates: Record<StepState, { label: string; fill: string; bar: string; text?: string }> = {
-    selesai: { label: 'selesai', fill: 'bg-primary', bar: 'glow-brand' },
-    terlambat: { label: 'terlambat', fill: 'bg-destructive', bar: 'glow-danger', text: 'font-semibold text-destructive-text' },
-    terhambat: { label: 'terhambat', fill: 'bg-accent', bar: 'glow-gold', text: 'font-semibold text-accent-text' },
-    berjalan: { label: 'berjalan', fill: 'bg-chart-3', bar: 'glow-info' },
-    belum: { label: 'belum mulai', fill: emptyStep, bar: emptyStep },
+    selesai: { label: 'done', fill: 'bg-primary', bar: 'glow-brand' },
+    terlambat: { label: 'overdue', fill: 'bg-destructive', bar: 'glow-danger', text: 'font-semibold text-destructive-text' },
+    terhambat: { label: 'blocked', fill: 'bg-accent', bar: 'glow-gold', text: 'font-semibold text-accent-text' },
+    berjalan: { label: 'in progress', fill: 'bg-chart-3', bar: 'glow-info' },
+    belum: { label: 'to do', fill: emptyStep, bar: emptyStep },
 };
 
 const groupSteps = (steps: Step[]) => (Object.keys(stepStates) as StepState[]).map((state) => steps.filter((s) => s.state === state)).filter((list) => list.length);
@@ -200,7 +200,7 @@ export function Steps({ steps, max = 12, axis }: { steps: Step[]; max?: number; 
                         <span
                             className={clsx('block h-full rounded-xs group-hover/step:brightness-125', stepStates[state].bar, i === 0 && 'rounded-l-full', !axis?.openEnd && i === parts.length - 1 && 'rounded-r-full')}
                         />
-                        <Tip step title={list.length > 1 ? `${list.length} tugas ${stepStates[state].label}` : title} at={axis ? (axis.left + axis.width * middle) / 100 : middle}>
+                        <Tip step title={list.length > 1 ? `${list.length} task ${stepStates[state].label}` : title} at={axis ? (axis.left + axis.width * middle) / 100 : middle}>
                             {list.length > 1 ? (
                                 <>
                                     {list.slice(0, NAMED).map((s, n) => (
@@ -210,9 +210,9 @@ export function Steps({ steps, max = 12, axis }: { steps: Step[]; max?: number; 
                                 </>
                             ) : (
                                 <>
-                                    <span>Tahap {phase}</span>
+                                    <span>Phase {phase}</span>
                                     <span>
-                                        <span className="inline-block first-letter:uppercase">{stepStates[state].label}</span>, tenggat {date(due)}
+                                        <span className="inline-block first-letter:uppercase">{stepStates[state].label}</span>, deadline {date(due)}
                                     </span>
                                 </>
                             )}
@@ -235,13 +235,13 @@ export function StepBar({ steps, plan, label, max, className }: { steps: Step[];
             aria-valuenow={value}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuetext={[`${value}%`, ...counts, plan !== undefined && `rencana ${plan}%`].filter(Boolean).join(', ')}
+            aria-valuetext={[`${value}%`, ...counts, plan !== undefined && `plan ${plan}%`].filter(Boolean).join(', ')}
             className={clsx('relative h-1.5', className)}
         >
             <Steps steps={steps} max={max} />
             {plan !== undefined && (
                 <span className="group/step absolute -inset-y-[3px] w-0.5 -translate-x-1/2 rounded-full bg-foreground before:absolute before:-inset-x-0.5 before:-inset-y-1" style={{ left: `${plan}%` }}>
-                    <Tip step title={`Rencana hari ini ${plan}%`} at={plan / 100} />
+                    <Tip step title={`Plan hari ini ${plan}%`} at={plan / 100} />
                 </span>
             )}
         </div>
@@ -315,8 +315,9 @@ export const PROJECT_COLOURS = [
     { id: 5, label: 'Emas muda', fill: 'bg-chart-5' },
 ];
 
+/** Kotak, bukan bulat: titik bulat di aplikasi ini selalu berarti status. */
 export function Dot({ color, className }: { color: number; className?: string }) {
-    return <span aria-hidden className={clsx('size-2.5 shrink-0 rounded-full', PROJECT_COLOURS[color - 1]?.fill, className)} />;
+    return <span aria-hidden className={clsx('size-2.5 shrink-0 rounded-[3px]', PROJECT_COLOURS[color - 1]?.fill, className)} />;
 }
 
 /** self: pengguna yang sedang masuk, dengan gradasi hijau ke emas dari KALLA. */
@@ -363,45 +364,112 @@ export function Empty({ icon: Icon, title, children, action }: { icon: LucideIco
     );
 }
 
-type ControlProps = { id: string; 'aria-invalid': boolean; 'aria-describedby'?: string; className: string };
+type ControlProps = { id: string; 'aria-invalid': boolean; 'aria-describedby'?: string; className: string; onInvalid: (e: FormEvent<HTMLElement>) => void; onInput: (e: FormEvent<HTMLElement>) => void; onBlur: (e: FormEvent<HTMLElement>) => void };
+type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+/** Pesan isian yang belum benar, pengganti balon bawaan browser yang memakai bahasa browsernya. */
+function problem(el: Control) {
+    const { validity } = el;
+    const limit = (value: string) => (el.type === 'date' ? date(value) : value);
+    if (validity.valueMissing) return el.tagName === 'SELECT' ? 'Pilih salah satu.' : 'Wajib diisi.';
+    if (validity.typeMismatch) return el.type === 'email' ? 'Format email belum valid.' : 'Link harus lengkap, diawali https://.';
+    if (validity.rangeUnderflow) return `Paling ${el.type === 'date' ? 'awal' : 'sedikit'} ${limit((el as HTMLInputElement).min)}.`;
+    if (validity.rangeOverflow) return `Paling ${el.type === 'date' ? 'lambat' : 'banyak'} ${limit((el as HTMLInputElement).max)}.`;
+    return 'Input belum valid.';
+}
 
 export function Field({ label, error, hint, children }: { label: string; error?: string; hint?: ReactNode; children: (props: ControlProps) => ReactNode }) {
     const id = useId();
-    const described = error || hint ? `${id}-note` : undefined;
+    const box = useRef<HTMLDivElement>(null);
+    const [invalid, setInvalid] = useState<string>();
+    const [count, setCount] = useState<string>();
+    const shown = error ?? invalid;
+    const note = shown ?? hint;
+    const described = note ? `${id}-note` : undefined;
+    // Kesalahan dari server: fokus pindah ke isian pertama yang ditolak.
+    useEffect(() => {
+        const first = error ? box.current?.closest('form')?.querySelector<HTMLElement>('[aria-invalid="true"]') : null;
+        if (first && box.current!.contains(first)) first.focus();
+    }, [error]);
+    const recheck = (e: FormEvent<HTMLElement>) => {
+        if (invalid && (e.currentTarget as Control).validity.valid) setInvalid(undefined);
+    };
     return (
-        <div>
-            <label htmlFor={id} className="mb-1.5 block text-xs font-medium text-caption-foreground">
+        <div ref={box}>
+            <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
                 {label}
             </label>
-            {children({ id, 'aria-invalid': !!error, 'aria-describedby': described, className: 'control' })}
-            {(error || hint) && (
-                <p id={described} role={error ? 'alert' : undefined} className={clsx('mt-1.5 text-xs', error ? 'text-destructive-text' : 'text-caption-foreground')}>
-                    {error ?? hint}
-                </p>
+            {children({
+                id,
+                'aria-invalid': !!shown,
+                'aria-describedby': described,
+                className: 'control',
+                onInvalid: (e) => {
+                    e.preventDefault();
+                    const el = e.currentTarget as Control;
+                    setInvalid(problem(el));
+                    if (el.form?.querySelector('input:invalid, select:invalid, textarea:invalid') === el) el.focus();
+                },
+                onInput: (e) => {
+                    recheck(e);
+                    const el = e.currentTarget as HTMLTextAreaElement;
+                    // Sisa huruf baru disebut saat batasnya sudah dekat.
+                    if (el.maxLength > 0 && el.tagName === 'TEXTAREA') setCount(el.value.length >= el.maxLength * 0.8 ? `${el.value.length} dari ${el.maxLength} karakter` : undefined);
+                },
+                onBlur: recheck,
+            })}
+            {(note || count) && (
+                <div className="mt-1.5 flex justify-between gap-3 text-xs">
+                    <p id={described} role={shown ? 'alert' : undefined} className={shown ? 'font-medium text-destructive-text' : 'text-caption-foreground'}>
+                        {note}
+                    </p>
+                    {count && <p className="ml-auto shrink-0 text-caption-foreground tabular-nums">{count}</p>}
+                </div>
             )}
         </div>
     );
 }
 
-/** Pilihan lebih dari satu. options: [nilai, tulisan, keterangan]. */
+/** Pilihan lebih dari satu. options: [nilai, tulisan, keterangan]. Bila banyak, bisa dicari. */
 export function CheckList({ legend, options, value, onChange, error, hint }: { legend: string; options: [number, string, string][]; value: number[]; onChange: (value: number[]) => void; error?: string; hint?: string }) {
+    const [query, setQuery] = useState('');
+    const wanted = query.trim().toLowerCase();
+    const shown = options.filter(([, label, note]) => `${label} ${note}`.toLowerCase().includes(wanted));
     return (
-        <fieldset>
-            <legend className="mb-1.5 text-xs font-medium text-caption-foreground">
+        <fieldset className="min-w-0">
+            <legend className="mb-1.5 text-sm font-medium">
                 {legend}
-                {value.length > 0 && `, ${value.length} dipilih`}
+                {value.length > 0 && <span className="font-normal text-caption-foreground">, {value.length} dipilih</span>}
             </legend>
-            <div className="max-h-44 overflow-y-auto rounded-lg border border-input bg-field p-1.5">
-                {options.map(([id, label, note]) => (
-                    <label key={id} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted-hover">
-                        <input type="checkbox" className="checkbox" checked={value.includes(id)} onChange={(e) => onChange(e.target.checked ? [...value, id] : value.filter((v) => v !== id))} />
-                        <span className="min-w-0 flex-1 truncate">{label}</span>
-                        <span className="text-xs text-caption-foreground">{note}</span>
-                    </label>
-                ))}
+            <div className="rounded-lg border border-input bg-field p-1.5">
+                {options.length > 8 && (
+                    <input
+                        type="search"
+                        aria-label={`Cari di ${legend}`}
+                        placeholder="Cari…"
+                        className="control mb-1.5 py-1.5!"
+                        value={query}
+                        // Mencari bukan mengisi, jadi tidak membuat formulirnya dianggap berubah.
+                        onChange={(e) => {
+                            e.stopPropagation();
+                            setQuery(e.target.value);
+                        }}
+                        onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                    />
+                )}
+                <div className="max-h-44 overflow-y-auto">
+                    {shown.map(([id, label, note]) => (
+                        <label key={id} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted-hover has-checked:bg-muted">
+                            <input type="checkbox" className="checkbox" checked={value.includes(id)} onChange={(e) => onChange(e.target.checked ? [...value, id] : value.filter((v) => v !== id))} />
+                            <span className="min-w-0 flex-1 truncate">{label}</span>
+                            <span className="text-xs text-caption-foreground">{note}</span>
+                        </label>
+                    ))}
+                    {!shown.length && <p className="px-2 py-1.5 text-caption-foreground">Tidak ada yang cocok.</p>}
+                </div>
             </div>
             {(error || hint) && (
-                <p role={error ? 'alert' : undefined} className={clsx('mt-1.5 text-xs', error ? 'text-destructive-text' : 'text-caption-foreground')}>
+                <p role={error ? 'alert' : undefined} className={clsx('mt-1.5 text-xs', error ? 'font-medium text-destructive-text' : 'text-caption-foreground')}>
                     {error ?? hint}
                 </p>
             )}
@@ -421,41 +489,73 @@ export function MoneyInput({ value, onValue, ...props }: Omit<ComponentProps<'in
     );
 }
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/**
+ * Pop up: judul dan tombol simpan tetap terlihat saat isinya digulir, kursor langsung di isian pertama, dan Escape atau tombol tutup
+ * bertanya dulu bila isiannya sudah diubah. Di ponsel menempel di bawah layar.
+ */
+export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
     const ref = useRef<HTMLDialogElement>(null);
     const id = useId();
+    const dirty = useRef(false);
+    const [asking, setAsking] = useState(false);
     // Layout effect: dialog ditutup sebelum dilepas dari halaman, jadi fokus kembali ke tombol asalnya.
     useLayoutEffect(() => {
         const dialog = ref.current!;
         dialog.showModal();
+        // Di layar sentuh tidak, supaya papan ketik tidak langsung menutupi formulirnya.
+        if (matchMedia('(pointer: fine)').matches) dialog.querySelector<HTMLElement>('form :is(input:not([type=checkbox], [type=file], [type=search]), select, textarea):enabled')?.focus();
         return () => dialog.close();
     }, []);
+    const dismiss = () => (dirty.current ? setAsking(true) : onClose());
     return (
         <dialog
             ref={ref}
             aria-labelledby={id}
+            // Pop up di dalam pop up: tombol Escape hanya menutup yang paling atas.
             onCancel={(e) => {
                 e.preventDefault();
-                onClose();
+                e.stopPropagation();
+                if (e.target === e.currentTarget) dismiss();
             }}
-            className="w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-border-green bg-popover p-0 shadow-overlay"
+            // Escape dua kali berturut-turut menutup dialog tanpa bisa dicegah.
+            onClose={(e) => e.target === e.currentTarget && !ref.current!.open && onClose()}
+            className={clsx(
+                'max-h-[min(92dvh,52rem)] overflow-y-auto overscroll-contain rounded-xl border border-border-green bg-popover p-0 shadow-overlay max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none',
+                wide ? 'w-[min(40rem,calc(100vw-2rem))]' : 'w-[min(32rem,calc(100vw-2rem))]',
+            )}
         >
-            <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-4">
-                <h2 id={id} className="text-base font-semibold">
-                    {title}
-                </h2>
-                <Button variant="ghost" icon onClick={onClose} aria-label="Tutup" className="-mr-2">
-                    <X />
-                </Button>
+            <div className="sticky top-0 z-20 border-b border-border-faint bg-popover px-6 py-3.5">
+                <div className="flex items-center justify-between gap-4">
+                    <h2 id={id} className="text-lg font-semibold text-balance">
+                        {title}
+                    </h2>
+                    <Button variant="ghost" icon onClick={dismiss} aria-label="Tutup" className="-mr-2 shrink-0">
+                        <X />
+                    </Button>
+                </div>
+                {asking && (
+                    <div role="alert" className="mt-3 flex flex-wrap items-center justify-end gap-2 rounded-lg bg-warning-soft px-3 py-2 text-warning-soft-foreground">
+                        <p className="mr-auto font-medium">Perubahan belum disimpan. Discard?</p>
+                        <Button autoFocus onClick={() => setAsking(false)}>
+                            Lanjut edit
+                        </Button>
+                        <Button variant="danger" onClick={onClose}>
+                            Discard
+                        </Button>
+                    </div>
+                )}
             </div>
-            <div className="px-6 pb-6">{children}</div>
+            <div className="px-6 pt-5 pb-6" onChange={() => (dirty.current = true)}>
+                {children}
+            </div>
         </dialog>
     );
 }
 
 export function FormActions({ onCancel, busy, busyLabel = 'Menyimpan…', disabled, children, danger }: { onCancel: () => void; busy: boolean; busyLabel?: string; disabled?: boolean; children: ReactNode; danger?: boolean }) {
     return (
-        <div className="flex justify-end gap-2 pt-2">
+        // Menempel di dasar pop up, supaya tombol simpan tidak perlu dicari pada formulir panjang.
+        <div className="sticky bottom-0 z-10 -mx-6 flex justify-end gap-2 border-t border-border-faint bg-popover px-6 py-4 max-sm:*:flex-1 [form:last-child>&]:-mb-6">
             <Button onClick={onCancel}>Batal</Button>
             <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={busy || disabled}>
                 {busy ? busyLabel : children}

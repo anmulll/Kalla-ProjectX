@@ -1,9 +1,23 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
+import { CalendarOff } from 'lucide-react';
 import { useRef } from 'react';
-import type { CalendarEvent, Person, Project } from './types';
+import { longDate } from './format';
+import type { CalendarEvent, Person, Project, SharedProps } from './types';
 import { CheckList, Field, FormActions, Modal } from './ui';
 
 const ms = (at: string) => Date.parse(`${at}Z`);
+
+/** "Lama 1 jam 30 menit", atau tanpa tulisan bila waktunya belum lengkap atau terbalik. */
+function lasts(length: number) {
+    if (!(length > 0)) return undefined;
+    const minutes = Math.round(length / 60000);
+    const parts = [
+        [Math.floor(minutes / 1440), 'hari'],
+        [Math.floor(minutes / 60) % 24, 'jam'],
+        [minutes % 60, 'menit'],
+    ] as const;
+    return `Durasi ${parts.flatMap(([n, unit]) => (n ? `${n} ${unit}` : [])).join(' ')}`;
+}
 
 /** on: hari untuk acara baru, atau acara yang diubah. */
 type Props = { on: string | CalendarEvent; people: Person[]; onClose: () => void } & ({ project: Pick<Project, 'id' | 'team'> } | { project?: undefined; projects: { id: number; name: string }[]; canCreateGeneral: boolean });
@@ -24,6 +38,9 @@ export function EventModal({ on, people, onClose, ...props }: Props) {
         attendees: invited,
     });
     const { data, setData, errors } = form;
+    // Hanya memberi tahu: meeting di hari libur kadang memang disengaja.
+    const [from, to] = [data.starts_at.slice(0, 10), data.ends_at.slice(0, 10)];
+    const holidays = Object.entries(usePage<SharedProps>().props.holidays).filter(([day]) => day === from || (day > from && day <= to));
     // Waktu selesai ikut bergeser saat waktu mulai diubah, sehingga lama acara tetap.
     const length = useRef(ms(data.ends_at) - ms(data.starts_at));
     const changeStart = (starts_at: string) => {
@@ -35,9 +52,9 @@ export function EventModal({ on, people, onClose, ...props }: Props) {
         if (ends_at > data.starts_at && data.starts_at) length.current = ms(ends_at) - ms(data.starts_at);
         setData('ends_at', ends_at);
     };
-    const [title, submit] = event ? [props.project ? 'Ubah meeting' : 'Ubah acara', 'Simpan perubahan'] : props.project ? ['Jadwalkan meeting', 'Jadwalkan meeting'] : ['Tambah acara', 'Tambah acara'];
+    const [title, submit] = event ? [props.project ? 'Edit meeting' : 'Edit event', 'Simpan perubahan'] : props.project ? ['Jadwalkan meeting', 'Jadwalkan meeting'] : ['Tambah event', 'Tambah event'];
     return (
-        <Modal title={title} onClose={onClose}>
+        <Modal wide title={title} onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -53,7 +70,7 @@ export function EventModal({ on, people, onClose, ...props }: Props) {
                 <div className="grid gap-4 sm:grid-cols-2">
                     {!event && !props.project && (
                         <>
-                            <Field label="Jenis" error={errors.type}>
+                            <Field label="Tipe" error={errors.type}>
                                 {(p) => (
                                     <select {...p} value={data.type} onChange={(e) => setData('type', e.target.value)}>
                                         <option value="meeting">Meeting</option>
@@ -61,10 +78,10 @@ export function EventModal({ on, people, onClose, ...props }: Props) {
                                     </select>
                                 )}
                             </Field>
-                            <Field label="Proyek" error={errors.project_id}>
+                            <Field label="Project" error={errors.project_id}>
                                 {(p) => (
                                     <select {...p} required={!props.canCreateGeneral} value={data.project_id} onChange={(e) => setData('project_id', e.target.value)}>
-                                        <option value="">{props.canCreateGeneral ? 'Umum, bukan proyek' : 'Pilih proyek'}</option>
+                                        <option value="">{props.canCreateGeneral ? 'General, bukan project' : 'Pilih project'}</option>
                                         {props.projects.map((project) => (
                                             <option key={project.id} value={project.id}>
                                                 {project.name}
@@ -75,15 +92,26 @@ export function EventModal({ on, people, onClose, ...props }: Props) {
                             </Field>
                         </>
                     )}
-                    <Field label="Mulai" error={errors.starts_at}>
+                    <Field label="Mulai" error={errors.starts_at} hint={data.starts_at ? longDate(data.starts_at.slice(0, 10)) : undefined}>
                         {(p) => <input {...p} type="datetime-local" required value={data.starts_at} onChange={(e) => changeStart(e.target.value)} />}
                     </Field>
-                    <Field label="Selesai" error={errors.ends_at}>
+                    <Field label="Selesai" error={errors.ends_at} hint={lasts(ms(data.ends_at) - ms(data.starts_at))}>
                         {(p) => <input {...p} type="datetime-local" required value={data.ends_at} onChange={(e) => changeEnd(e.target.value)} />}
                     </Field>
                 </div>
-                <Field label="Lokasi atau tautan rapat" error={errors.location}>
-                    {(p) => <input {...p} maxLength={255} value={data.location} onChange={(e) => setData('location', e.target.value)} />}
+                {/* Wadahnya selalu ada supaya pembaca layar mengumumkan isinya saat muncul. */}
+                <div role="status" className="empty:mb-0!">
+                    {holidays.length > 0 && (
+                        <p className="flex items-start gap-2.5 rounded-md bg-warning-soft px-3 py-2.5 text-warning-soft-foreground">
+                            <CalendarOff aria-hidden className="mt-0.5 size-4 shrink-0" />
+                            <span>
+                                Libur nasional: {holidays.map(([day, name]) => `${longDate(day)} (${name})`).join(', ')}. Tetap bisa disimpan.
+                            </span>
+                        </p>
+                    )}
+                </div>
+                <Field label="Lokasi atau link meeting (opsional)" error={errors.location}>
+                    {(p) => <input {...p} maxLength={255} placeholder="Misalnya Meeting room lantai 2" value={data.location} onChange={(e) => setData('location', e.target.value)} />}
                 </Field>
                 <CheckList legend="Peserta" options={invitees.map((p) => [p.id, p.name, p.role])} value={data.attendees} onChange={(v) => setData('attendees', v)} />
                 <FormActions onCancel={onClose} busy={form.processing}>

@@ -26,7 +26,7 @@ class Feedback extends Model
     {
         [$text, $body, $to, $title] = $step === 'kirim'
             ? ['memberi feedback', $this->body, $this->project->manager_id, "Feedback baru dari $by->name"]
-            : ["menindaklanjuti feedback {$this->author->name}", $this->reply, $this->author_id, 'Feedback Anda sudah ditindaklanjuti'];
+            : ["follow up feedback {$this->author->name}", $this->reply, $this->author_id, 'Feedback Anda sudah di-follow up'];
         $this->project->log($by, 'feedback', $text, $body, $at);
         Notice::send([$to], $by, 'feedback', $title, $body, "/proyek/$this->project_id/feedback", $this->project, $at);
     }

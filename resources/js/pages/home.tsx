@@ -6,6 +6,7 @@ import { longDate } from '../format';
 import { ActivityFeed, DueList, FeedbackList, OpenTasks, ProjectsOnTrack, TeamLoad, type Activity, type Feedback } from '../home-parts';
 import { isLate } from '../project-parts';
 import { Schedule } from '../schedule';
+import { DAYS } from '../timeline';
 import type { Load, DatedTask, Project, SharedProps } from '../types';
 import { Avatar, Button, buttonClass } from '../ui';
 import { WeekCard } from '../workload';
@@ -21,7 +22,7 @@ const greeting = () => {
 export default function Home({ projects, tasks, activity, days = [], people, unchecked = 0, feedback }: Props) {
     const { user, today, weekStart, url } = { ...usePage<SharedProps>().props, url: usePage().url };
     const me = user!;
-    const [weeks, setWeeks] = useRemember(6, 'linimasa-minggu');
+    const [range, setRange] = useRemember(DAYS, 'linimasa-hari');
     // ?orang= datang dari halaman Tim. Anggota mulanya melihat tugasnya sendiri.
     const [person, setPerson] = useState(() => Number(new URLSearchParams(url.split('?')[1]).get('orang')) || (me.role === 'anggota' ? me.id : 0));
     const mine = me.role === 'anggota' ? tasks.filter((t) => t.assigneeId === me.id) : tasks;
@@ -32,18 +33,18 @@ export default function Home({ projects, tasks, activity, days = [], people, unc
 
     return (
         <>
-            <Head title="Beranda" />
+            <Head title="Dashboard" />
             <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <h1 className="text-metric-sm font-bold tracking-tight">
                         {greeting()}, {me.name.split(' ')[0]}
                     </h1>
                     <p className="mt-1 text-sm text-caption-foreground">
-                        {longDate(today)}, {open.length} tugas terbuka
-                        {late > 0 && <strong className="font-semibold text-destructive-text">, {late} terlambat</strong>}
+                        {longDate(today)}, {open.length} open task
+                        {late > 0 && <strong className="font-semibold text-destructive-text">, {late} overdue</strong>}
                         {unchecked > 0 && (
                             <Link href="/tugas" className="font-semibold text-accent-text underline-offset-4 hover:underline">
-                                , {unchecked} perlu Anda periksa
+                                , {unchecked} perlu Anda review
                             </Link>
                         )}
                     </p>
@@ -51,7 +52,7 @@ export default function Home({ projects, tasks, activity, days = [], people, unc
                 <div className="flex flex-wrap items-center gap-2">
                     {people && (
                         <Link href="/tim" className="flex items-center gap-2 rounded-full border bg-card py-1 pr-3 pl-1 text-xs font-semibold hover:bg-secondary">
-                            <span aria-hidden className="flex -space-x-2">
+                            <span aria-hidden className="flex -space-x-1">
                                 {people.slice(0, 6).map((p) => (
                                     <span key={p.id} className="rounded-full bg-card ring-2 ring-card">
                                         <Avatar name={p.name} />
@@ -61,15 +62,15 @@ export default function Home({ projects, tasks, activity, days = [], people, unc
                             {people.length} orang
                         </Link>
                     )}
-                    <div role="group" aria-label="Rentang linimasa" className="flex gap-1 rounded-lg border bg-card p-1">
-                        {[2, 6].map((w) => (
-                            <Button key={w} variant={weeks === w ? 'outline' : 'ghost'} aria-pressed={weeks === w} onClick={() => setWeeks(w)}>
-                                {w} minggu
+                    <div role="group" aria-label="Range timeline" className="flex gap-1 rounded-lg border bg-card p-1">
+                        {([[14, '2 minggu'], [DAYS, `${DAYS} hari`]] as const).map(([n, label]) => (
+                            <Button key={n} variant={range === n ? 'outline' : 'ghost'} aria-pressed={range === n} onClick={() => setRange(n)}>
+                                {label}
                             </Button>
                         ))}
                     </div>
                     <a href="/laporan" className={buttonClass({})}>
-                        <Printer /> Cetak rekap
+                        <Printer /> Print report
                     </a>
                 </div>
             </header>
@@ -80,7 +81,7 @@ export default function Home({ projects, tasks, activity, days = [], people, unc
                     {booked ? <WeekCard people={booked} days={days} /> : <FeedbackList feedback={feedback ?? []} />}
                     <ProjectsOnTrack projects={projects} />
                 </div>
-                <Schedule projects={projects} tasks={tasks} today={today} weeks={weeks} weekStart={weekStart} people={people} person={person} onPerson={setPerson} />
+                <Schedule projects={projects} tasks={tasks} today={today} range={range} weekStart={weekStart} people={people} person={person} onPerson={setPerson} />
                 <div className={clsx('grid grid-cols-[minmax(0,1fr)] gap-4 *:min-w-0 md:grid-cols-2', people && 'xl:grid-cols-3')}>
                     <DueList tasks={person ? tasks.filter((t) => t.assigneeId === person) : tasks} today={today} />
                     {people && <TeamLoad people={people} />}

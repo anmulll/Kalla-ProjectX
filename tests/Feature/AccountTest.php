@@ -110,9 +110,9 @@ class AccountTest extends TestCase
         $this->get('/akun')->assertInertia(fn (Page $page) => $page->where('people', fn ($people) => collect($people)->firstWhere('id', $member->id)['held'] === ['projects' => [], 'tasks' => 1, 'risks' => 1]
             && collect($people)->firstWhere('id', $project->manager_id)['held'] === ['projects' => ['Gudang'], 'tasks' => 0, 'risks' => 0]));
 
-        $this->post("/akun/$member->id/nonaktif")->assertSessionHasErrors(['account' => "$member->name masih memegang 1 tugas dan 1 risiko. Alihkan lebih dulu."]);
+        $this->post("/akun/$member->id/nonaktif")->assertSessionHasErrors(['account' => "$member->name masih memegang 1 task dan 1 risk. Reassign lebih dulu."]);
         $this->patch("/akun/$member->id", $this->fieldsOf($member, ['role' => 'manajer']))->assertSessionHasErrors('role');
-        $this->post("/akun/$project->manager_id/nonaktif")->assertSessionHasErrors(['account' => "{$project->manager->name} masih memegang proyek Gudang. Alihkan lebih dulu."]);
+        $this->post("/akun/$project->manager_id/nonaktif")->assertSessionHasErrors(['account' => "{$project->manager->name} masih memegang project Gudang. Reassign lebih dulu."]);
         $task->update(['status' => TaskStatus::Selesai]);
         $risk->update(['status' => 'ditutup']);
         $this->post("/akun/$member->id/nonaktif")->assertSessionHasNoErrors();
@@ -131,9 +131,9 @@ class AccountTest extends TestCase
 
         $this->nextRequest()->getJson('/denyut')->assertUnauthorized();
         $this->nextRequest()->get('/')->assertRedirect('/masuk');
-        $this->nextRequest()->post('/masuk', ['email' => $member->email, 'password' => 'password'])->assertSessionHasErrors(['email' => 'Akun ini dinonaktifkan. Hubungi pengelola akun.']);
+        $this->nextRequest()->post('/masuk', ['email' => $member->email, 'password' => 'password'])->assertSessionHasErrors(['email' => 'Akun ini dinonaktifkan. Hubungi admin akun.']);
         // Tanpa kata sandi yang benar, status akunnya tidak dibocorkan.
-        $this->post('/masuk', ['email' => $member->email, 'password' => 'salah'])->assertSessionHasErrors(['email' => 'Email atau kata sandi salah.']);
+        $this->post('/masuk', ['email' => $member->email, 'password' => 'salah'])->assertSessionHasErrors(['email' => 'Email atau password salah.']);
         $this->assertGuest();
 
         $this->actingAs($this->keeper)->post("/akun/$member->id/aktif")->assertSessionHasNoErrors();
@@ -228,9 +228,9 @@ class AccountTest extends TestCase
         $this->post("/akun/$rina->id/aktif");
 
         $this->assertSame([
-            ['menambahkan akun Rina Utami', 'rina@kalla.test, Anggota'],
-            ['mengubah akun Rina Utami', "Peran Anggota menjadi Manajer Proyek\nDijadikan pengelola akun"],
-            ['membuat kata sandi sementara untuk Rina Utami', null],
+            ['menambahkan akun Rina Utami', 'rina@kalla.test, Member'],
+            ['mengubah akun Rina Utami', "Role Member menjadi Project Manager\nDijadikan admin akun"],
+            ['generate password sementara untuk Rina Utami', null],
             ['menonaktifkan akun Rina Utami', null],
             ['mengaktifkan lagi akun Rina Utami', null],
         ], AccountLog::orderBy('id')->get()->map(fn (AccountLog $l) => [$l->text, $l->detail])->all());
@@ -251,7 +251,7 @@ class AccountTest extends TestCase
         $this->delete("/akun/unit/$unit->id")->assertSessionHasErrors(['unit' => 'Kalla Surya masih dipakai 1 akun.']);
         $member->delete();
         $project = $this->project(['unit_id' => $unit->id]);
-        $this->delete("/akun/unit/$unit->id")->assertSessionHasErrors(['unit' => 'Kalla Surya masih dipakai 1 proyek.']);
+        $this->delete("/akun/unit/$unit->id")->assertSessionHasErrors(['unit' => 'Kalla Surya masih dipakai 1 project.']);
         $project->delete();
         $this->delete("/akun/unit/$unit->id")->assertSessionHasNoErrors();
         $this->assertModelMissing($unit);
@@ -262,7 +262,7 @@ class AccountTest extends TestCase
     {
         $this->artisan('akun:pengelola', ['email' => 'ict@kalla.test'])->assertFailed();
         $this->artisan('akun:pengelola', ['email' => 'ICT@kalla.test', '--nama' => 'Tim ICT', '--peran' => 'pengguna'])->assertFailed();
-        $this->artisan('akun:pengelola', ['email' => 'ICT@kalla.test', '--nama' => 'Tim ICT'])->expectsOutputToContain('Kata sandi sementara')->assertSuccessful();
+        $this->artisan('akun:pengelola', ['email' => 'ICT@kalla.test', '--nama' => 'Tim ICT'])->expectsOutputToContain('Password sementara')->assertSuccessful();
         $first = User::where('email', 'ict@kalla.test')->sole();
         $this->assertSame([Role::KepalaIct, true, true], [$first->role, $first->manages_accounts, $first->must_change_password]);
 
@@ -272,7 +272,7 @@ class AccountTest extends TestCase
         $this->artisan('akun:pengelola', ['email' => $member->email])->assertSuccessful();
         $member->refresh();
         $this->assertTrue($member->manages_accounts && ! $member->disabled_at && Hash::check('password', $member->password));
-        $this->artisan('akun:pengelola', ['email' => $member->email, '--sandi' => true])->expectsOutputToContain('Kata sandi sementara')->assertSuccessful();
+        $this->artisan('akun:pengelola', ['email' => $member->email, '--sandi' => true])->expectsOutputToContain('Password sementara')->assertSuccessful();
         $this->assertFalse(Hash::check('password', $member->fresh()->password));
     }
 

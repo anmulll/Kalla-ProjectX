@@ -80,7 +80,7 @@ class CalendarController extends Controller
             $event->notify($data['attendees'] ?? [], $request->user(), "Undangan $event->type: $event->title");
         });
 
-        return back()->with('message', 'Acara ditambahkan ke kalender.');
+        return back()->with('message', 'Event ditambahkan ke calendar.');
     }
 
     /** Jenis dan proyek acara tetap. */
@@ -122,6 +122,6 @@ class CalendarController extends Controller
         $page = "/proyek/$event->project_id/meeting";
         $back = parse_url(url()->previous(), PHP_URL_PATH) === "$page/$event->id" ? redirect($page) : back();
 
-        return $back->with('message', 'Acara dihapus.');
+        return $back->with('message', 'Event dihapus.');
     }
 }

@@ -13,7 +13,7 @@ class Expense extends Model
     /** Kategori biaya yang sama untuk semua unit, dipakai rencana dan pengeluaran. */
     public const CATEGORIES = ['Tenaga kerja', 'Material', 'Peralatan', 'Jasa dan vendor', 'Perizinan', 'Operasional', 'Lain-lain'];
 
-    public const MESSAGES = ['spent_on.before_or_equal' => 'Tanggal pengeluaran tidak boleh setelah hari ini.'];
+    public const MESSAGES = ['spent_on.before_or_equal' => 'Tanggal expense tidak boleh setelah hari ini.'];
 
     protected $guarded = [];
 

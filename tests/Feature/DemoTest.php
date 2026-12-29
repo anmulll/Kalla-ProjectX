@@ -152,9 +152,9 @@ class DemoTest extends TestCase
         $this->as('fikri')->post("/proyek/{$project->id}/selesai", $done)->assertSessionHasErrors('project');
         $this->assertSame(ProjectStatus::Berjalan, $project->fresh()->status);
 
-        $this->as('anwar')->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHas('message', 'Pengajuan disetujui.');
+        $this->as('anwar')->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHas('message', 'Request di-approve.');
         $this->as('fikri')->post("/proyek/{$project->id}/selesai", $done)->assertSessionHasNoErrors();
-        $this->as('anwar')->post('/persetujuan/'.$project->approvals()->latest('id')->first()->id, ['approve' => true])->assertSessionHas('message', 'Pengajuan disetujui.');
+        $this->as('anwar')->post('/persetujuan/'.$project->approvals()->latest('id')->first()->id, ['approve' => true])->assertSessionHas('message', 'Request di-approve.');
         $this->assertSame(ProjectStatus::Selesai, $project->fresh()->status);
     }
 

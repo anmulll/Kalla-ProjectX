@@ -62,7 +62,7 @@ class WorkflowTest extends TestCase
 
         $project = Project::sole();
         $this->assertSame([null, $manager->id, ProjectStatus::Draf], [$project->unit_id, $project->manager_id, $project->status]);
-        $this->assertSame(['Lengkapi draf proyek Jembatan'], Notice::where('user_id', $manager->id)->pluck('title')->all());
+        $this->assertSame(['Lengkapi draft project Jembatan'], Notice::where('user_id', $manager->id)->pluck('title')->all());
     }
 
     public function test_task_dates_stay_inside_the_project(): void
@@ -114,11 +114,11 @@ class WorkflowTest extends TestCase
         $this->actingAs($project->manager)->post($team, ['user_id' => $person->id, 'duty' => 'Juru ukur'])->assertSessionHasNoErrors();
         // Manajer selalu paling depan.
         $this->get("/proyek/{$project->id}")->assertInertia(fn ($page) => $page
-            ->where('project.team.0.role', 'Manajer proyek')->where('project.team.1.role', 'Juru ukur'));
+            ->where('project.team.0.role', 'Project Manager')->where('project.team.1.role', 'Juru ukur'));
 
         $this->patch("$team/{$person->id}", ['duty' => str_repeat('a', 61)])->assertSessionHasErrors('duty');
         $this->patch("$team/{$person->id}", ['duty' => ''])->assertSessionHasNoErrors();
-        $this->get('/proyek')->assertInertia(fn ($page) => $page->where('projects.0.team.1.role', 'Anggota tim'));
+        $this->get('/proyek')->assertInertia(fn ($page) => $page->where('projects.0.team.1.role', 'Member tim'));
 
         $outsider = $this->user(Role::Anggota);
         $this->patch("$team/{$outsider->id}", ['duty' => 'Juru ukur'])->assertNotFound();
@@ -238,7 +238,7 @@ class WorkflowTest extends TestCase
         $member = $this->user(Role::Anggota, $this->unit());
         $try = fn (string $email, string $password = 'salah') => $this->post('/masuk', ['email' => $email, 'password' => $password]);
         for ($i = 0; $i < 30; $i++) {
-            $try("orang$i@contoh.id")->assertSessionHasErrors(['email' => 'Email atau kata sandi salah.']);
+            $try("orang$i@contoh.id")->assertSessionHasErrors(['email' => 'Email atau password salah.']);
         }
         $try($member->email, 'password')->assertSessionHasErrors('email');
         $this->assertGuest();

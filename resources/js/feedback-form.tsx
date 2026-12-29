@@ -27,7 +27,7 @@ export function FeedbackForm({ projectId, onCancel, onSent }: { projectId: numbe
                         maxLength={2000}
                         value={form.data.body}
                         onChange={(e) => form.setData('body', e.target.value)}
-                        placeholder="Pertanyaan atau arahan untuk tim proyek"
+                        placeholder="Pertanyaan atau arahan untuk tim project"
                     />
                 )}
             </Field>

@@ -22,7 +22,11 @@ class TaskNoteController extends Controller
         $task->log($request->user(), 'catatan', $data['body']);
         // Yang pernah menulis di sini ikut diberi tahu, supaya pertanyaan Kepala ICT tidak dijawab diam-diam.
         $writers = User::whereIn('id', $task->logs()->where('type', 'catatan')->select('user_id'))->get()->filter(fn (User $u) => $u->can('view', $project));
-        Notice::send([$task->assignee_id, $project->manager_id, ...$writers], $request->user(), 'tugas', "Catatan baru di $task->title", $data['body'], $task->url(), $project);
+        $mentioned = $project->mentioned($data['body']);
+        Notice::send($mentioned, $request->user(), 'tugas', "{$request->user()->name} menyebut Anda di $task->title", $data['body'], $task->url(), $project);
+        // Yang disebut cukup mendapat satu notifikasi.
+        $others = collect([$task->assignee_id, $project->manager_id])->concat($writers->modelKeys())->diff($mentioned->modelKeys());
+        Notice::send($others, $request->user(), 'tugas', "Catatan baru di $task->title", $data['body'], $task->url(), $project);
 
         return back()->with('message', 'Catatan ditambahkan.');
     }

@@ -23,7 +23,7 @@ class TaskDocumentController extends Controller
             $task->documents()->attach(Document::add($request, $project));
         }
 
-        return back()->with('message', 'Dokumen dikaitkan dengan tugas.');
+        return back()->with('message', 'Dokumen di-attach ke task.');
     }
 
     public function destroy(Task $task, Document $document): RedirectResponse
@@ -31,6 +31,6 @@ class TaskDocumentController extends Controller
         Gate::authorize('updateStatus', $task);
         $task->documents()->detach($document);
 
-        return back()->with('message', 'Dokumen dilepas dari tugas.');
+        return back()->with('message', 'Dokumen di-detach dari task.');
     }
 }

@@ -16,6 +16,21 @@ enum ProjectStatus: string
     case Ditarik = 'ditarik';
     case Dibatalkan = 'dibatalkan';
 
+    public function label(): string
+    {
+        return match ($this) {
+            self::Draf => 'Draft',
+            self::Diajukan => 'Menunggu approval',
+            self::Persiapan => 'Planning',
+            self::Berjalan => 'In Progress',
+            self::Ditunda => 'On Hold',
+            self::Selesai => 'Done',
+            self::Ditolak => 'Rejected',
+            self::Ditarik => 'Withdrawn',
+            self::Dibatalkan => 'Cancelled',
+        };
+    }
+
     /** @return list<self> Proyek yang disiapkan, dikembalikan, berjalan, ditunda, atau menunggu persetujuan. */
     public static function unfinished(): array
     {

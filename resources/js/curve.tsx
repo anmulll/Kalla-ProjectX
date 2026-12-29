@@ -5,9 +5,9 @@ import { date, dayNumber, daysBetween, fromDayNumber, shortMonth } from './forma
 export type CurvePoint = { date: string; plan: number; done: number | null; spent: number | null };
 
 const SERIES = [
-    { key: 'plan', name: 'Rencana pekerjaan', short: 'Rencana', stroke: 'stroke-caption-foreground', dash: true },
-    { key: 'spent', name: 'Anggaran terpakai', short: 'Anggaran', stroke: 'stroke-chart-3', fill: 'bg-chart-3' },
-    { key: 'done', name: 'Pekerjaan selesai', short: 'Selesai', stroke: 'stroke-chart-1', fill: 'bg-chart-1' },
+    { key: 'plan', name: 'Progress plan', short: 'Plan', stroke: 'stroke-caption-foreground', dash: true },
+    { key: 'spent', name: 'Budget terpakai', short: 'Budget', stroke: 'stroke-chart-3', fill: 'bg-chart-3' },
+    { key: 'done', name: 'Progress aktual', short: 'Done', stroke: 'stroke-chart-1', fill: 'bg-chart-1' },
 ] as const;
 
 /** Titik terakhir yang sudah tiba. */
@@ -18,7 +18,7 @@ export function curveNote(points: CurvePoint[]) {
     const now = points[latest(points)];
     if (!now) return null;
     const gap = now.done! - now.plan;
-    return gap === 0 ? 'sesuai rencana' : `${Math.abs(gap)} poin ${gap < 0 ? 'di belakang' : 'di depan'} rencana`;
+    return gap === 0 ? 'on track' : `${Math.abs(gap)} poin ${gap < 0 ? 'behind' : 'ahead'} plan`;
 }
 
 function Key({ series: s }: { series: (typeof SERIES)[number] }) {
@@ -68,10 +68,10 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
 
     const rows = (
         <table className="w-full text-left text-xs tabular-nums">
-            <caption className="sr-only">Kurva-S: rencana, pekerjaan selesai menurut lama tiap tugas, dan anggaran terpakai per tanggal</caption>
+            <caption className="sr-only">S-Curve: plan, progress berdasarkan durasi tiap task, dan budget terpakai per tanggal</caption>
             <thead>
                 <tr className="border-b text-caption-foreground">
-                    {['Tanggal', 'Rencana', 'Selesai', 'Anggaran'].map((h, i) => (
+                    {['Tanggal', 'Plan', 'Done', 'Budget'].map((h, i) => (
                         <th key={h} scope="col" className={clsx('py-2 font-medium', i > 0 && 'text-right')}>
                             {h}
                         </th>
@@ -118,7 +118,7 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
                 <div
                     role="group"
                     tabIndex={0}
-                    aria-label={`Kurva-S. ${SERIES.map((s) => `${s.name} ${current?.[s.key] ?? 0}%`).join(', ')}. Tekan panah kiri atau kanan untuk membaca tanggal lain.`}
+                    aria-label={`S-Curve. ${SERIES.map((s) => `${s.name} ${current?.[s.key] ?? 0}%`).join(', ')}. Tekan panah kiri atau kanan untuk membaca tanggal lain.`}
                     className="absolute inset-y-0 right-0 left-11 touch-pan-y rounded-sm"
                     onPointerMove={follow}
                     onPointerDown={follow}

@@ -7,31 +7,34 @@ import type { SharedProps } from '../types';
 import { Avatar, Button, Card, ConfirmButton, Dot, Field, LinkButton, PageHeader, PROJECT_COLOURS } from '../ui';
 
 type Member = { id: number; name: string; role: string; weekly: number };
-type Props = { canAdmin: boolean; alerts: string[] | null; projects: { id: number; name: string; color: number }[]; members: Member[] };
+type Props = { canAdmin: boolean; alerts: string[]; projects: { id: number; name: string; color: number }[]; members: Member[] };
 
 const ALERTS = [
-    ['rangkuman', 'Rangkuman hari Senin', 'Tugas Anda yang perlu selesai minggu itu.'],
-    ['tenggat', 'Tugas lewat tenggat', 'Tenggat dekat dan yang sudah lewat, milik Anda dan tim yang Anda pimpin.'],
-    ['beban', 'Melebihi jam kerja', 'Untuk manajer proyek dan Kepala ICT: orang yang tugasnya melebihi jam kerjanya.'],
+    ['rangkuman', 'Weekly digest', 'Task Anda yang harus selesai minggu itu, dikirim di hari kerja pertama.'],
+    ['tenggat', 'Task overdue', 'Deadline dekat dan yang sudah overdue, milik Anda dan tim yang Anda pimpin.'],
+    ['beban', 'Over capacity', 'Untuk PM dan Kepala ICT: orang yang task-nya melebihi jam kerjanya.'],
+    ['email', 'Kirim ke email', 'Notifikasi yang belum dibaca dalam 10 menit, digabung dalam satu email.'],
 ] as const;
 
 export default function Settings({ canAdmin, alerts, projects, members }: Props) {
     const { user, demo } = usePage<SharedProps>().props;
     const dark = useDark();
     const leads = user!.role === 'kepala_ict' || user!.role === 'manajer';
+    // Wakil unit tidak memegang tugas, jadi hanya pilihan emailnya yang berlaku.
+    const applies = (id: string) => id === 'email' || (user!.role !== 'pengguna' && (id !== 'beban' || leads));
 
     return (
         <>
-            <Head title="Pengaturan" />
-            <PageHeader title="Pengaturan">{canAdmin ? 'Tampilan, ruang kerja, peringatan, dan anggota' : 'Tampilan dan peringatan untuk Anda'}</PageHeader>
+            <Head title="Settings" />
+            <PageHeader title="Settings">{canAdmin ? 'Tampilan, workspace, alert, dan member' : 'Tampilan dan alert untuk Anda'}</PageHeader>
             {/* Tinggi kartunya jauh berbeda, jadi dialirkan per kolom supaya tidak ada ruang kosong. */}
             <div className="gap-4 xl:columns-2 *:mb-4 *:break-inside-avoid">
-                <Card title="Tampilan" note="hanya di perangkat ini">
-                    <div role="group" aria-label="Tema" className="flex gap-2">
+                <Card title="Tampilan" note="hanya di device ini">
+                    <div role="group" aria-label="Theme" className="flex gap-2">
                         {(
                             [
-                                [false, 'Terang', Sun],
-                                [true, 'Gelap', Moon],
+                                [false, 'Light', Sun],
+                                [true, 'Dark', Moon],
                             ] as const
                         ).map(([value, label, Icon]) => (
                             <Button key={label} variant="ghost" aria-pressed={dark === value} className={clsx(dark === value && 'bg-primary-soft! text-primary-text!')} onClick={() => setTheme(value)}>
@@ -41,33 +44,31 @@ export default function Settings({ canAdmin, alerts, projects, members }: Props)
                     </div>
                 </Card>
 
-                {alerts && (
-                    <Card title="Peringatan" note="masuk ke Notifikasi">
-                        <ul className="space-y-3">
-                            {ALERTS.filter(([id]) => id !== 'beban' || leads).map(([id, label, hint]) => (
-                                <li key={id}>
-                                    <label className="flex items-start gap-3">
-                                        <input
-                                            type="checkbox"
-                                            className="checkbox mt-0.5"
-                                            checked={alerts.includes(id)}
-                                            onChange={(e) => router.put('/pengaturan/peringatan', { alerts: e.target.checked ? [...alerts, id] : alerts.filter((a) => a !== id) }, { preserveScroll: true })}
-                                        />
-                                        <span>
-                                            <span className="block font-medium">{label}</span>
-                                            <span className="block text-sm text-caption-foreground">{hint}</span>
-                                        </span>
-                                    </label>
-                                </li>
-                            ))}
-                        </ul>
-                    </Card>
-                )}
+                <Card title="Alert" note="masuk ke Notifikasi">
+                    <ul className="space-y-3">
+                        {ALERTS.filter(([id]) => applies(id)).map(([id, label, hint]) => (
+                            <li key={id}>
+                                <label className="flex items-start gap-3">
+                                    <input
+                                        type="checkbox"
+                                        className="checkbox mt-0.5"
+                                        checked={alerts.includes(id)}
+                                        onChange={(e) => router.put('/pengaturan/peringatan', { alerts: e.target.checked ? [...alerts, id] : alerts.filter((a) => a !== id) }, { preserveScroll: true })}
+                                    />
+                                    <span>
+                                        <span className="block font-medium">{label}</span>
+                                        <span className="block text-sm text-caption-foreground">{hint}</span>
+                                    </span>
+                                </label>
+                            </li>
+                        ))}
+                    </ul>
+                </Card>
 
                 {canAdmin && <Workspace />}
 
                 {canAdmin && projects.length > 0 && (
-                    <Card title="Warna proyek" note="penanda di menu, linimasa, dan kartu" flush>
+                    <Card title="Warna project" note="penanda di menu, timeline, dan card" flush>
                         <ul>
                             {projects.map((p) => (
                                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-border-faint px-5 py-3 sm:px-6">
@@ -83,9 +84,9 @@ export default function Settings({ canAdmin, alerts, projects, members }: Props)
                                                 title={c.label}
                                                 aria-pressed={p.color === c.id}
                                                 onClick={() => router.patch(`/pengaturan/proyek/${p.id}/warna`, { color: c.id }, { preserveScroll: true })}
-                                                className={clsx('flex size-8 items-center justify-center rounded-full border-2', p.color === c.id ? 'border-foreground' : 'border-transparent')}
+                                                className={clsx('flex size-8 items-center justify-center rounded-lg border-2', p.color === c.id ? 'border-foreground' : 'border-transparent')}
                                             >
-                                                <span className={clsx('flex size-5 items-center justify-center rounded-full', c.fill)}>{p.color === c.id && <Check aria-hidden className="size-3.5 text-background" />}</span>
+                                                <span className={clsx('flex size-5 items-center justify-center rounded-md', c.fill)}>{p.color === c.id && <Check aria-hidden className="size-3.5 text-background" />}</span>
                                             </button>
                                         ))}
                                     </span>
@@ -96,7 +97,7 @@ export default function Settings({ canAdmin, alerts, projects, members }: Props)
                 )}
 
                 {canAdmin && (
-                    <Card id="anggota" className="scroll-mt-4" title="Anggota" note="jam kerja per minggu" flush action={user!.managesAccounts && <LinkButton href="/akun">Tambah atau nonaktifkan akun</LinkButton>}>
+                    <Card id="anggota" className="scroll-mt-4" title="Member" note="jam kerja per minggu" flush action={user!.managesAccounts && <LinkButton href="/akun">Tambah atau nonaktifkan akun</LinkButton>}>
                         <ul>
                             {members.map((m) => (
                                 <MemberRow key={`${m.id}-${m.weekly}`} member={m} />
@@ -106,17 +107,17 @@ export default function Settings({ canAdmin, alerts, projects, members }: Props)
                 )}
 
                 {demo && user!.role === 'kepala_ict' && (
-                    <Card title="Data contoh" note="hanya di mode demo">
-                        <p className="mb-3 text-caption-foreground">Proyek, tugas, dan kalender kembali ke kondisi awal.</p>
+                    <Card title="Data demo" note="hanya di demo mode">
+                        <p className="mb-3 text-caption-foreground">Project, task, dan calendar di-reset ke kondisi awal.</p>
                         <ConfirmButton
                             variant="outline"
                             method="post"
                             url="/demo/reset"
-                            title="Kembalikan data contoh?"
-                            body="Semua perubahan pada proyek dan kalender, termasuk bukti yang diunggah, akan hilang. Akun contoh kembali ke peran dan unit awalnya. Akun yang Anda tambahkan tetap ada."
-                            confirm="Kembalikan"
+                            title="Reset data demo?"
+                            body="Semua perubahan pada project dan calendar, termasuk evidence yang di-upload, akan hilang. Akun demo kembali ke role dan unit awalnya. Akun yang Anda tambahkan tetap ada."
+                            confirm="Reset"
                         >
-                            <RotateCcw /> Kembalikan data contoh
+                            <RotateCcw /> Reset data demo
                         </ConfirmButton>
                     </Card>
                 )}
@@ -129,7 +130,7 @@ function Workspace() {
     const { workspace, weekStart } = usePage<SharedProps>().props;
     const form = useForm({ workspace, week_start: weekStart });
     return (
-        <Card title="Ruang kerja" note="berlaku untuk semua orang">
+        <Card title="Workspace" note="berlaku untuk semua user">
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -137,10 +138,10 @@ function Workspace() {
                     form.put('/pengaturan', { preserveScroll: true });
                 }}
             >
-                <Field label="Nama ruang kerja" error={form.errors.workspace} hint="Tampil di bawah logo.">
+                <Field label="Nama workspace" error={form.errors.workspace} hint="Tampil di bawah logo.">
                     {(p) => <input {...p} required maxLength={60} value={form.data.workspace} onChange={(e) => form.setData('workspace', e.target.value)} />}
                 </Field>
-                <Field label="Minggu di linimasa dimulai hari" error={form.errors.week_start}>
+                <Field label="Minggu di timeline dimulai hari" error={form.errors.week_start}>
                     {(p) => (
                         <select {...p} value={form.data.week_start} onChange={(e) => form.setData('week_start', Number(e.target.value))}>
                             <option value={1}>Senin</option>

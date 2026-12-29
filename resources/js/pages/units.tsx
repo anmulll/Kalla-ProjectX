@@ -27,12 +27,12 @@ export default function Units({ units }: { units: Unit[] }) {
                     </>
                 }
             >
-                Unit yang memakai hasil proyek ICT, dikelompokkan per sektor
+                Unit yang memakai hasil project ICT, dikelompokkan per sektor
             </PageHeader>
             {!units.length ? (
                 <Card>
                     <Empty icon={Building2} title="Belum ada unit">
-                        Tambahkan unit yang akan memakai hasil proyek ICT.
+                        Tambahkan unit yang akan memakai hasil project ICT.
                     </Empty>
                 </Card>
             ) : (
@@ -47,15 +47,15 @@ export default function Units({ units }: { units: Unit[] }) {
                                             <div className="min-w-0 flex-1">
                                                 <p className="font-semibold break-words">{u.name}</p>
                                                 <p className="text-xs text-caption-foreground tabular-nums">
-                                                    {u.people} akun aktif, {u.projects} proyek
+                                                    {u.people} akun aktif, {u.projects} project
                                                 </p>
                                             </div>
                                             {!u.uses && (
-                                                <ConfirmButton variant="ghost" icon aria-label={`Hapus ${u.name}`} url={`/akun/unit/${u.id}`} errorKey="unit" title="Hapus unit?" body={`${u.name} belum dipakai akun atau proyek apa pun.`} confirm="Hapus unit">
+                                                <ConfirmButton variant="ghost" icon aria-label={`Hapus ${u.name}`} url={`/akun/unit/${u.id}`} errorKey="unit" title="Hapus unit?" body={`${u.name} belum dipakai akun atau project apa pun.`} confirm="Hapus unit">
                                                     <Trash2 />
                                                 </ConfirmButton>
                                             )}
-                                            <Button variant="ghost" icon aria-label={`Ubah ${u.name}`} onClick={() => setEditing(u)}>
+                                            <Button variant="ghost" icon aria-label={`Edit ${u.name}`} onClick={() => setEditing(u)}>
                                                 <Pencil />
                                             </Button>
                                         </li>
@@ -74,7 +74,7 @@ function UnitModal({ unit, sectors, onClose }: { unit?: Unit; sectors: string[];
     const form = useForm({ name: unit?.name ?? '', sector: unit?.sector ?? '' });
     const [fresh, setFresh] = useState(!sectors.length);
     return (
-        <Modal title={unit ? 'Ubah unit' : 'Tambah unit'} onClose={onClose}>
+        <Modal title={unit ? 'Edit unit' : 'Tambah unit'} onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {

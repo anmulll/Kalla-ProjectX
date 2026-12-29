@@ -38,8 +38,8 @@ export function Facets<T extends string>({ label, items, value, onChange }: { la
     );
 }
 
-/** shown: nilai yang ditulis di keterangan. now: hari atau bulan ini. */
-export type Column = { id: string; label: string; under?: string; name: string; value: number; shown: string; now?: boolean };
+/** shown: nilai yang ditulis di keterangan. over: angka pendek yang selalu tampil di atas batang. now: hari atau bulan ini. */
+export type Column = { id: string; label: string; under?: string; name: string; value: number; shown: string; over?: string; now?: boolean };
 
 /** Batang tegak yang bisa diklik. Yang kosong tetap bisa dipilih kecuali skipEmpty. */
 export function Columns({ label, items, value, onChange, skipEmpty }: { label: string; items: Column[]; value: string | null; onChange: (id: string) => void; skipEmpty?: boolean }) {
@@ -65,6 +65,11 @@ export function Columns({ label, items, value, onChange, skipEmpty }: { label: s
                                 style={{ height: c.value ? `${Math.max(6, (c.value / max) * 100)}%` : '3px' }}
                             >
                                 {on && c.value > 0 && <BarValue>{c.shown}</BarValue>}
+                                {!on && c.over && (
+                                    <span aria-hidden className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs whitespace-nowrap text-secondary-foreground tabular-nums">
+                                        {c.over}
+                                    </span>
+                                )}
                             </span>
                         </span>
                         <Tip title={c.name} className="-translate-x-(--at)! [&>:last-child]:left-(--at)" style={{ '--at': `${at * 100}%`, left: '50%' } as CSSProperties}>

@@ -59,38 +59,38 @@ export default function ProjectSection({
     }, [section]);
     const addTask = canManage && (
         <Button variant="outline" onClick={() => setModal('task')}>
-            <Plus /> Tambah tugas
+            <Plus /> Tambah task
         </Button>
     );
     const noTasks = <NoTasks status={project.status} />;
     const sections: Record<Section, [string, number?]> = {
         timeline: ['Timeline'],
-        tugas: ['Tugas', tasks.length],
+        tugas: ['Task', tasks.length],
         meeting: ['Meeting', meetings.length],
         tim: ['Tim', project.team.length],
-        anggaran: ['Anggaran', expenseCount],
-        risiko: ['Risiko', openRisks(risks).length],
+        anggaran: ['Budget', expenseCount],
+        risiko: ['Risk', openRisks(risks).length],
         dokumen: ['Dokumen', documents.length],
         feedback: ['Feedback', feedback.length],
-        riwayat: ['Riwayat', logCount],
+        riwayat: ['History', logCount],
     };
 
     return (
         <>
             <Head title={`${sections[section][0]} ${project.name}`} />
             <PageHeader title={project.name} scope={sections[section][0]}>
-                Pengguna: {project.unit}. Manajer: {project.manager}
+                Unit user:  {project.unit}. PM:  {project.manager}
             </PageHeader>
             <div className="mb-3 flex items-start gap-3">
                 <NavPill href={`/proyek/${project.id}`}>
                     <ArrowLeft aria-hidden className="size-3.5" />
                     <span>
-                        Ringkasan<span className="max-sm:sr-only"> proyek</span>
+                        Overview<span className="max-sm:sr-only"> project</span>
                     </span>
                 </NavPill>
                 <span aria-hidden className="mt-1.5 h-6 border-l" />
                 {/* Jarak dalamnya memberi ruang untuk garis fokus, yang kalau tidak terpotong area gulir. */}
-                <nav ref={tabs} aria-label="Bagian proyek" className="relative -m-1 flex min-w-0 gap-2 overflow-x-auto p-1 [scrollbar-width:thin] *:shrink-0">
+                <nav ref={tabs} aria-label="Menu project" className="relative -m-1 flex min-w-0 gap-2 overflow-x-auto p-1 [scrollbar-width:thin] *:shrink-0">
                     {Object.entries(sections).map(([id, [label, count]]) => (
                         <NavPill key={id} href={sectionUrl(project.id, id as Section)} active={id === section}>
                             {label}
@@ -104,7 +104,7 @@ export default function ProjectSection({
                 <div className="space-y-4">
                     <TimelineCard project={project} tasks={tasks} delays={forecast.tasks} today={today} action={addTask} empty={noTasks} />
                     {curve.length > 0 && (
-                        <Card title="Kurva-S" note={project.status === 'berjalan' && curveNote(curve)}>
+                        <Card title="S-Curve" note={project.status === 'berjalan' && curveNote(curve)}>
                             <Curve points={curve} today={today} table />
                         </Card>
                     )}
@@ -128,7 +128,7 @@ export default function ProjectSection({
                             <div className="flex flex-wrap gap-2">
                                 {canManage && (
                                     <Button onClick={() => setModal('import')}>
-                                        <FileSpreadsheet /> Impor Excel
+                                        <FileSpreadsheet /> Import Excel
                                     </Button>
                                 )}
                                 {addTask}
@@ -163,7 +163,7 @@ function TimelineCard({ project, tasks, delays, today, action, empty }: { projec
         return {
             id: t.id,
             label: t.title,
-            note: `${t.assignee}, ${late ? `lewat ${daysBetween(t.due, today)} hari` : state.label.toLowerCase()}${delay ? `, perkiraan mundur ${delay.days} hari` : ''}`,
+            note: `${t.assignee}, ${late ? `overdue ${daysBetween(t.due, today)} hari` : state.label.toLowerCase()}${delay ? `, estimasi delay ${delay.days} hari` : ''}`,
             start: t.start,
             end: t.due,
             tone: late ? 'danger' : state.tone,
@@ -187,7 +187,7 @@ type TaskListProps = { project: Project; tasks: Task[]; delays: Record<number, D
 function TasksCard({ tasks, action, empty, ...props }: TaskListProps & { action: ReactNode; empty: ReactNode }) {
     const done = tasks.every((t) => t.status === 'selesai');
     return (
-        <Card title="Tugas" action={action} flush>
+        <Card title="Task" action={action} flush>
             {tasks.length ? phasesOf(tasks).map((name) => <PhaseTasks key={name} name={name} tasks={tasks.filter((t) => t.phase === name)} allDone={done} {...props} />) : empty}
         </Card>
     );
@@ -204,14 +204,14 @@ function PhaseTasks({ name, project, tasks, delays, today, canManage, onEdit, al
             <span className="min-w-0 font-semibold">{name}</span>
             <span className="shrink-0 text-xs font-normal text-caption-foreground tabular-nums">
                 {tasks.length - open.length} dari {tasks.length}
-                <span className="max-sm:sr-only"> selesai</span>
+                <span className="max-sm:sr-only"> done</span>
             </span>
-            <StepBar steps={tasks} label={`Tugas selesai di tahap ${name}`} className="ml-auto w-24 shrink-0 sm:w-40" />
+            <StepBar steps={tasks} label={`Task done di phase ${name}`} className="ml-auto w-24 shrink-0 sm:w-40" />
         </>
     );
     const layout = 'flex w-full items-center gap-3 px-5 py-2.5 text-left sm:px-6';
     return (
-        <section aria-label={`Tahap ${name}`} className="border-t border-border-faint">
+        <section aria-label={`Phase ${name}`} className="border-t border-border-faint">
             <h3 className="bg-secondary">
                 {finished ? (
                     <button type="button" aria-expanded={expanded} onClick={() => setShown(!expanded)} className={clsx(layout, 'transition-colors hover:bg-muted-hover focus-visible:-outline-offset-2')}>
@@ -235,14 +235,14 @@ function PhaseTasks({ name, project, tasks, delays, today, canManage, onEdit, al
                                 </div>
                                 <p className={clsx('text-xs tabular-nums', late ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>
                                     {shortDate(t.start)} – {shortDate(t.due)}
-                                    {late && <span className="block">Lewat {daysBetween(t.due, today)} hari</span>}
+                                    {late && <span className="block">Overdue {daysBetween(t.due, today)} hari</span>}
                                 </p>
                                 <div>
                                     <TaskStatusControl task={t} />
                                 </div>
                                 {canManage && (
                                     <div className="flex gap-1 md:justify-end">
-                                        <Button variant="ghost" icon aria-label={`Ubah ${t.title}`} onClick={() => onEdit(t)}>
+                                        <Button variant="ghost" icon aria-label={`Edit ${t.title}`} onClick={() => onEdit(t)}>
                                             <Pencil />
                                         </Button>
                                         <ConfirmButton
@@ -250,9 +250,9 @@ function PhaseTasks({ name, project, tasks, delays, today, canManage, onEdit, al
                                             icon
                                             aria-label={`Hapus ${t.title}`}
                                             url={taskUrl(t)}
-                                            title="Hapus tugas?"
-                                            body={`"${t.title}" beserta bukti dan riwayatnya akan hilang dari proyek dan dari daftar tugas ${t.assignee}.`}
-                                            confirm="Hapus tugas"
+                                            title="Hapus task?"
+                                            body={`"${t.title}" beserta evidence dan history-nya akan hilang dari project dan dari task list ${t.assignee}.`}
+                                            confirm="Hapus task"
                                         >
                                             <Trash2 />
                                         </ConfirmButton>
@@ -281,7 +281,7 @@ function TeamCard({ project, tasks, today, candidates, canManage }: { project: P
                     }}
                 >
                     <div className="min-w-0 flex-1 basis-56">
-                        <Field label="Tambah anggota" error={form.errors.user_id}>
+                        <Field label="Tambah member" error={form.errors.user_id}>
                             {(p) => (
                                 <select {...p} required value={form.data.user_id} onChange={(e) => form.setData('user_id', e.target.value)}>
                                     <option value="">Pilih orang</option>
@@ -295,7 +295,7 @@ function TeamCard({ project, tasks, today, candidates, canManage }: { project: P
                         </Field>
                     </div>
                     <div className="min-w-0 flex-1 basis-56">
-                        <Field label="Peran di proyek (opsional)" error={form.errors.duty}>
+                        <Field label="Role di project (opsional)" error={form.errors.duty}>
                             {(p) => <input {...p} maxLength={60} placeholder="Misalnya Pengawas lapangan" value={form.data.duty} onChange={(e) => form.setData('duty', e.target.value)} />}
                         </Field>
                     </div>
@@ -319,7 +319,7 @@ function MemberRow({ member: m, project, tasks, today, canManage, onEdit }: { me
     const done = tasks.filter((t) => t.status === 'selesai').length;
     const waiting = tasks.filter((t) => t.status === 'belum' && t.due >= today).length;
     const now = tasks.filter((t) => isCurrent(t, today));
-    const rest = [waiting && `${waiting} tugas belum mulai`, done && `${done} tugas selesai`].filter(Boolean).join(', ');
+    const rest = [waiting && `${waiting} task To Do`, done && `${done} task done`].filter(Boolean).join(', ');
     return (
         <li
             className={clsx(
@@ -342,8 +342,8 @@ function MemberRow({ member: m, project, tasks, today, canManage, onEdit }: { me
                             <div className="min-w-0">
                                 <p>{t.title}</p>
                                 <p className={clsx('text-xs tabular-nums', late ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>
-                                    Tenggat {shortDate(t.due)}
-                                    {late && `, lewat ${daysBetween(t.due, today)} hari`}
+                                    Deadline {shortDate(t.due)}
+                                    {late && `, overdue ${daysBetween(t.due, today)} hari`}
                                 </p>
                             </div>
                             <Badge tone={taskStates[t.status].tone}>{taskStates[t.status].label}</Badge>
@@ -351,22 +351,22 @@ function MemberRow({ member: m, project, tasks, today, canManage, onEdit }: { me
                     );
                 })}
                 <p className="text-xs text-caption-foreground">
-                    {!now.length && (tasks.length ? 'Tidak ada yang sedang dikerjakan. ' : 'Belum memegang tugas.')}
+                    {!now.length && (tasks.length ? 'Tidak ada yang in progress. ' : 'Belum memegang task.')}
                     {rest && `${rest}.`}
                 </p>
             </div>
             {tasks.length > 0 && (
                 <div className="col-span-2 self-center md:col-span-1 md:col-start-2 xl:col-start-3 xl:row-start-1">
-                    <StepBar steps={tasks} label={`Tugas selesai ${m.name}`} className="h-2!" />
+                    <StepBar steps={tasks} label={`Task done ${m.name}`} className="h-2!" />
                     <StepLegend steps={tasks} className="mt-2" />
                 </div>
             )}
             {onEdit && (
                 <div className="col-start-2 row-start-1 flex justify-end gap-1 self-start md:col-start-3 xl:col-start-4">
-                    <Button variant="ghost" icon aria-label={`Ubah peran ${m.name}`} onClick={onEdit}>
+                    <Button variant="ghost" icon aria-label={`Edit role ${m.name}`} onClick={onEdit}>
                         <Pencil />
                     </Button>
-                    <ConfirmButton variant="ghost" icon aria-label={`Keluarkan ${m.name}`} url={`/proyek/${project.id}/tim/${m.id}`} errorKey="member" title="Keluarkan dari tim?" body={`${m.name} tidak lagi melihat proyek ini.`} confirm="Keluarkan">
+                    <ConfirmButton variant="ghost" icon aria-label={`Remove ${m.name}`} url={`/proyek/${project.id}/tim/${m.id}`} errorKey="member" title="Remove dari tim?" body={`${m.name} tidak lagi bisa melihat project ini.`} confirm="Remove">
                         <Trash2 />
                     </ConfirmButton>
                 </div>
@@ -378,7 +378,7 @@ function MemberRow({ member: m, project, tasks, today, canManage, onEdit }: { me
 function DutyModal({ projectId, member, onClose }: { projectId: number; member: Member; onClose: () => void }) {
     const form = useForm({ duty: member.duty ?? '' });
     return (
-        <Modal title={`Peran ${member.name}`} onClose={onClose}>
+        <Modal title={`Role ${member.name}`} onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -386,11 +386,11 @@ function DutyModal({ projectId, member, onClose }: { projectId: number; member: 
                     form.patch(`/proyek/${projectId}/tim/${member.id}`, { preserveScroll: true, onSuccess: onClose });
                 }}
             >
-                <Field label="Peran di proyek ini" error={form.errors.duty} hint="Boleh berbeda di proyek lain.">
+                <Field label="Role di project ini (opsional)" error={form.errors.duty} hint="Boleh berbeda di project lain.">
                     {(p) => <input {...p} maxLength={60} placeholder="Misalnya Pengawas lapangan" value={form.data.duty} onChange={(e) => form.setData('duty', e.target.value)} />}
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing}>
-                    Simpan peran
+                    Simpan role
                 </FormActions>
             </form>
         </Modal>
@@ -407,12 +407,12 @@ function MeetingsCard({ project, meetings, today, onAdd, onEdit }: { project: Pr
                     {(m.canUpdate || m.canDelete) && (
                         <div className="flex gap-1 max-sm:ml-auto sm:-my-1.5">
                             {m.canUpdate && (
-                                <Button variant="ghost" icon aria-label={`Ubah ${m.title}`} onClick={() => onEdit(m)}>
+                                <Button variant="ghost" icon aria-label={`Edit ${m.title}`} onClick={() => onEdit(m)}>
                                     <Pencil />
                                 </Button>
                             )}
                             {m.canDelete && (
-                                <ConfirmButton variant="ghost" icon aria-label={`Hapus ${m.title}`} url={`/kalender/${m.id}`} title="Hapus meeting?" body={`"${m.title}" akan hilang dari proyek ini dan dari kalender semua peserta.`} confirm="Hapus meeting">
+                                <ConfirmButton variant="ghost" icon aria-label={`Hapus ${m.title}`} url={`/kalender/${m.id}`} title="Hapus meeting?" body={`"${m.title}" akan hilang dari project ini dan dari calendar semua peserta.`} confirm="Hapus meeting">
                                     <Trash2 />
                                 </ConfirmButton>
                             )}
@@ -425,7 +425,7 @@ function MeetingsCard({ project, meetings, today, onAdd, onEdit }: { project: Pr
     return (
         <div className={clsx('grid gap-4', past.length > 0 && 'xl:grid-cols-2')}>
             <Card
-                title="Akan datang"
+                title="Upcoming"
                 note={next.length > 0 && `${next.length} meeting`}
                 flush
                 action={
@@ -447,7 +447,7 @@ function MeetingsCard({ project, meetings, today, onAdd, onEdit }: { project: Pr
     );
 }
 
-const LOG_KINDS: Record<ProjectLog['kind'], string> = { pengajuan: 'Pengajuan', status: 'Status', anggaran: 'Anggaran', tugas: 'Tugas', meeting: 'Meeting', tim: 'Tim', dokumen: 'Dokumen', feedback: 'Feedback', risiko: 'Risiko' };
+const LOG_KINDS: Record<ProjectLog['kind'], string> = { pengajuan: 'Request', status: 'Status', anggaran: 'Budget', tugas: 'Task', meeting: 'Meeting', tim: 'Tim', dokumen: 'Dokumen', feedback: 'Feedback', risiko: 'Risk' };
 
 function HistoryCard({ logs }: { logs: ProjectLog[] }) {
     const [kind, setKind] = useState<ProjectLog['kind'] | null>(null);
@@ -462,15 +462,15 @@ function HistoryCard({ logs }: { logs: ProjectLog[] }) {
         <div className={clsx('grid items-start gap-4', logs.length > 0 && 'xl:grid-cols-[minmax(0,1fr)_21rem]')}>
             {logs.length > 0 && (
                 <div className="grid gap-4 xl:sticky xl:top-4 xl:order-last">
-                    <Card title="Jenis kejadian">
-                        <Facets label="Saring menurut jenis" items={kinds} value={kind} onChange={setKind} />
+                    <Card title="Tipe aktivitas">
+                        <Facets label="Filter per tipe" items={kinds} value={kind} onChange={setKind} />
                     </Card>
-                    <Card title="Pelaku" className="max-xl:hidden">
-                        <Facets label="Saring menurut pelaku" items={people} value={person} onChange={setPerson} />
+                    <Card title="Actor" className="max-xl:hidden">
+                        <Facets label="Filter per actor" items={people} value={person} onChange={setPerson} />
                     </Card>
                 </div>
             )}
-            <Card title="Riwayat" note={logs.length > 0 && (shown.length < logs.length ? `${shown.length} dari ${logs.length} kejadian` : `${logs.length} kejadian`)} flush>
+            <Card title="History" note={logs.length > 0 && (shown.length < logs.length ? `${shown.length} dari ${logs.length} aktivitas` : `${logs.length} aktivitas`)} flush>
                 {logs.length ? (
                     <ul>
                         {shown.map((l) => (
@@ -503,41 +503,41 @@ function BudgetCards({ project, budget, today, canManage, canRun }: { project: P
         for (let i = 0; !months.length || months.at(-1)!.id < last; i++) {
             const id = new Date(Date.UTC(y, m - 1 + i, 1)).toISOString().slice(0, 7);
             const value = budget.expenses.filter((e) => e.date.startsWith(id) && (!category || e.category === category)).reduce((sum, e) => sum + e.amount, 0);
-            months.push({ id, label: shortMonth(`${id}-01`), under: !i || id.endsWith('-01') ? id.slice(0, 4) : '', name: monthName(`${id}-01`), value, shown: value ? rupiahShort(value) : 'tidak ada pengeluaran', now: today.startsWith(id) });
+            months.push({ id, label: shortMonth(`${id}-01`), under: !i || id.endsWith('-01') ? id.slice(0, 4) : '', name: monthName(`${id}-01`), value, shown: value ? rupiahShort(value) : 'tidak ada expense', over: value ? new Intl.NumberFormat('id-ID', { maximumFractionDigits: value < 1e7 ? 1 : 0 }).format(value / 1e6) : undefined, now: today.startsWith(id) });
         }
     }
     return (
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <div className="space-y-4">
-                <Card title="Rincian anggaran" note={`${Math.round((project.spent / project.budget) * 100)}% terpakai`} flush footer={canManage && <Button onClick={() => setModal('plan')}>Atur rincian</Button>}>
+                <Card title="Breakdown budget" note={`${Math.round((project.spent / project.budget) * 100)}% terpakai`} flush footer={canManage && <Button onClick={() => setModal('plan')}>Atur breakdown</Button>}>
                     <CostList project={project} budget={budget} />
                 </Card>
                 {/* Batang yang terlalu rapat tidak bisa dibaca, jadi hanya setahun terakhir. */}
                 {months.length > 1 && (
-                    <Card title="Pengeluaran per bulan" note={month ? monthName(`${month}-01`) : 'klik batang untuk menyaring'} action={month && <Button onClick={() => setMonth(null)}>Semua bulan</Button>}>
-                        <Columns label="Saring menurut bulan" items={months.slice(-12)} value={month} onChange={(id) => setMonth(month === id ? null : id)} skipEmpty />
+                    <Card title="Expense per bulan" note={`${month ? monthName(`${month}-01`) : 'klik bar untuk filter'}, angka dalam juta rupiah`} action={month && <Button onClick={() => setMonth(null)}>Semua bulan</Button>}>
+                        <Columns label="Filter per bulan" items={months.slice(-12)} value={month} onChange={(id) => setMonth(month === id ? null : id)} skipEmpty />
                     </Card>
                 )}
             </div>
             <Card
-                title="Pengeluaran"
-                note={budget.expenses.length > 0 && `${list.length} catatan, ${rupiahShort(list.reduce((sum, e) => sum + e.amount, 0))}`}
+                title="Expense"
+                note={budget.expenses.length > 0 && `${list.length} transaksi, ${rupiahShort(list.reduce((sum, e) => sum + e.amount, 0))}`}
                 flush
                 action={
                     canRun && (
                         <div className="flex flex-wrap gap-2">
                             <Button onClick={() => setModal('import')}>
-                                <FileSpreadsheet /> Impor Excel
+                                <FileSpreadsheet /> Import Excel
                             </Button>
                             <Button variant="outline" onClick={() => setModal('add')}>
-                                <Plus /> Catat pengeluaran
+                                <Plus /> Catat expense
                             </Button>
                         </div>
                     )
                 }
             >
                 {used.length > 1 && (
-                    <div role="group" aria-label="Saring pengeluaran" className="flex flex-wrap gap-2 px-5 pb-4 sm:px-6">
+                    <div role="group" aria-label="Filter expense" className="flex flex-wrap gap-2 px-5 pb-4 sm:px-6">
                         <Pill on={!category} count={budget.expenses.length} onClick={() => setCategory(null)}>
                             Semua
                         </Pill>
@@ -561,7 +561,7 @@ function BudgetCards({ project, budget, today, canManage, canRun }: { project: P
                                 <p className="font-semibold tabular-nums">{rupiah(e.amount)}</p>
                                 {canRun && (
                                     <div className="flex gap-1">
-                                        <Button variant="ghost" icon aria-label={`Ubah ${e.note}`} onClick={() => setModal(e)}>
+                                        <Button variant="ghost" icon aria-label={`Edit ${e.note}`} onClick={() => setModal(e)}>
                                             <Pencil />
                                         </Button>
                                         <ConfirmButton
@@ -569,9 +569,9 @@ function BudgetCards({ project, budget, today, canManage, canRun }: { project: P
                                             icon
                                             aria-label={`Hapus ${e.note}`}
                                             url={`/proyek/${project.id}/pengeluaran/${e.id}`}
-                                            title="Hapus pengeluaran?"
-                                            body={`"${e.note}" sebesar ${rupiah(e.amount)} tidak lagi dihitung dalam realisasi proyek.`}
-                                            confirm="Hapus pengeluaran"
+                                            title="Hapus expense?"
+                                            body={`"${e.note}" sebesar ${rupiah(e.amount)} tidak lagi dihitung dalam actual project.`}
+                                            confirm="Hapus expense"
                                         >
                                             <Trash2 />
                                         </ConfirmButton>
@@ -581,18 +581,18 @@ function BudgetCards({ project, budget, today, canManage, canRun }: { project: P
                         ))}
                     </ul>
                 ) : budget.expenses.length ? (
-                    <Empty icon={Receipt} title="Tidak ada pengeluaran yang cocok">
+                    <Empty icon={Receipt} title="Tidak ada expense yang cocok">
                         Pilih bulan atau kategori lain.
                     </Empty>
                 ) : (
-                    <Empty icon={Receipt} title="Belum ada pengeluaran">
-                        Setiap pengeluaran yang dicatat manajer proyek langsung menambah realisasi.
+                    <Empty icon={Receipt} title="Belum ada expense">
+                        Setiap expense yang dicatat PM langsung menambah actual.
                     </Empty>
                 )}
                 {list.length > EXPENSES && (
                     <div className="border-t border-border-faint px-5 py-2 sm:px-6">
                         <Button variant="ghost" className="w-full text-xs" aria-expanded={all} onClick={() => setAll(!all)}>
-                            {all ? 'Tampilkan lebih sedikit' : `Tampilkan ${list.length - EXPENSES} pengeluaran lainnya`}
+                            {all ? 'Tampilkan lebih sedikit' : `Tampilkan ${list.length - EXPENSES} expense lainnya`}
                         </Button>
                     </div>
                 )}
@@ -615,18 +615,18 @@ function RisksCard({ project, risks, canManage }: { project: Project; risks: Ris
     return (
         <div className={clsx('grid items-start gap-4', open > 0 && 'xl:grid-cols-[21rem_minmax(0,1fr)]')}>
             {open > 0 && (
-                <Card title="Peta risiko" action={cell && <Button onClick={() => setPicked(null)}>Semua risiko</Button>}>
+                <Card title="Risk matrix" action={cell && <Button onClick={() => setPicked(null)}>Semua risk</Button>}>
                     <RiskMap risks={openRisks(risks)} value={cell} onChange={setPicked} />
                 </Card>
             )}
             <Card
-                title="Risiko"
-                note={risks.length > 0 && [open && `${open} terbuka`, risks.length > open && `${risks.length - open} ditutup`].filter(Boolean).join(', ')}
+                title="Risk"
+                note={risks.length > 0 && [open && `${open} open`, risks.length > open && `${risks.length - open} closed`].filter(Boolean).join(', ')}
                 flush
                 action={
                     canManage && (
                         <Button variant="outline" onClick={() => setModal('add')}>
-                            <Plus /> Tambah risiko
+                            <Plus /> Tambah risk
                         </Button>
                     )
                 }
@@ -639,7 +639,7 @@ function RisksCard({ project, risks, canManage }: { project: Project; risks: Ris
                                     <>
                                         {r.status !== 'ditutup' && (
                                             <Button
-                                                aria-label={`Tutup risiko ${r.title}`}
+                                                aria-label={`Close risk ${r.title}`}
                                                 onClick={() =>
                                                     // Server meminta isian lengkap. Bila ditolak (misalnya penanggung jawabnya sudah keluar tim), formulirnya dibuka.
                                                     router.patch(
@@ -649,10 +649,10 @@ function RisksCard({ project, risks, canManage }: { project: Project; risks: Ris
                                                     )
                                                 }
                                             >
-                                                Tutup risiko
+                                                Close risk
                                             </Button>
                                         )}
-                                        <Button variant="ghost" icon aria-label={`Ubah ${r.title}`} onClick={() => setModal(r)}>
+                                        <Button variant="ghost" icon aria-label={`Edit ${r.title}`} onClick={() => setModal(r)}>
                                             <Pencil />
                                         </Button>
                                         <ConfirmButton
@@ -660,9 +660,9 @@ function RisksCard({ project, risks, canManage }: { project: Project; risks: Ris
                                             icon
                                             aria-label={`Hapus ${r.title}`}
                                             url={`/proyek/${project.id}/risiko/${r.id}`}
-                                            title="Hapus risiko?"
-                                            body={`"${r.title}" akan hilang dari daftar. Bila sudah tidak mungkin terjadi, risikonya bisa ditutup saja supaya tetap tercatat.`}
-                                            confirm="Hapus risiko"
+                                            title="Hapus risk?"
+                                            body={`"${r.title}" akan hilang dari list. Bila sudah tidak mungkin terjadi, risk-nya bisa di-close saja supaya tetap tercatat.`}
+                                            confirm="Hapus risk"
                                         >
                                             <Trash2 />
                                         </ConfirmButton>
@@ -704,7 +704,7 @@ function DocumentsCard({ project, documents, canManage, onAdd }: { project: Proj
                                     aria-label={`Hapus ${d.name}`}
                                     url={`/proyek/${project.id}/dokumen/${d.id}`}
                                     title="Hapus dokumen?"
-                                    body={d.mime ? `"${d.name}" akan dihapus dan tidak bisa dikembalikan.` : `"${d.name}" tidak lagi tampil di proyek ini. Berkas aslinya tidak ikut terhapus.`}
+                                    body={d.mime ? `"${d.name}" akan dihapus permanen.` : `"${d.name}" tidak lagi tampil di project ini. File aslinya tidak ikut terhapus.`}
                                     confirm="Hapus dokumen"
                                 >
                                     <Trash2 />
@@ -727,7 +727,7 @@ function FeedbackCard({ project, feedback, canAnswer }: { project: Project; feed
             <Card title="Beri feedback" className="xl:sticky xl:top-4">
                 <FeedbackForm projectId={project.id} />
             </Card>
-            <Card title="Feedback" note={feedback.length > 0 && [`${feedback.length} pesan`, open && `${open} belum ditindaklanjuti`].filter(Boolean).join(', ')} flush>
+            <Card title="Feedback" note={feedback.length > 0 && [`${feedback.length} pesan`, open && `${open} belum di-follow up`].filter(Boolean).join(', ')} flush>
                 {feedback.length ? (
                     <ul>
                         {feedback.map((f) => (
@@ -737,7 +737,7 @@ function FeedbackCard({ project, feedback, canAnswer }: { project: Project; feed
                 ) : (
                     <div className="border-t border-border-faint">
                         <Empty icon={MessageSquare} title="Belum ada feedback">
-                            Yang ditulis di sini terbaca oleh semua yang bisa melihat proyek ini.
+                            Yang ditulis di sini terbaca oleh semua yang bisa melihat project ini.
                         </Empty>
                     </div>
                 )}

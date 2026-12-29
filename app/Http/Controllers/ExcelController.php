@@ -37,10 +37,10 @@ class ExcelController extends Controller
         $projects = Project::visibleTo($request->user())->withHealth()->with(['unit', 'manager'])
             ->when($only, fn ($q) => $q->whereKey($only))->orderBy('name')->get();
 
-        return Excel::download('Daftar proyek '.today()->toDateString(), ['Proyek' => [
-            ['Proyek' => 38, 'Unit pengguna' => 26, 'Sektor' => 24, 'Manajer' => 22, 'Status' => 13, 'Kondisi' => 16, 'Hari terlambat' => 15, 'Mulai' => 13, 'Tenggat' => 13, 'Tugas' => 9, 'Selesai' => 9, 'Terhambat' => 11, 'Progres (%)' => 12, 'Anggaran (Rp)' => 20, 'Realisasi (Rp)' => 20, 'Sisa anggaran (Rp)' => 20],
+        return Excel::download('Daftar project '.today()->toDateString(), ['Project' => [
+            ['Project' => 38, 'Unit user' => 26, 'Sektor' => 24, 'PM' => 22, 'Status' => 13, 'Health' => 16, 'Hari overdue' => 15, 'Mulai' => 13, 'Deadline' => 13, 'Task' => 9, 'Done' => 9, 'Blocked' => 11, 'Progress (%)' => 12, 'Budget (Rp)' => 20, 'Actual (Rp)' => 20, 'Sisa budget (Rp)' => 20],
             $projects->map(fn (Project $p) => [
-                $p->name, $p->unit->name, $p->unit->sector, $p->manager->name, ucfirst($p->status->value), self::condition($p), $p->daysLate(),
+                $p->name, $p->unit->name, $p->unit->sector, $p->manager->name, $p->status->label(), self::condition($p), $p->daysLate(),
                 $p->start_date, $p->end_date, $p->tasks_count, $p->done_count, $p->blocked_count, $p->progress(), $p->budget, $p->spent, $p->budget - $p->spent,
             ]),
         ]]);
@@ -55,21 +55,21 @@ class ExcelController extends Controller
         $used = $expenses->groupBy('category')->map->sum('amount');
 
         return Excel::download(str_replace(['/', '\\', '%'], '-', $project->name).' '.today()->toDateString(), [
-            'Ringkasan' => [['Bagian' => 22, 'Isi' => 60], [
-                ['Proyek', $project->name], ['Deskripsi', $project->description], ['Unit pengguna', $project->unit->name], ['Manajer', $project->manager->name],
-                ['Status', ucfirst($project->status->value)], ['Kondisi', self::condition($project)], ['Mulai', $project->start_date], ['Tenggat', $project->end_date],
-                ['Tugas selesai', "$project->done_count dari $project->tasks_count"], ['Anggaran (Rp)', $project->budget], ['Realisasi (Rp)', $project->spent],
+            'Overview' => [['Bagian' => 22, 'Isi' => 60], [
+                ['Project', $project->name], ['Deskripsi', $project->description], ['Unit user', $project->unit->name], ['PM', $project->manager->name],
+                ['Status', $project->status->label()], ['Health', self::condition($project)], ['Mulai', $project->start_date], ['Deadline', $project->end_date],
+                ['Task done', "$project->done_count dari $project->tasks_count"], ['Budget (Rp)', $project->budget], ['Actual (Rp)', $project->spent],
             ]],
-            'Tugas' => [self::TASKS + ['Status' => 13, 'Alasan terhambat' => 44], $project->tasks->sortBy([['start_date', 'asc'], ['id', 'asc']])->map(fn (Task $t) => [
+            'Task' => [self::TASKS + ['Status' => 13, 'Alasan blocked' => 44], $project->tasks->sortBy([['start_date', 'asc'], ['id', 'asc']])->map(fn (Task $t) => [
                 $t->phase, $t->title, $t->description, $t->assignee->name, $t->start_date, $t->due_date,
-                $t->dependencies->pluck('title')->implode('; '), $t->status === TaskStatus::Belum ? 'Belum mulai' : ucfirst($t->status->value), $t->blocked_reason,
+                $t->dependencies->pluck('title')->implode('; '), $t->status->label(), $t->blocked_reason,
             ])],
-            'Anggaran' => [['Kategori' => 22, 'Rencana (Rp)' => 20, 'Realisasi (Rp)' => 20, 'Sisa (Rp)' => 20], collect(Expense::CATEGORIES)
+            'Budget' => [['Kategori' => 22, 'Plan (Rp)' => 20, 'Actual (Rp)' => 20, 'Sisa (Rp)' => 20], collect(Expense::CATEGORIES)
                 ->filter(fn (string $c) => $plan->has($c) || $used->has($c))
                 ->map(fn (string $c) => [$c, $plan->get($c), $used->get($c, 0), $plan->has($c) ? $plan[$c] - $used->get($c, 0) : null])],
-            'Pengeluaran' => [self::EXPENSES, $expenses->map(fn (Expense $e) => [$e->spent_on, $e->category, $e->amount, $e->note])],
-            'Risiko' => [['Risiko' => 40, 'Tingkat' => 11, 'Kemungkinan dan dampak' => 38, 'Penanganan' => 56, 'Penanggung jawab' => 24, 'Status' => 12], $project->risks->map(fn (Risk $r) => [
-                $r->title, ucfirst($r->level()), $r->rating(), $r->mitigation, $r->owner->name, ucfirst($r->status),
+            'Expense' => [self::EXPENSES, $expenses->map(fn (Expense $e) => [$e->spent_on, $e->category, $e->amount, $e->note])],
+            'Risk' => [['Risk' => 40, 'Level' => 11, 'Likelihood dan impact' => 38, 'Mitigation' => 56, 'PIC' => 24, 'Status' => 12], $project->risks->map(fn (Risk $r) => [
+                $r->title, ['tinggi' => 'High', 'sedang' => 'Medium', 'rendah' => 'Low'][$r->level()], $r->rating(), $r->mitigation, $r->owner->name, ['terbuka' => 'Open', 'terjadi' => 'Occurred', 'ditutup' => 'Closed'][$r->status],
             ])],
         ]);
     }
@@ -82,16 +82,16 @@ class ExcelController extends Controller
         $help = ['Kolom' => 22, 'Cara mengisi' => 62, 'Contoh' => 38];
 
         return $kind === 'tugas'
-            ? Excel::download("Impor tugas $project->id", ['Tugas' => [self::TASKS, []], 'Petunjuk' => [$help, [
+            ? Excel::download("Import task $project->id", ['Tugas' => [self::TASKS, []], 'Petunjuk' => [$help, [
                 ['Tahap', 'Wajib. Tahap yang belum ada akan dibuat.', $project->tasks()->value('phase') ?? 'Persiapan'],
-                ['Judul tugas', 'Wajib. Tugas dengan tahap dan judul yang sudah ada di proyek dilewati.', 'Survei lokasi'],
+                ['Judul tugas', 'Wajib. Task dengan tahap dan judul yang sudah ada di project di-skip.', 'Survei lokasi'],
                 ['Deskripsi', 'Boleh kosong.', null],
-                ['Penanggung jawab', 'Wajib. Nama lengkap atau email anggota tim: '.$project->members->pluck('name')->implode(', ').'.', $project->manager->name],
-                ['Mulai', "Wajib. Paling awal {$project->start_date->format('d/m/Y')}, saat proyek dimulai.", $date],
-                ['Tenggat', "Wajib. Paling akhir {$project->end_date->format('d/m/Y')}, tenggat proyek.", $date],
-                ['Menunggu', 'Boleh kosong. Judul tugas yang harus selesai lebih dulu, dipisah titik koma.', 'Survei lokasi; Pengurusan izin'],
+                ['Penanggung jawab', 'Wajib. Nama lengkap atau email member tim: '.$project->members->pluck('name')->implode(', ').'.', $project->manager->name],
+                ['Mulai', "Wajib. Paling awal {$project->start_date->format('d/m/Y')}, saat project dimulai.", $date],
+                ['Tenggat', "Wajib. Paling akhir {$project->end_date->format('d/m/Y')}, deadline project.", $date],
+                ['Menunggu', 'Boleh kosong. Judul task yang harus done lebih dulu, dipisah titik koma.', 'Survei lokasi; Pengurusan izin'],
             ]]])
-            : Excel::download("Impor pengeluaran $project->id", ['Pengeluaran' => [self::EXPENSES, []], 'Petunjuk' => [$help, [
+            : Excel::download("Import expense $project->id", ['Pengeluaran' => [self::EXPENSES, []], 'Petunjuk' => [$help, [
                 ['Tanggal', 'Wajib. Tidak boleh setelah hari ini.', today()],
                 ['Kategori', 'Wajib. Salah satu dari: '.implode(', ', Expense::CATEGORIES).'.', Expense::CATEGORIES[0]],
                 ['Jumlah', 'Wajib. Rupiah bulat, tanpa sen.', 12_500_000],
@@ -124,7 +124,7 @@ class ExcelController extends Controller
                 $owners = $people->get(mb_strtolower((string) $name), collect());
                 $wrong = array_filter([
                     $name === null ? 'Penanggung jawab wajib diisi.' : null,
-                    $name !== null && $owners->isEmpty() ? "$name belum masuk tim proyek ini." : null,
+                    $name !== null && $owners->isEmpty() ? "$name belum masuk tim project ini." : null,
                     $owners->count() > 1 ? "Ada lebih dari satu $name di tim. Tulis emailnya." : null,
                     ...Validator::make($data, Arr::except(Task::rules($project), ['depends_on', 'depends_on.*', 'assignee_id']), Task::MESSAGES)->errors()->all(),
                 ]);
@@ -144,7 +144,7 @@ class ExcelController extends Controller
                 foreach (preg_split('/\s*[;\n]\s*/', (string) $rows[$number]['Menunggu'], -1, PREG_SPLIT_NO_EMPTY) as $title) {
                     $match = $titles->get(mb_strtolower($title), collect());
                     if ($match->count() !== 1) {
-                        $errors[] = "Baris $number: ".($match->isEmpty() ? "Tugas \"$title\" di kolom Menunggu tidak ditemukan." : "Ada lebih dari satu tugas berjudul \"$title\". Atur tugas yang ditunggu di aplikasi.");
+                        $errors[] = "Baris $number: ".($match->isEmpty() ? "Task \"$title\" di kolom Menunggu tidak ditemukan." : "Ada lebih dari satu task berjudul \"$title\". Atur dependency-nya di aplikasi.");
                     } else {
                         $before[] = $match[0]->id;
                     }
@@ -162,18 +162,18 @@ class ExcelController extends Controller
 
             if ($created) {
                 $count = count($created);
-                $project->log($request->user(), 'tugas', "mengimpor $count tugas dari Excel", collect($created)->pluck('title')->take(5)->implode("\n").($count > 5 ? "\ndan ".($count - 5).' lainnya' : ''));
+                $project->log($request->user(), 'tugas', "import $count task dari Excel", collect($created)->pluck('title')->take(5)->implode("\n").($count > 5 ? "\ndan ".($count - 5).' lainnya' : ''));
                 // Selama rencana disusun, penanggung jawab baru dikabari saat proyeknya mulai.
                 foreach ($project->isPlanning() ? [] : collect($created)->groupBy('assignee_id') as $id => $list) {
                     /** @var Collection<int, Task> $list */
-                    Notice::send([$id], $request->user(), 'tugas', $list->count() === 1 ? "Tugas baru: {$list[0]->title}" : "{$list->count()} tugas baru untuk Anda", $project->name, $list->count() === 1 ? $list[0]->url() : $project->tasksUrl(), $project);
+                    Notice::send([$id], $request->user(), 'tugas', $list->count() === 1 ? "Task baru: {$list[0]->title}" : "{$list->count()} task baru untuk Anda", $project->name, $list->count() === 1 ? $list[0]->url() : $project->tasksUrl(), $project);
                 }
             }
 
             return [count($created), $skipped];
         });
 
-        return back()->with('message', self::result($added, 'tugas', $skipped));
+        return back()->with('message', self::result($added, 'task', $skipped));
     }
 
     public function expenses(Request $request, Project $project): RedirectResponse
@@ -204,20 +204,20 @@ class ExcelController extends Controller
                 $project->expenses()->create($data + ['user_id' => $request->user()->id]);
             }
             if ($new) {
-                $project->log($request->user(), 'anggaran', 'mengimpor '.count($new).' pengeluaran dari Excel', 'Jumlahnya '.Present::rupiah(array_sum(array_column($new, 'amount'))));
+                $project->log($request->user(), 'anggaran', 'import '.count($new).' expense dari Excel', 'Jumlahnya '.Present::rupiah(array_sum(array_column($new, 'amount'))));
             }
 
             return [count($new), count($rows) - count($new)];
         });
 
-        return back()->with('message', self::result($added, 'pengeluaran', $skipped));
+        return back()->with('message', self::result($added, 'expense', $skipped));
     }
 
     private function rows(Request $request, array $columns): array
     {
         $request->validate(['file' => 'required|file|max:5120|extensions:xlsx'], [
-            'file.max' => 'Ukuran berkas paling besar 5 MB.',
-            'file.extensions' => 'Pakai berkas Excel .xlsx. Berkas .xls atau .csv bisa disimpan ulang sebagai .xlsx.',
+            'file.max' => 'Ukuran file maksimal 5 MB.',
+            'file.extensions' => 'Pakai file Excel .xlsx. File .xls atau .csv bisa di-save ulang sebagai .xlsx.',
         ]);
 
         return Excel::read($request->file('file'), array_map(fn (string $title) => ! in_array($title, self::OPTIONAL, true), array_combine(array_keys($columns), array_keys($columns))));
@@ -231,15 +231,15 @@ class ExcelController extends Controller
 
     private static function result(int $added, string $what, int $skipped): string
     {
-        return ($added ? "$added $what diimpor." : "Tidak ada $what baru.").($skipped ? " $skipped dilewati karena sudah ada." : '');
+        return ($added ? "$added $what di-import." : "Tidak ada $what baru.").($skipped ? " $skipped di-skip karena sudah ada." : '');
     }
 
     private static function condition(Project $project): ?string
     {
         return match ($project->condition()) {
-            'terlambat' => 'Terlambat',
-            'berisiko' => 'Berisiko',
-            'sesuai' => 'Sesuai jadwal',
+            'terlambat' => 'Overdue',
+            'berisiko' => 'At Risk',
+            'sesuai' => 'On Track',
             default => null,
         };
     }

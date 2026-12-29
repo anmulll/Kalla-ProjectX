@@ -5,6 +5,8 @@ export type SharedProps = {
     today: string;
     workspace: string;
     weekStart: number;
+    /** Tanggal => nama libur nasional. */
+    holidays: Record<string, string>;
     running: Running[];
     /** Berubah setiap kali ada data yang disimpan. Lihat usePulse di layout. */
     pulse: string | null;

@@ -19,13 +19,13 @@ type Score = { value: number | null; met: boolean | null; gap: number };
 type Scores = Record<Key, Score>;
 
 const KEYS: Key[] = ['on_time', 'plan', 'budget', 'approval_days'];
-const LABELS: Record<Key, string> = { on_time: 'Tepat waktu', plan: 'Dibanding rencana', budget: 'Sesuai anggaran', approval_days: 'Lama persetujuan' };
-const TITLES: Record<Key, string> = { on_time: 'Tugas selesai tepat waktu', plan: 'Tugas dibanding rencana', budget: 'Proyek sesuai anggaran', approval_days: 'Rata-rata lama persetujuan' };
+const LABELS: Record<Key, string> = { on_time: 'On time', plan: 'vs Plan', budget: 'On budget', approval_days: 'Approval time' };
+const TITLES: Record<Key, string> = { on_time: 'Task selesai on time', plan: 'Progress task vs plan', budget: 'Project on budget', approval_days: 'Rata-rata approval time' };
 const MEANINGS: Record<Key, string> = {
-    on_time: 'Dari tugas yang tenggatnya dalam 6 bulan terakhir, berapa yang selesai sebelum tenggat.',
-    plan: 'Tugas yang sudah selesai, dibanding yang menurut jadwal harus selesai hari ini.',
-    budget: 'Proyek berjalan yang realisasinya tidak melebihi anggaran.',
-    approval_days: 'Waktu dari pengajuan dikirim sampai diputuskan. Makin singkat makin baik.',
+    on_time: 'Dari task yang deadline-nya dalam 6 bulan terakhir, berapa yang done sebelum deadline.',
+    plan: 'Task yang sudah done, dibanding yang menurut jadwal harus done hari ini.',
+    budget: 'Project aktif yang actual-nya tidak melebihi budget.',
+    approval_days: 'Waktu dari request di-submit sampai diputuskan. Makin singkat makin baik.',
 };
 /** Rentang simulasi target. */
 const RANGES: Record<Key, [number, number]> = { on_time: [50, 100], plan: [50, 100], budget: [50, 100], approval_days: [1, 14] };
@@ -59,7 +59,7 @@ function useGrown() {
     return grown;
 }
 
-const SECOND = 'Tren dan rincian KPI';
+const SECOND = 'Trend dan detail KPI';
 
 export default function Kpi({ targets: official, months, projects: all, decisions: allDecisions, waiting: allWaiting }: Props) {
     const { user } = usePage<SharedProps>().props;
@@ -101,25 +101,25 @@ export default function Kpi({ targets: official, months, projects: all, decision
 
     return (
         <>
-            <Head title="Kinerja" />
+            <Head title="Performance" />
             <Board>
                 <Screen next={projects.length ? SECOND : undefined}>
                     <div className={clsx(FULL, '-mb-4 fit:mb-0 fit:shrink-0')}>
                         <PageHeader
-                            title="Kinerja"
+                            title="Performance"
                             scope={filter.label || (user!.unit ?? 'Seluruh unit')}
                             actions={
                                 <>
                                     {filter.control}
                                     {filter.value && (
                                         <Button onClick={() => morph(filter.clear)}>
-                                            <X /> Hapus saringan
+                                            <X /> Reset filter
                                         </Button>
                                     )}
                                 </>
                             }
                         >
-                            {monthName(months[0])} sampai {monthName(months.at(-1)!)}. Pilih satu KPI untuk melihat siapa yang belum sampai.
+                            {monthName(months[0])} sampai {monthName(months.at(-1)!)}. Pilih satu KPI untuk melihat siapa yang belum mencapai target.
                         </PageHeader>
                     </div>
                     <Gauges scores={scores} targets={targets} trial={trial} lens={lens} onPick={pick} projects={projects} decisions={decisions} waiting={waiting} query={filter.value && `?unit=${encodeURIComponent(filter.value)}`} />
@@ -129,7 +129,7 @@ export default function Kpi({ targets: official, months, projects: all, decision
                         ) : (
                             <Card className={FULL}>
                                 <Empty icon={FolderKanban} title="Belum ada yang bisa dinilai">
-                                    Kinerja dihitung dari proyek yang berjalan dan yang sudah selesai.
+                                    Performance dihitung dari project yang aktif dan yang sudah selesai.
                                 </Empty>
                             </Card>
                         )}
@@ -164,10 +164,10 @@ function Gauges({ scores, targets, trial, lens, onPick, projects, decisions, wai
     const now = running(projects);
     const over = now.filter((p) => p.overBudget).length;
     const facts: Record<Key, ReactNode> = {
-        on_time: `${sum(projects, (p) => total(p.onTime))} dari ${sum(projects, (p) => total(p.due))} tugas yang jatuh tempo`,
-        plan: `${sum(now, (p) => p.done)} selesai, rencana hari ini ${sum(now, (p) => p.planned)}`,
-        budget: over ? `${over} dari ${now.length} proyek melebihi anggaran` : now.length ? `Semua ${now.length} proyek berjalan` : 'Tidak ada proyek berjalan',
-        approval_days: decisions.length ? `Dari ${decisions.length} pengajuan` : 'Belum ada pengajuan yang diputuskan',
+        on_time: `${sum(projects, (p) => total(p.onTime))} dari ${sum(projects, (p) => total(p.due))} task yang due`,
+        plan: `${sum(now, (p) => p.done)} done, plan hari ini ${sum(now, (p) => p.planned)}`,
+        budget: over ? `${over} dari ${now.length} project over budget` : now.length ? `Semua ${now.length} project aktif` : 'Tidak ada project aktif',
+        approval_days: decisions.length ? `Dari ${decisions.length} request` : 'Belum ada request yang diputuskan',
     };
     return (
         <div
@@ -211,7 +211,7 @@ function Gauges({ scores, targets, trial, lens, onPick, projects, decisions, wai
                                     <p>{facts[key]}</p>
                                     {days && waiting.length > 0 && (
                                         <Link href={`/persetujuan${query}`} className="relative z-10 text-primary-text underline-offset-4 hover:underline">
-                                            {waiting.length} menunggu, terlama {Math.max(...waiting.map((w) => w.days))} hari
+                                            {waiting.length} pending, terlama {Math.max(...waiting.map((w) => w.days))} hari
                                         </Link>
                                     )}
                                 </div>
@@ -228,7 +228,7 @@ const goal = (key: Key, targets: Targets, trying: boolean) => `${trying ? 'Simul
 
 function Verdict({ met, days }: { met: boolean | null; days: boolean }) {
     if (met === null) return <Badge>Belum dinilai</Badge>;
-    return met ? <Badge tone="success">Tercapai</Badge> : <Badge tone="warning">{days ? 'Melewati target' : 'Di bawah target'}</Badge>;
+    return met ? <Badge tone="success">Achieved</Badge> : <Badge tone="warning">{days ? 'Melewati target' : 'Di bawah target'}</Badge>;
 }
 
 /** Gauge KALLA dengan garis target. value dan target: 0 sampai 1. */
@@ -271,7 +271,7 @@ function Track({ rows, lens, targets, byUnit, trying, ref, official, onTry, onOp
     const behind = rows.filter((r) => r.scores[lens].met === false);
     const there = rows.filter((r) => r.scores[lens].met).sort((a, b) => a.name.localeCompare(b.name));
     const unknown = rows.length - behind.length - there.length;
-    const noun = byUnit ? 'unit' : 'proyek';
+    const noun = byUnit ? 'unit' : 'project';
     const overspend = lens === 'budget' && !byUnit;
     // Ujung kiri jalur: 0%, atau untuk lama persetujuan yang paling lambat.
     const slowest = Math.max(target * 3, ...behind.map((r) => r.scores[lens].value!));
@@ -283,10 +283,10 @@ function Track({ rows, lens, targets, byUnit, trying, ref, official, onTry, onOp
 
     return (
         <Card
-            title={overspend ? 'Realisasi dibanding anggaran' : `${LABELS[lens]}: siapa yang belum sampai?`}
+            title={overspend ? 'Actual vs budget' : `${LABELS[lens]}: siapa yang belum sampai target?`}
             note={
                 <span role="status">
-                    {there.length} dari {there.length + behind.length} {noun} {overspend ? 'sesuai anggaran' : 'sudah sampai target'}
+                    {there.length} dari {there.length + behind.length} {noun} {overspend ? 'on budget' : 'sudah sampai target'}
                 </span>
             }
             className={FULL}
@@ -304,7 +304,7 @@ function Track({ rows, lens, targets, byUnit, trying, ref, official, onTry, onOp
                             ))}
                         </div>
                     )}
-                    {overspend && behind.length > 0 && <p className="absolute top-2.5 left-4 text-xs text-caption-foreground">Melebihi anggaran, makin ke kiri makin besar</p>}
+                    {overspend && behind.length > 0 && <p className="absolute top-2.5 left-4 text-xs text-caption-foreground">Over budget, makin ke kiri makin besar</p>}
                     {behind.length ? (
                         <ul className="relative flex flex-col gap-2 fit:grow fit:gap-1">
                             {behind.map((r) => (
@@ -318,13 +318,13 @@ function Track({ rows, lens, targets, byUnit, trying, ref, official, onTry, onOp
                         </ul>
                     ) : (
                         <Empty icon={CheckCircle2} title={there.length ? `Semua ${noun} sudah sampai target` : 'Belum ada yang bisa dinilai'}>
-                            {there.length ? 'Geser targetnya untuk melihat siapa yang paling dulu tertinggal.' : 'Angkanya muncul setelah ada data untuk KPI ini.'}
+                            {there.length ? 'Geser targetnya untuk melihat siapa yang paling dulu miss.' : 'Angkanya muncul setelah ada data untuk KPI ini.'}
                         </Empty>
                     )}
                 </div>
                 <div className="relative border-t-2 border-foreground p-3 pt-9 lg:w-2/5 lg:border-t-0 lg:border-l-2 lg:pl-5">
                     <span className="absolute top-0 left-3 -translate-y-1/2 rounded-md bg-inverse px-2.5 py-1 text-xs font-bold whitespace-nowrap text-inverse-foreground tabular-nums lg:left-0 lg:-translate-x-1/2">
-                        {overspend ? 'Batas anggaran' : goal(lens, targets, trying)}
+                        {overspend ? 'Batas budget' : goal(lens, targets, trying)}
                     </span>
                     {there.length ? (
                         <ul className="flex flex-wrap content-start gap-1.5">
@@ -424,7 +424,7 @@ function TargetSlider({ id, value, official, trying, onTry }: { id: Key; value: 
                 />
             </label>
             <span className="w-12 font-semibold tabular-nums">{show(id, value)}</span>
-            <Button icon variant="ghost" title={`Kembali ke target ${show(id, official)}`} aria-label={`Kembali ke target ${show(id, official)}`} className={clsx('-my-1.5', !trying && 'invisible max-sm:hidden')} onClick={() => onTry(official)}>
+            <Button icon variant="ghost" title={`Reset ke target ${show(id, official)}`} aria-label={`Reset ke target ${show(id, official)}`} className={clsx('-my-1.5', !trying && 'invisible max-sm:hidden')} onClick={() => onTry(official)}>
                 <RotateCcw />
             </Button>
         </div>
@@ -446,10 +446,10 @@ function Trend({ months, projects, target, note, month, onMonth }: TrendProps) {
     const now = data[active];
     return (
         <Card className={WIDE} fill>
-            <h2 className="text-base font-semibold">Tren tugas tepat waktu</h2>
+            <h2 className="text-base font-semibold">Trend task on time</h2>
             <p className="mt-1 flex flex-wrap items-baseline gap-x-3">
                 <span className="text-metric font-bold tracking-tight tabular-nums">{show('on_time', now?.value ?? null)}</span>
-                <span className="text-sm text-caption-foreground tabular-nums">{now ? `${monthName(now.name)}, ${now.due ? `${now.onTime} dari ${now.due} tugas` : 'tidak ada tenggat'}` : 'Belum ada tugas yang jatuh tempo'}</span>
+                <span className="text-sm text-caption-foreground tabular-nums">{now ? `${monthName(now.name)}, ${now.due ? `${now.onTime} dari ${now.due} task` : 'tidak ada deadline'}` : 'Belum ada task yang due'}</span>
             </p>
             <div className="relative mt-12 min-h-48 grow fit:mt-7 fit:min-h-20">
                 {[0, 25, 50, 75, 100].map((v) => (
@@ -465,7 +465,7 @@ function Trend({ months, projects, target, note, month, onMonth }: TrendProps) {
                                 type="button"
                                 disabled={m.value === null}
                                 aria-pressed={i === month}
-                                aria-label={m.value === null ? `${monthName(m.name)}: tidak ada tugas yang jatuh tempo` : `${monthName(m.name)}: ${m.value}%, ${m.onTime} dari ${m.due} tugas tepat waktu`}
+                                aria-label={m.value === null ? `${monthName(m.name)}: tidak ada task yang due` : `${monthName(m.name)}: ${m.value}%, ${m.onTime} dari ${m.due} task on time`}
                                 onClick={() => onMonth(i === month ? null : i)}
                                 onMouseEnter={() => setHovered(m.value === null ? null : i)}
                                 onFocus={() => setHovered(i)}
@@ -494,7 +494,7 @@ function Trend({ months, projects, target, note, month, onMonth }: TrendProps) {
             </div>
             <p className="mt-4 text-xs text-caption-foreground fit:mt-1.5">
                 <span aria-hidden className="mr-2 inline-block w-4 border-t-2 border-dashed border-foreground/60 align-middle" />
-                {note}. Pilih satu bulan untuk melihat proyek yang terlambat di bulan itu. Tugas yang lewat tenggat dan belum selesai ikut dihitung tidak tepat waktu.
+                {note}. Pilih satu bulan untuk melihat project yang overdue di bulan itu. Task yang overdue dan belum done ikut dihitung tidak on time.
             </p>
         </Card>
     );
@@ -504,11 +504,11 @@ function Trend({ months, projects, target, note, month, onMonth }: TrendProps) {
 function reasons(p: Measured, scores: Scores): string {
     const due = total(p.due);
     return [
-        scores.budget.met === false && `realisasi ${rupiahShort(p.spent - p.budget)} di atas anggaran`,
-        scores.on_time.met === false && `${due - total(p.onTime)} dari ${due} tugas tidak tepat waktu`,
+        scores.budget.met === false && `actual ${rupiahShort(p.spent - p.budget)} di atas budget`,
+        scores.on_time.met === false && `${due - total(p.onTime)} dari ${due} task tidak on time`,
         // Biasanya tugas yang sama, jadi cukup disebut sekali.
-        scores.on_time.met !== false && scores.plan.met === false && `${p.planned - p.done} tugas dari rencana hari ini belum selesai`,
-        scores.approval_days.met === false && `persetujuan rata-rata ${show('approval_days', scores.approval_days.value)}`,
+        scores.on_time.met !== false && scores.plan.met === false && `${p.planned - p.done} task dari plan hari ini belum done`,
+        scores.approval_days.met === false && `approval rata-rata ${show('approval_days', scores.approval_days.value)}`,
     ]
         .filter(Boolean)
         .join(', ');
@@ -532,12 +532,12 @@ function Causes({ projects, scoresOf, month, months, onClear }: CausesProps) {
                   .map((p) => ({ p, late: p.due[month] - p.onTime[month] }))
                   .filter(({ late }) => late > 0)
                   .sort((a, b) => b.late - a.late || a.p.name.localeCompare(b.p.name))
-                  .map(({ p, late }) => ({ p, text: `${late} dari ${p.due[month]} tugas bulan ini tidak tepat waktu` }));
+                  .map(({ p, late }) => ({ p, text: `${late} dari ${p.due[month]} task bulan ini tidak on time` }));
     const named = new Set(projects.map((p) => p.unit)).size > 1;
     return (
         <Card
-            title="Perlu diperbaiki"
-            note={month === null ? list.length > 0 && `${list.length} proyek` : monthName(months[month])}
+            title="Perlu improvement"
+            note={month === null ? list.length > 0 && `${list.length} project` : monthName(months[month])}
             action={
                 month !== null && (
                     <Button variant="ghost" className="-my-2 px-2! text-xs" onClick={onClear}>
@@ -550,7 +550,7 @@ function Causes({ projects, scoresOf, month, months, onClear }: CausesProps) {
             footer={
                 list.length > LISTED && (
                     <Button variant="ghost" className="-my-2 w-full text-xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-                        {expanded ? 'Tampilkan lebih sedikit' : `Tampilkan ${list.length - LISTED} proyek lainnya`}
+                        {expanded ? 'Tampilkan lebih sedikit' : `Tampilkan ${list.length - LISTED} project lainnya`}
                     </Button>
                 )
             }
@@ -577,8 +577,8 @@ function Causes({ projects, scoresOf, month, months, onClear }: CausesProps) {
                     })}
                 </ul>
             ) : (
-                <Empty icon={CheckCircle2} title={month === null ? 'Semua proyek mencapai target' : 'Semua tugas bulan ini tepat waktu'}>
-                    {month === null ? 'Proyek yang membuat KPI meleset akan muncul di sini.' : 'Pilih bulan lain di grafik, atau kembali ke semua bulan.'}
+                <Empty icon={CheckCircle2} title={month === null ? 'Semua project mencapai target' : 'Semua task bulan ini on time'}>
+                    {month === null ? 'Project yang membuat KPI miss akan muncul di sini.' : 'Pilih bulan lain di grafik, atau kembali ke semua bulan.'}
                 </Empty>
             )}
         </Card>
@@ -593,7 +593,7 @@ function Breakdown({ rows, lens, targets, byUnit, unit, onPick, onOpen }: View &
     const sorted = [...rows.filter((r) => gap(r.scores) > 0), ...rows.filter((r) => gap(r.scores) === 0)];
     const limit = (key: Key) => (key === 'approval_days' ? `maks. ${targets[key]} hari` : key === 'budget' && !byUnit ? 'maks. 100%' : `min. ${targets[key]}%`);
     const name = 'text-left font-semibold underline-offset-4 hover:text-primary-text hover:underline';
-    const title = byUnit ? 'Semua KPI per unit' : 'Semua KPI per proyek';
+    const title = byUnit ? 'Semua KPI per unit' : 'Semua KPI per project';
 
     return (
         <Card
@@ -603,7 +603,7 @@ function Breakdown({ rows, lens, targets, byUnit, unit, onPick, onOpen }: View &
             footer={
                 rows.length > short && (
                     <Button variant="ghost" className="-my-2 w-full text-xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-                        {expanded ? 'Tampilkan lebih sedikit' : `Tampilkan ${rows.length - short} ${byUnit ? 'unit' : 'proyek'} lain yang mencapai semua target`}
+                        {expanded ? 'Tampilkan lebih sedikit' : `Tampilkan ${rows.length - short} ${byUnit ? 'unit' : 'project'} lain yang mencapai semua target`}
                     </Button>
                 )
             }
@@ -613,15 +613,15 @@ function Breakdown({ rows, lens, targets, byUnit, unit, onPick, onOpen }: View &
                     <thead>
                         <tr className="text-xs text-caption-foreground">
                             <th scope="col" className="pr-4 pb-2 font-medium">
-                                {byUnit ? 'Unit' : 'Proyek'}
+                                {byUnit ? 'Unit' : 'Project'}
                             </th>
                             <th scope="col" className="pr-4 pb-2 font-medium fit:pb-1.5 max-sm:hidden">
-                                {byUnit ? 'Proyek' : 'Kondisi'}
+                                {byUnit ? 'Project' : 'Health'}
                             </th>
                             {KEYS.map((k) => (
                                 <th key={k} scope="col" className="pr-4 pb-2 font-medium">
                                     <button type="button" aria-pressed={k === lens} onClick={() => onPick(k)} className={clsx('text-left underline-offset-4 hover:underline', k === lens && 'font-semibold text-primary-text')}>
-                                        {k === 'budget' && !byUnit ? 'Anggaran terpakai' : LABELS[k]}
+                                        {k === 'budget' && !byUnit ? 'Budget terpakai' : LABELS[k]}
                                     </button>
                                     <span className="block font-normal">{limit(k)}</span>
                                 </th>
@@ -668,7 +668,7 @@ function Cell({ row, id, target }: { row: Row; id: Key; target: number }) {
             <span className={clsx('inline-flex w-16 shrink-0 items-center gap-1.5 whitespace-nowrap', !met && 'font-semibold text-accent-text')}>
                 <Icon aria-hidden className={clsx('size-3.5 shrink-0', met && 'text-primary-icon')} />
                 {valueOf(row, id)}
-                <span className="sr-only">{met ? ', tercapai' : ', belum tercapai'}</span>
+                <span className="sr-only">{met ? ', achieved' : ', belum achieved'}</span>
             </span>
             {id !== 'approval_days' && (
                 <span aria-hidden className="relative h-1.5 max-w-24 grow rounded-full bg-track max-lg:hidden">

@@ -96,7 +96,7 @@ class LifecycleTest extends TestCase
         $move = function (string $status) use ($project, $manager, $head, $url) {
             $this->actingAs($manager)->post($url, ['type' => 'status', 'new_value' => $status, 'reason' => 'x'])->assertSessionHasNoErrors();
             $approval = $project->approvals()->where('type', 'status')->latest('id')->first();
-            $this->actingAs($head)->post("/persetujuan/{$approval->id}", ['approve' => true])->assertSessionHas('message', 'Pengajuan disetujui.');
+            $this->actingAs($head)->post("/persetujuan/{$approval->id}", ['approve' => true])->assertSessionHas('message', 'Request di-approve.');
 
             return $project->fresh()->status;
         };
@@ -110,7 +110,7 @@ class LifecycleTest extends TestCase
         // Pembatalan menutup pengajuan lain yang masih menunggu.
         $budget = $this->approval($project, ApprovalType::Anggaran, '1500000');
         $this->assertSame(ProjectStatus::Dibatalkan, $move('dibatalkan'));
-        $this->assertSame([ApprovalStatus::Ditarik, 'Proyek dibatalkan.'], [$budget->fresh()->status, $budget->fresh()->note]);
+        $this->assertSame([ApprovalStatus::Ditarik, 'Project dibatalkan.'], [$budget->fresh()->status, $budget->fresh()->note]);
         $this->assertSame(ProjectStatus::Berjalan, $move('berjalan'));
     }
 

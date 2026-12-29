@@ -16,20 +16,21 @@ class TeamHoursTest extends TestCase
 {
     public function test_hours_are_spread_over_working_days(): void
     {
+        $this->travelTo('2026-12-16 09:00:00'); // Rabu di minggu tanpa libur, lihat juga HolidayTest.
         $project = $this->project();
         $load = fn (array $a) => Workload::spread($this->task($project, $a + ['status' => TaskStatus::Berjalan]), Workload::days(5));
 
-        $this->assertSame(['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-28', '2026-12-29'], Workload::days(5)->all());
+        $this->assertSame(['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-21', '2026-12-22'], Workload::days(5)->all());
         // Senin sampai Jumat, 40 jam: 8 jam per hari, hanya sisa harinya yang terlihat.
-        $this->assertEquals(['2026-12-23' => 8, '2026-12-24' => 8, '2026-12-25' => 8], $load(['start_date' => '2026-12-21', 'due_date' => '2026-12-25', 'hours' => 40]));
+        $this->assertEquals(['2026-12-16' => 8, '2026-12-17' => 8, '2026-12-18' => 8], $load(['start_date' => '2026-12-14', 'due_date' => '2026-12-18', 'hours' => 40]));
         // Melewati akhir pekan: Jumat dan Senin.
-        $this->assertEquals(['2026-12-25' => 3, '2026-12-28' => 3], $load(['start_date' => '2026-12-25', 'due_date' => '2026-12-28', 'hours' => 6]));
+        $this->assertEquals(['2026-12-18' => 3, '2026-12-21' => 3], $load(['start_date' => '2026-12-18', 'due_date' => '2026-12-21', 'hours' => 6]));
         // Seluruhnya di akhir pekan: hari kerja berikutnya.
-        $this->assertEquals(['2026-12-28' => 6], $load(['start_date' => '2026-12-26', 'due_date' => '2026-12-27', 'hours' => 6]));
-        // Lewat tenggat: jatah satu hari, hari ini.
-        $this->assertEquals(['2026-12-23' => 5], $load(['start_date' => '2026-12-14', 'due_date' => '2026-12-15', 'hours' => 10]));
-        $this->assertSame([], $load(['start_date' => '2026-12-21', 'due_date' => '2026-12-25']));
-        $this->assertSame([], $load(['start_date' => '2026-12-21', 'due_date' => '2026-12-25', 'hours' => 40, 'status' => TaskStatus::Selesai]));
+        $this->assertEquals(['2026-12-21' => 6], $load(['start_date' => '2026-12-19', 'due_date' => '2026-12-20', 'hours' => 6]));
+        // Overdue: jatah satu hari, hari ini.
+        $this->assertEquals(['2026-12-16' => 5], $load(['start_date' => '2026-12-07', 'due_date' => '2026-12-08', 'hours' => 10]));
+        $this->assertSame([], $load(['start_date' => '2026-12-14', 'due_date' => '2026-12-18']));
+        $this->assertSame([], $load(['start_date' => '2026-12-14', 'due_date' => '2026-12-18', 'hours' => 40, 'status' => TaskStatus::Selesai]));
     }
 
     public function test_team_page_counts_hidden_projects_without_naming_them(): void
@@ -72,7 +73,7 @@ class TeamHoursTest extends TestCase
         $fresh = $task->fresh();
         // Tenggat rencananya tetap, jadi mundurnya tetap terlihat.
         $this->assertSame(['2026-12-11', '2027-01-11', '2027-01-10', 'Rangka'], [$fresh->start_date->toDateString(), $fresh->due_date->toDateString(), $fresh->planned_due_date->toDateString(), $fresh->title]);
-        $this->assertDatabaseHas('notices', ['user_id' => $task->assignee_id, 'title' => 'Tugas diubah: Rangka']);
+        $this->assertDatabaseHas('notices', ['user_id' => $task->assignee_id, 'title' => 'Task diubah: Rangka']);
 
         $task->update(['status' => TaskStatus::Selesai]);
         $move($project->manager, '2026-12-11', '2027-01-12')->assertSessionHasErrors('due_date');
@@ -148,13 +149,13 @@ class TeamHoursTest extends TestCase
 
             return Notice::where('user_id', $u->id)->pluck('title')->all();
         };
-        $over = "Beban melebihi jam kerja: {$task->assignee->name}";
+        $over = "Over capacity: {$task->assignee->name}";
         $titles($project->manager);
         $this->assertSame([$over], $titles($project->manager));
         $this->assertNotContains($over, $titles($task->assignee));
 
         $this->travelTo('2026-12-28 08:00:00');
         $titles($task->assignee);
-        $this->assertCount(1, array_filter($titles($task->assignee), fn ($t) => $t === 'Rangkuman minggu ini: 1 tugas perlu selesai'));
+        $this->assertCount(1, array_filter($titles($task->assignee), fn ($t) => $t === 'Weekly digest: 1 task perlu selesai'));
     }
 }

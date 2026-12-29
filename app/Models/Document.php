@@ -25,7 +25,7 @@ class Document extends Model
             'kind' => ['required', Rule::in(self::KINDS)],
             'file' => 'nullable|'.Files::rule(25),
             'url' => 'required_without:file|nullable|url:http,https|max:2000',
-        ], ['file.max' => 'Ukuran berkas paling besar 25 MB.', 'url.required_without' => 'Pilih berkas atau isi tautannya.']);
+        ], ['file.max' => 'Ukuran file maksimal 25 MB.', 'url.required_without' => 'Pilih file atau isi link-nya.']);
         $file = $request->file('file');
 
         return DB::transaction(function () use ($data, $file, $project, $request) {
@@ -33,7 +33,7 @@ class Document extends Model
                 'added_by' => $request->user()->id, 'name' => $data['name'], 'kind' => $data['kind'],
                 ...($file ? ['path' => $file->store("dokumen/$project->id"), 'mime' => $file->getMimeType(), 'size' => $file->getSize()] : ['url' => $data['url']]),
             ]);
-            $project->log($request->user(), 'dokumen', ($file ? 'mengunggah' : 'menambahkan')." dokumen $document->name");
+            $project->log($request->user(), 'dokumen', ($file ? 'meng-upload' : 'menambahkan')." dokumen $document->name");
 
             return $document;
         });

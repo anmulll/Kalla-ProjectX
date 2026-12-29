@@ -23,7 +23,7 @@ export function useUnitFilter(items: InUnit[]) {
         clear: () => setValue(''),
         matches: (item: InUnit) => !active || item.unit === active || `sektor:${item.sector}` === active,
         control: options.length > 2 && (
-            <select aria-label="Saring menurut unit" className="control w-60! max-w-full" value={active} onChange={(e) => setValue(e.target.value)}>
+            <select aria-label="Filter per unit" className="control w-60! max-w-full" value={active} onChange={(e) => setValue(e.target.value)}>
                 <option value="">Tampilkan semua</option>
                 {groups.map(([sector, units]) => (
                     <optgroup key={sector} label={sector}>

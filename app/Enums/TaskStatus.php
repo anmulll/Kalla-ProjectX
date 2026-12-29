@@ -11,6 +11,11 @@ enum TaskStatus: string
 
     public function label(): string
     {
-        return $this === self::Belum ? 'Belum mulai' : ucfirst($this->value);
+        return match ($this) {
+            self::Belum => 'To Do',
+            self::Berjalan => 'In Progress',
+            self::Terhambat => 'Blocked',
+            self::Selesai => 'Done',
+        };
     }
 }

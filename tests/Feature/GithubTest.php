@@ -74,6 +74,6 @@ class GithubTest extends TestCase
 
         $project->update(['github_repo' => 'kalla/tidakada']);
         $this->actingAs($manager)->get("/proyek/{$project->id}")->assertInertia(fn (Page $page) => $page
-            ->loadDeferredProps(fn (Page $reload) => $reload->where('github.error', 'Repo tidak ditemukan, atau token tidak diberi akses ke repo ini.')));
+            ->loadDeferredProps(fn (Page $reload) => $reload->where('github.error', 'Repo tidak ditemukan, atau token tidak punya akses ke repo ini.')));
     }
 }

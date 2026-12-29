@@ -12,7 +12,7 @@ class Notice extends Model
 
     protected function casts(): array
     {
-        return ['read_at' => 'datetime'];
+        return ['read_at' => 'datetime', 'emailed_at' => 'datetime'];
     }
 
     public function project(): BelongsTo

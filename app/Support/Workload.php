@@ -10,8 +10,14 @@ use Illuminate\Support\Collection;
 /** Beban kerja per orang per hari kerja, dari perkiraan jam tugasnya. */
 class Workload
 {
+    /** Senin sampai Jumat, kecuali libur nasional di config/holidays.php. */
+    public static function isWorkday(\DateTimeInterface $day): bool
+    {
+        return $day->format('N') < 6 && config('holidays.'.$day->format('Y-m-d')) === null;
+    }
+
     /**
-     * Hari kerja mulai hari ini. shortcut: hari libur nasional tetap dihitung hari kerja, tambahkan kalender libur bila bebannya jadi menyesatkan.
+     * Hari kerja mulai hari ini.
      *
      * @return Collection<int, string>
      */
@@ -19,7 +25,7 @@ class Workload
     {
         $days = collect();
         for ($day = today(); $days->count() < $count; $day = $day->copy()->addDay()) {
-            if ($day->isWeekday()) {
+            if (self::isWorkday($day)) {
                 $days->push($day->toDateString());
             }
         }
@@ -37,10 +43,10 @@ class Workload
         if ($task->status === TaskStatus::Selesai || ! $task->hours) {
             return [];
         }
-        // Tugas yang seluruhnya jatuh di akhir pekan dikerjakan di hari kerja berikutnya.
-        $from = $task->start_date->isWeekend() ? $task->start_date->copy()->nextWeekday() : $task->start_date;
+        // Tugas yang seluruhnya jatuh di hari libur dikerjakan di hari kerja berikutnya.
+        for ($from = $task->start_date->copy(); ! self::isWorkday($from); $from->addDay());
         $to = $task->due_date->max($from);
-        $perDay = $task->hours / max(1, (int) $from->diffInWeekdays($to->copy()->addDay()));
+        $perDay = $task->hours / $from->diffInDaysFiltered(self::isWorkday(...), $to->copy()->addDay());
         if ($to->toDateString() < $days->first()) {
             return [$days->first() => $perDay];
         }

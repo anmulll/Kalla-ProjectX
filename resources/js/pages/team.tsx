@@ -19,14 +19,14 @@ export default function Team({ days, people: all, canSetHours }: { days: string[
     return (
         <>
             <Head title="Tim" />
-            <PageHeader title="Tim" actions={canSetHours && <LinkButton href="/pengaturan#anggota"><Users aria-hidden /> Kelola anggota</LinkButton>}>
+            <PageHeader title="Tim" actions={canSetHours && <LinkButton href="/pengaturan#anggota"><Users aria-hidden /> Kelola member</LinkButton>}>
                 {people.length} orang, {hours(booked)} dari {hours(capacity)} terpakai dalam lima hari kerja ke depan
-                {over > 0 && <strong className="font-semibold text-destructive-text">, {over} orang melebihi jam kerjanya</strong>}
+                {over > 0 && <strong className="font-semibold text-destructive-text">, {over} orang over capacity</strong>}
             </PageHeader>
             {people.length ? (
                 <div className="space-y-4">
                     <HeatMap people={people} days={days} />
-                    <h2 className="pt-2 text-base font-semibold">Beban per orang, lima hari kerja ke depan</h2>
+                    <h2 className="pt-2 text-base font-semibold">Workload per orang, lima hari kerja ke depan</h2>
                     <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                         {people.map((p) => {
                             const used = week([p]).booked;
@@ -42,7 +42,7 @@ export default function Team({ days, people: all, canSetHours }: { days: string[
                                             <p className="text-xs text-caption-foreground">{p.role}</p>
                                         </div>
                                         {canSetHours && (
-                                            <Button variant="ghost" icon aria-label={`Ubah jam kerja ${p.name}`} title="Ubah jam kerja" onClick={() => setEditing(p)}>
+                                            <Button variant="ghost" icon aria-label={`Edit jam kerja ${p.name}`} title="Edit jam kerja" onClick={() => setEditing(p)}>
                                                 <Pencil />
                                             </Button>
                                         )}
@@ -58,17 +58,17 @@ export default function Team({ days, people: all, canSetHours }: { days: string[
                                         <Progress value={Math.round((used / p.weekly) * 100)} tone={full ? 'danger' : 'success'} label={`Jam kerja ${p.name} yang terpakai`} />
                                     </div>
                                     <div className="flex flex-wrap gap-1.5 empty:hidden">
-                                        {full && <Badge tone="danger">Lebih {hours(used - p.weekly)}</Badge>}
-                                        {late > 0 && <Badge tone="danger">{late} lewat tenggat</Badge>}
-                                        {blocked > 0 && <Badge tone="warning">{blocked} terhambat</Badge>}
+                                        {full && <Badge tone="danger">Over {hours(used - p.weekly)}</Badge>}
+                                        {late > 0 && <Badge tone="danger">{late} overdue</Badge>}
+                                        {blocked > 0 && <Badge tone="warning">{blocked} blocked</Badge>}
                                     </div>
-                                    <p className="grow text-xs text-caption-foreground">
-                                        {p.open} tugas terbuka
-                                        {p.hidden > 0 && `, ${p.hidden} di proyek lain`}
-                                        {p.unestimated > 0 && `, ${p.unestimated} tanpa perkiraan jam`}
+                                    <p className="text-xs text-caption-foreground">
+                                        {p.open} open task
+                                        {p.hidden > 0 && `, ${p.hidden} di project lain`}
+                                        {p.unestimated > 0 && `, ${p.unestimated} tanpa estimasi jam`}
                                     </p>
                                     {p.tasks.length > 0 && (
-                                        <ul aria-label={`Tugas terbuka ${p.name}`} className="flex flex-wrap gap-1.5">
+                                        <ul aria-label={`Open task ${p.name}`} className="flex flex-wrap gap-1.5">
                                             {p.tasks.slice(0, 3).map((t) => (
                                                 <li key={t.id} className="max-w-full">
                                                     <Link href={taskUrl(t)} className="block truncate rounded-full border bg-secondary px-2.5 py-1 text-xs hover:bg-muted-hover">
@@ -78,12 +78,12 @@ export default function Team({ days, people: all, canSetHours }: { days: string[
                                             ))}
                                         </ul>
                                     )}
-                                    <div className="flex flex-wrap gap-2">
+                                    <div className="mt-auto flex flex-wrap gap-2">
                                         <LinkButton href={`/?orang=${p.id}`}>
-                                            <CalendarRange aria-hidden /> Tampilkan di linimasa
+                                            <CalendarRange aria-hidden /> Tampilkan di timeline
                                         </LinkButton>
                                         <Link href={`/tugas#orang-${p.id}`} className="self-center rounded-md px-1 py-1.5 text-sm font-medium text-primary-text underline-offset-4 hover:underline">
-                                            Daftar tugas
+                                            Task list
                                         </Link>
                                     </div>
                                 </li>
@@ -93,8 +93,8 @@ export default function Team({ days, people: all, canSetHours }: { days: string[
                 </div>
             ) : (
                 <Card>
-                    <Empty icon={Users} title="Belum ada anggota tim">
-                        Manajer proyek dan anggota muncul di sini setelah akunnya dibuat.
+                    <Empty icon={Users} title="Belum ada member tim">
+                        PM dan member muncul di sini setelah akunnya dibuat.
                     </Empty>
                 </Card>
             )}

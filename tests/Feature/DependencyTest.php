@@ -41,7 +41,7 @@ class DependencyTest extends TestCase
         $this->patch("/tugas/$next->id/status", ['status' => 'terhambat', 'blocked_reason' => 'Hujan'])->assertSessionHasNoErrors();
         $this->patch("/tugas/$next->id/status", ['status' => 'belum'])->assertSessionHasNoErrors();
 
-        $told = fn () => Notice::where('user_id', $next->assignee_id)->where('title', 'Tugas bisa dimulai: Rangka')->count();
+        $told = fn () => Notice::where('user_id', $next->assignee_id)->where('title', 'Task bisa dimulai: Rangka')->count();
         $this->patch("/tugas/$first->id/status", ['status' => 'selesai'])->assertSessionHasNoErrors();
         $this->assertSame(0, $told());
         $this->patch("/tugas/$second->id/status", ['status' => 'selesai'])->assertSessionHasNoErrors();
@@ -129,7 +129,7 @@ class DependencyTest extends TestCase
         $this->patch("$url/$risk->id", ['status' => 'terjadi'] + $form)->assertSessionHasNoErrors();
         $this->patch("$url/$risk->id", ['status' => 'terjadi'] + $form);
         $this->patch("$url/$risk->id", ['status' => 'ditutup', 'impact' => 1] + $form);
-        $this->assertSame(['mencatat risiko Baja terlambat', 'menandai risiko Baja terlambat sudah terjadi', 'menutup risiko Baja terlambat'], $project->logs()->orderBy('id')->pluck('text')->all());
+        $this->assertSame(['mencatat risk Baja terlambat', 'menandai risk Baja terlambat sudah terjadi', 'menutup risk Baja terlambat'], $project->logs()->orderBy('id')->pluck('text')->all());
         $this->get($url)->assertInertia(fn (Page $page) => $page->where('risks.0.status', 'ditutup')->where('risks.0.level', 'rendah'));
         $this->delete("/proyek/$project->id/tim/$owner->id")->assertSessionHasNoErrors();
         $this->delete("$url/$risk->id");

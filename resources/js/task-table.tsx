@@ -11,18 +11,18 @@ const RANK = { tinggi: 0, normal: 1, rendah: 2 };
 const STATUS = ['terhambat', 'berjalan', 'belum', 'selesai'];
 const GROUPS = {
     status: ['Status', (t: Task) => taskStates[t.status].label, (t: Task) => STATUS.indexOf(t.status)],
-    proyek: ['Proyek', (t: Task) => t.project, undefined],
-    prioritas: ['Prioritas', (t: Task) => `Prioritas ${priorities[t.priority].toLowerCase()}`, (t: Task) => RANK[t.priority]],
-    orang: ['Penanggung jawab', (t: Task) => t.assignee, undefined],
-    '': ['Tanpa kelompok', () => '', undefined],
+    proyek: ['Project', (t: Task) => t.project, undefined],
+    prioritas: ['Priority', (t: Task) => `Priority ${priorities[t.priority].toLowerCase()}`, (t: Task) => RANK[t.priority]],
+    orang: ['PIC', (t: Task) => t.assignee, undefined],
+    '': ['Tanpa grup', () => '', undefined],
 } as const;
 type GroupBy = keyof typeof GROUPS;
 
 const SORTS = {
-    judul: ['Tugas', (a: Task, b: Task) => a.title.localeCompare(b.title)],
-    orang: ['Penanggung jawab', (a: Task, b: Task) => a.assignee.localeCompare(b.assignee)],
-    mulai: ['Rencana', (a: Task, b: Task) => a.start.localeCompare(b.start)],
-    tenggat: ['Tenggat', (a: Task, b: Task) => a.due.localeCompare(b.due)],
+    judul: ['Task', (a: Task, b: Task) => a.title.localeCompare(b.title)],
+    orang: ['PIC', (a: Task, b: Task) => a.assignee.localeCompare(b.assignee)],
+    mulai: ['Plan', (a: Task, b: Task) => a.start.localeCompare(b.start)],
+    tenggat: ['Deadline', (a: Task, b: Task) => a.due.localeCompare(b.due)],
     jam: ['Jam', (a: Task, b: Task) => (b.hours ?? 0) - (a.hours ?? 0)],
     status: ['Status', (a: Task, b: Task) => STATUS.indexOf(a.status) - STATUS.indexOf(b.status)],
 } as const;
@@ -53,9 +53,9 @@ export function TaskTable({ tasks }: { tasks: Task[] }) {
     return (
         <Card flush>
             <div className="space-y-3 px-5 py-4 sm:px-6">
-                <div role="group" aria-label="Saring proyek" className="flex flex-wrap gap-2">
+                <div role="group" aria-label="Filter project" className="flex flex-wrap gap-2">
                     <Pill on={!project} onClick={() => setProject(0)}>
-                        Semua proyek
+                        Semua project
                     </Pill>
                     {projects.map(([id, name]) => (
                         <Pill key={id} on={project === id} onClick={() => setProject(project === id ? 0 : id)}>
@@ -64,7 +64,7 @@ export function TaskTable({ tasks }: { tasks: Task[] }) {
                     ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
-                    <select aria-label="Saring penanggung jawab" className="control w-full! sm:w-56!" value={owner} onChange={(e) => setOwner(Number(e.target.value))}>
+                    <select aria-label="Filter PIC" className="control w-full! sm:w-56!" value={owner} onChange={(e) => setOwner(Number(e.target.value))}>
                         <option value={0}>Semua orang</option>
                         {owners.map(([id, name]) => (
                             <option key={id} value={id}>
@@ -73,12 +73,12 @@ export function TaskTable({ tasks }: { tasks: Task[] }) {
                         ))}
                     </select>
                     <Pill on={lateOnly} count={late.length} disabled={!late.length && !lateOnly} onClick={() => setLateOnly(!lateOnly)}>
-                        Lewat tenggat
+                        Overdue
                     </Pill>
-                    <select aria-label="Kelompokkan menurut" className="control w-full! sm:ml-auto sm:w-64!" value={group} onChange={(e) => setGroup(e.target.value as GroupBy)}>
+                    <select aria-label="Group by" className="control w-full! sm:ml-auto sm:w-64!" value={group} onChange={(e) => setGroup(e.target.value as GroupBy)}>
                         {Object.entries(GROUPS).map(([id, [label]]) => (
                             <option key={id} value={id}>
-                                {id ? `Kelompok: ${label}` : label}
+                                {id ? `Grup: ${label}` : label}
                             </option>
                         ))}
                     </select>
@@ -140,7 +140,7 @@ export function TaskTable({ tasks }: { tasks: Task[] }) {
                                             </td>
                                             <td className={clsx('whitespace-nowrap tabular-nums', isLate(t, today) && 'font-semibold text-destructive-text')}>
                                                 {shortDate(t.due)}
-                                                {isLate(t, today) && <span className="sr-only">, lewat tenggat</span>}
+                                                {isLate(t, today) && <span className="sr-only">, overdue</span>}
                                             </td>
                                             <td className="tabular-nums">{t.hours ?? '–'}</td>
                                             <td>
@@ -155,8 +155,8 @@ export function TaskTable({ tasks }: { tasks: Task[] }) {
                 </div>
             ) : (
                 <div className="border-t border-border-faint">
-                    <Empty icon={ListChecks} title="Tidak ada tugas yang cocok">
-                        Longgarkan saringannya untuk melihat tugas lain.
+                    <Empty icon={ListChecks} title="Tidak ada task yang cocok">
+                        Longgarkan filter untuk melihat task lain.
                     </Empty>
                 </div>
             )}

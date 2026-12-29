@@ -12,13 +12,13 @@ type Props = { month: string; events: CalendarEvent[]; deadlines: Task[]; projec
 /** Banyaknya acara mendatang di samping kalender. */
 const NEXT = 6;
 
-type Day = { date: string; events: CalendarEvent[]; deadlines: Task[] };
+type Day = { date: string; holiday?: string; events: CalendarEvent[]; deadlines: Task[] };
 
 type Kind = 'meeting' | 'event' | 'deadline';
 const KINDS: Record<Kind, [Tone, string, string, string]> = {
     meeting: ['info', 'Meeting', 'bg-info-soft text-info-soft-foreground', 'bg-chart-3'],
     event: ['success', 'Event', 'bg-success-soft text-success-soft-foreground', 'bg-primary-icon'],
-    deadline: ['warning', 'Tenggat tugas', 'bg-warning-soft text-warning-soft-foreground', 'bg-accent'],
+    deadline: ['warning', 'Deadline task', 'bg-warning-soft text-warning-soft-foreground', 'bg-accent'],
 };
 
 const shiftMonth = (month: string, step: number) => {
@@ -27,10 +27,11 @@ const shiftMonth = (month: string, step: number) => {
 };
 
 export default function Calendar({ month, events: allEvents, deadlines: allDeadlines, projects, canCreateGeneral, people }: Props) {
-    const { today } = usePage<SharedProps>().props;
+    const { today, holidays } = usePage<SharedProps>().props;
     const [picked, setPicked] = useState<string | null>(null);
     const [kind, setKind] = useState<Kind | null>(null);
     const agenda = useRef<HTMLDivElement>(null);
+    const [past, setPast] = useState(false);
     const events = allEvents.filter((e) => !kind || e.type === kind);
     const deadlines = allDeadlines.filter(() => !kind || kind === 'deadline');
     const [editing, setEditing] = useState<string | CalendarEvent | null>(null);
@@ -43,11 +44,15 @@ export default function Calendar({ month, events: allEvents, deadlines: allDeadl
         const date = fromDayNumber(n);
         days.push({
             date,
+            holiday: holidays[date],
             events: events.filter((e) => e.start.slice(0, 10) <= date && e.end.slice(0, 10) >= date),
             deadlines: deadlines.filter((t) => t.due === date),
         });
     }
-    const busy = days.filter((d) => d.date.startsWith(month) && d.events.length + d.deadlines.length > 0);
+    const busy = days.filter((d) => d.date.startsWith(month) && (d.events.length + d.deadlines.length > 0 || (d.holiday && !kind)));
+    // Di ponsel daftarnya mulai dari hari ini; hari yang sudah lewat dibuka bila diminta.
+    const earlier = today.startsWith(month) ? busy.filter((d) => d.date < today).length : 0;
+    const listed = past ? busy : busy.slice(earlier);
     // Hari yang dipilih. Setelah pindah bulan, kembali ke hari ini atau hari pertama yang ada isinya.
     const opened = days.find((d) => d.date === picked) ?? days.find((d) => d.date === today && today.startsWith(month)) ?? busy[0] ?? days.find((d) => d.date === `${month}-01`)!;
     const next = days
@@ -66,18 +71,18 @@ export default function Calendar({ month, events: allEvents, deadlines: allDeadl
 
     return (
         <>
-            <Head title="Kalender" />
+            <Head title="Calendar" />
             <PageHeader
-                title="Kalender"
+                title="Calendar"
                 actions={
                     canAdd && (
                         <Button variant="primary" onClick={() => setEditing(today.startsWith(month) ? today : `${month}-01`)}>
-                            <Plus /> Tambah acara
+                            <Plus /> Tambah event
                         </Button>
                     )
                 }
             >
-                Meeting, event, dan tenggat tugas
+                Meeting, event, dan deadline task
             </PageHeader>
 
             <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
@@ -98,7 +103,7 @@ export default function Calendar({ month, events: allEvents, deadlines: allDeadl
                         </div>
                     }
                 >
-                    <div role="group" aria-label="Saring menurut jenis" className="flex flex-wrap gap-2 px-5 pb-4 sm:px-6">
+                    <div role="group" aria-label="Filter per tipe" className="flex flex-wrap gap-2 px-5 pb-4 sm:px-6">
                         {(Object.keys(KINDS) as Kind[]).map((id) => {
                             const count = id === 'deadline' ? allDeadlines.filter((t) => t.due.startsWith(month)).length : allEvents.filter((e) => e.type === id && e.start.slice(0, 7) <= month && e.end.slice(0, 7) >= month).length;
                             return (
@@ -127,7 +132,7 @@ export default function Calendar({ month, events: allEvents, deadlines: allDeadl
                                         type="button"
                                         aria-pressed={d.date === opened.date}
                                         onClick={() => open(d.date)}
-                                        aria-label={`${longDate(d.date)}, ${items.length ? `${items.length} kegiatan` : 'tidak ada kegiatan'}`}
+                                        aria-label={`${longDate(d.date)}, ${d.holiday ? `libur nasional ${d.holiday}, ` : ''}${items.length ? `${items.length} agenda` : 'tidak ada agenda'}`}
                                         aria-current={isToday ? 'date' : undefined}
                                         className={clsx(
                                             'flex min-h-28 xl:min-h-36 min-w-0 flex-col items-stretch gap-1 border-border-faint p-2 text-left transition-colors hover:bg-muted-hover focus-visible:-outline-offset-2',
@@ -136,9 +141,10 @@ export default function Calendar({ month, events: allEvents, deadlines: allDeadl
                                             d.date === opened.date && 'bg-secondary ring-1 ring-primary-icon ring-inset',
                                         )}
                                     >
-                                        <span className={clsx('flex size-6 items-center justify-center rounded-full text-xs tabular-nums', isToday ? 'bg-accent font-bold text-accent-foreground' : d.date.startsWith(month) ? 'font-medium' : 'text-caption-foreground')}>
+                                        <span className={clsx('flex size-6 items-center justify-center rounded-full text-xs tabular-nums', isToday ? 'bg-accent font-bold text-accent-foreground' : d.holiday ? 'font-semibold text-destructive-text' : d.date.startsWith(month) ? 'font-medium' : 'text-caption-foreground')}>
                                             {Number(d.date.slice(8))}
                                         </span>
+                                        {d.holiday && <span className="line-clamp-2 px-1.5 text-xs text-destructive-text">{d.holiday}</span>}
                                         {items.slice(0, items.length > 3 ? 2 : 3).map((item) => (
                                             // Jarak dan pemotongan dipisah: kalau satu elemen, baris ketiga mengintip di jarak bawahnya.
                                             <span key={item.key} title={item.text} className={clsx('rounded-sm px-1.5 py-0.5 text-xs', KINDS[item.kind][2])}>
@@ -153,19 +159,27 @@ export default function Calendar({ month, events: allEvents, deadlines: allDeadl
                     </div>
 
                     <div className="md:hidden">
-                        {busy.length ? (
-                            busy.map((d) => (
+                        {earlier > 0 && (
+                            <Button variant="ghost" aria-expanded={past} className="w-full text-xs" onClick={() => setPast(!past)}>
+                                {past ? 'Sembunyikan' : 'Tampilkan'} {earlier} hari yang sudah lewat
+                            </Button>
+                        )}
+                        {listed.length ? (
+                            listed.map((d) => (
                                 <section key={d.date} className="border-t border-border-faint px-5 py-4">
                                     <h3 className={clsx('mb-2 text-sm font-semibold', d.date === today && 'text-accent-text')}>
                                         {longDate(d.date)}
                                         {d.date === today && ' (hari ini)'}
                                     </h3>
+                                    <Holiday name={d.holiday} />
                                     <DayItems day={d} onEdit={setEditing} />
                                 </section>
                             ))
+                        ) : busy.length ? (
+                            <p className="border-t border-border-faint px-5 py-4 text-caption-foreground">Tidak ada agenda lagi bulan ini.</p>
                         ) : (
                             <Empty icon={CalendarDays} title="Bulan ini masih kosong">
-                                Belum ada meeting, event, atau tenggat tugas.
+                                Belum ada meeting, event, atau deadline task.
                             </Empty>
                         )}
                     </div>
@@ -177,13 +191,14 @@ export default function Calendar({ month, events: allEvents, deadlines: allDeadl
                         footer={
                             canAdd && (
                                 <Button variant="outline" onClick={() => setEditing(opened.date)}>
-                                    <Plus /> Tambah acara
+                                    <Plus /> Tambah event
                                 </Button>
                             )
                         }
                     >
                         <div aria-live="polite" className="max-h-[28rem] overflow-y-auto">
-                            {opened.events.length + opened.deadlines.length ? <DayItems day={opened} onEdit={setEditing} /> : <p className="text-caption-foreground">Tidak ada kegiatan di hari ini.</p>}
+                            <Holiday name={opened.holiday} />
+                            {opened.events.length + opened.deadlines.length ? <DayItems day={opened} onEdit={setEditing} /> : <p className="text-caption-foreground">Tidak ada agenda di hari ini.</p>}
                         </div>
                     </Card>
                     {next.length > 0 && (
@@ -218,6 +233,8 @@ export default function Calendar({ month, events: allEvents, deadlines: allDeadl
     );
 }
 
+const Holiday = ({ name }: { name?: string }) => name && <p className="mb-3 font-medium text-destructive-text">Libur nasional: {name}</p>;
+
 function DayItems({ day, onEdit }: { day: Day; onEdit: (event: CalendarEvent) => void }) {
     return (
         <ul className="space-y-4">
@@ -244,12 +261,12 @@ function DayItems({ day, onEdit }: { day: Day; onEdit: (event: CalendarEvent) =>
                         {e.attendees.length > 0 && <p className="mt-1 text-xs text-caption-foreground">Peserta: {e.attendees.join(', ')}</p>}
                     </div>
                     {e.canUpdate && (
-                        <Button variant="ghost" icon className="-mr-2" aria-label={`Ubah ${e.title}`} onClick={() => onEdit(e)}>
+                        <Button variant="ghost" icon className="-mr-2" aria-label={`Edit ${e.title}`} onClick={() => onEdit(e)}>
                             <Pencil />
                         </Button>
                     )}
                     {e.canDelete && (
-                        <ConfirmButton variant="ghost" icon aria-label={`Hapus ${e.title}`} url={`/kalender/${e.id}`} title="Hapus acara?" body={`"${e.title}" akan hilang dari kalender semua peserta.`} confirm="Hapus acara">
+                        <ConfirmButton variant="ghost" icon aria-label={`Hapus ${e.title}`} url={`/kalender/${e.id}`} title="Hapus event?" body={`"${e.title}" akan hilang dari calendar semua peserta.`} confirm="Hapus event">
                             <Trash2 />
                         </ConfirmButton>
                     )}
@@ -257,7 +274,7 @@ function DayItems({ day, onEdit }: { day: Day; onEdit: (event: CalendarEvent) =>
             ))}
             {day.deadlines.map((t) => (
                 <li key={`t${t.id}`}>
-                    <Badge tone="warning">Tenggat tugas</Badge>
+                    <Badge tone="warning">Deadline task</Badge>
                     <Link href={taskUrl(t)} className="mt-1.5 block w-fit font-semibold underline-offset-4 hover:underline">
                         {t.title}
                     </Link>

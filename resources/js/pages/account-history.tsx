@@ -7,16 +7,16 @@ import { Card, Empty, LinkButton, PageHeader } from '../ui';
 export default function AccountHistory({ logs, limit }: { logs: Log[]; limit: number }) {
     return (
         <>
-            <Head title="Riwayat akun" />
+            <Head title="History akun" />
             <PageHeader
-                title="Riwayat akun"
+                title="History akun"
                 actions={
                     <LinkButton href="/akun">
                         <ArrowLeft /> Akun
                     </LinkButton>
                 }
             >
-                Siapa mengubah akun dan unit, dan kapan
+                Siapa meng-edit akun dan unit, dan kapan
             </PageHeader>
             <Card flush className="overflow-hidden">
                 {logs.length ? (

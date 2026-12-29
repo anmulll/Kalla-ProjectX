@@ -9,14 +9,14 @@ export default function Login() {
     const form = useForm({ email: '', password: '' });
     return (
         <main className="flex min-h-dvh items-center justify-center p-4">
-            <Head title="Masuk" />
+            <Head title="Login" />
             <div className="fixed top-4 right-4">
                 <ThemeToggle />
             </div>
             <div className="w-full max-w-md rounded-xl border bg-card p-6 sm:p-8">
                 <Brand />
-                <h1 className="mt-8 text-xl font-semibold tracking-tight">Masuk ke ProjectX</h1>
-                <p className="mt-1 text-caption-foreground">Pantau proyek Departemen ICT untuk semua unit Kalla.</p>
+                <h1 className="mt-8 text-xl font-semibold tracking-tight">Login ke ProjectX</h1>
+                <p className="mt-1 text-caption-foreground">Monitoring project Departemen ICT untuk semua unit Kalla.</p>
 
                 <form
                     className="mt-6 space-y-4"
@@ -28,11 +28,11 @@ export default function Login() {
                     <Field label="Email" error={form.errors.email}>
                         {(p) => <input {...p} type="email" autoComplete="username" required value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} />}
                     </Field>
-                    <Field label="Kata sandi" error={form.errors.password}>
+                    <Field label="Password" error={form.errors.password}>
                         {(p) => <input {...p} type="password" autoComplete="current-password" required value={form.data.password} onChange={(e) => form.setData('password', e.target.value)} />}
                     </Field>
                     <Button type="submit" variant="primary" className="w-full" disabled={form.processing}>
-                        {form.processing ? 'Memeriksa…' : 'Masuk'}
+                        {form.processing ? 'Loading…' : 'Login'}
                     </Button>
                 </form>
 
@@ -40,9 +40,9 @@ export default function Login() {
                     <section className="mt-8 border-t pt-6" aria-labelledby="masuk-cepat">
                         <div className="mb-3 flex items-center justify-between">
                             <h2 id="masuk-cepat" className="font-semibold">
-                                Atau masuk sebagai
+                                Atau login sebagai
                             </h2>
-                            <Badge tone="warning">Data contoh</Badge>
+                            <Badge tone="warning">Data demo</Badge>
                         </div>
                         <ul className="-mx-2">
                             {accounts.filter((a) => a.story).map((a) => (
@@ -62,7 +62,7 @@ export default function Login() {
                             Akun lain
                             <select required className="control mt-1.5" value="" onChange={(e) => router.post('/demo/masuk', { email: e.target.value })}>
                                 <option value="" disabled>
-                                    Pilih orang
+                                    Pilih user
                                 </option>
                                 <AccountOptions accounts={accounts.filter((a) => !a.story)} />
                             </select>

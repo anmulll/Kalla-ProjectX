@@ -10,17 +10,17 @@ export default function Password() {
     const user = usePage<SharedProps>().props.user!;
     return (
         <main className="flex min-h-dvh items-center justify-center p-4">
-            <Head title="Buat kata sandi" />
+            <Head title="Buat password" />
             <div className="fixed top-4 right-4">
                 <ThemeToggle />
             </div>
             <div className="w-full max-w-md rounded-xl border bg-card p-6 sm:p-8">
                 <Brand />
-                <h1 className="mt-8 text-xl font-semibold tracking-tight">Buat kata sandi Anda</h1>
-                <p className="mt-1 mb-6 text-caption-foreground">Halo, {user.name}. Kata sandi sementara hanya untuk masuk pertama kali. Buat yang hanya Anda ketahui.</p>
+                <h1 className="mt-8 text-xl font-semibold tracking-tight">Buat password Anda</h1>
+                <p className="mt-1 mb-6 text-caption-foreground">Halo, {user.name}. Password sementara hanya untuk login pertama kali. Buat password yang hanya Anda tahu.</p>
                 <PasswordForm />
                 <Button variant="ghost" className="mt-3 w-full" onClick={() => router.post('/keluar')}>
-                    <LogOut /> Keluar
+                    <LogOut /> Logout
                 </Button>
             </div>
         </main>

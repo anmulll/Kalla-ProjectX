@@ -610,7 +610,7 @@ class DemoData
             foreach ($risks as $n => [$title, $likelihood, $impact, $owner, $status, $mitigation]) {
                 $at = $project->start_date->copy()->addDays(3 + 4 * $n)->setTime(10, 15);
                 $risk = $project->risks()->forceCreate(['title' => $title, 'likelihood' => $likelihood, 'impact' => $impact, 'owner_id' => $people[$owner], 'status' => $status, 'mitigation' => $mitigation, 'created_at' => $at]);
-                $project->log($project->manager, 'risiko', "mencatat risiko $title", "{$risk->rating()}. Penanggung jawab {$risk->owner->name}", $at);
+                $project->log($project->manager, 'risiko', "mencatat risk $title", "{$risk->rating()}. PIC {$risk->owner->name}", $at);
             }
         }
     }
@@ -620,14 +620,14 @@ class DemoData
     {
         foreach (Project::where('status', ProjectStatus::Berjalan)->with('manager')->get() as $project) {
             $expense = $project->expenses()->latest('spent_on')->first();
-            $project->log($project->manager, 'anggaran', 'mencatat pengeluaran', $expense->summary(), $expense->created_at);
+            $project->log($project->manager, 'anggaran', 'mencatat expense', $expense->summary(), $expense->created_at);
         }
         $at = now()->subDay()->setTime(14, 0);
         foreach (CalendarEvent::with(['project', 'creator', 'attendees'])->whereBetween('starts_at', [now(), today()->addDays(4)])->get() as $event) {
             $event->notify($event->attendees->modelKeys(), $event->creator, "Undangan $event->type: $event->title", null, $at);
         }
         foreach (Task::open()->with('project.manager')->where('status', TaskStatus::Belum)->whereBetween('start_date', [today(), today()->addDays(5)])->get() as $task) {
-            Notice::send([$task->assignee_id], $task->project->manager, 'tugas', "Tugas baru: $task->title", "{$task->project->name}, tenggat {$task->due_date->translatedFormat('j M Y')}", $task->url(), $task->project, $at);
+            Notice::send([$task->assignee_id], $task->project->manager, 'tugas', "Task baru: $task->title", "{$task->project->name}, deadline {$task->due_date->translatedFormat('j M Y')}", $task->url(), $task->project, $at);
         }
     }
 

@@ -36,30 +36,30 @@ export default function SearchPage({ q, groups }: { q: string; groups: Group[] |
     return (
         <>
             <Head title={q ? `Cari ${q}` : 'Cari'} />
-            <PageHeader title="Cari">Proyek, tugas, orang, meeting, dan dokumen yang boleh Anda lihat</PageHeader>
+            <PageHeader title="Cari">Project, task, orang, meeting, dan dokumen yang boleh Anda lihat</PageHeader>
             <div className="relative mb-4 max-w-2xl">
                 <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <input type="search" autoFocus maxLength={100} aria-label="Cari di semua proyek" placeholder="Misalnya pondasi, granit, atau nama orang" className="control pl-10!" value={text} onChange={(e) => setText(e.target.value)} />
+                <input type="search" autoFocus maxLength={100} aria-label="Cari di semua project" placeholder="Misalnya pondasi, granit, atau nama orang" className="control pl-10!" value={text} onChange={(e) => setText(e.target.value)} />
             </div>
             <p role="status" className="sr-only">
                 {groups && `${total} hasil untuk ${q}`}
             </p>
             {!groups ? (
                 <Card>
-                    <Empty icon={Search} title="Tulis paling sedikit dua huruf">
-                        Beberapa kata sekaligus mempersempit hasilnya, misalnya "pondasi gudang".
+                    <Empty icon={Search} title="Ketik minimal dua karakter">
+                        Beberapa keyword sekaligus mempersempit hasil, misalnya "pondasi gudang".
                     </Empty>
                 </Card>
             ) : !total ? (
                 <Card>
                     <Empty icon={SearchX} title={`Tidak ada hasil untuk "${q}"`}>
-                        Coba kata yang lebih pendek atau periksa ejaannya. Proyek di luar akses Anda tidak ikut dicari.
+                        Coba keyword yang lebih pendek atau cek ejaannya. Project di luar akses Anda tidak ikut dicari.
                     </Empty>
                 </Card>
             ) : (
                 <div className={clsx('*:mb-4 *:break-inside-avoid', found.length > 1 && 'gap-4 xl:columns-2')}>
                     {found.map((g) => (
-                        <Card key={g.id} title={g.label} note={g.total > g.items.length ? `${g.items.length} dari ${g.total}, tambah kata untuk mempersempit` : `${g.total} hasil`} flush className="overflow-hidden">
+                        <Card key={g.id} title={g.label} note={g.total > g.items.length ? `${g.items.length} dari ${g.total}, tambah keyword untuk mempersempit` : `${g.total} hasil`} flush className="overflow-hidden">
                             <ul>
                                 {g.items.map((i) => (
                                     <Result key={i.id} item={i} />

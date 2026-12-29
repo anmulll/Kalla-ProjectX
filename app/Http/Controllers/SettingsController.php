@@ -25,8 +25,7 @@ class SettingsController extends Controller
 
         return Inertia::render('settings', [
             'canAdmin' => $admin,
-            // Wakil unit tidak memegang tugas, jadi tidak ada peringatan untuknya.
-            'alerts' => $user->role === Role::Pengguna ? null : array_values(array_diff(Reminders::ALERTS, $user->muted_alerts ?? [])),
+            'alerts' => array_values(array_diff(Reminders::ALERTS, $user->muted_alerts ?? [])),
             'projects' => $admin ? Project::visibleTo($user)->orderBy('name')->get()->map(fn (Project $p) => ['id' => $p->id, 'name' => $p->name, 'color' => $p->colour()]) : [],
             'members' => $admin ? User::active()->whereIn('role', [Role::Manajer, Role::Anggota])->orderBy('name')->get()
                 ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'role' => $u->role->label(), 'weekly' => $u->weekly_hours]) : [],
@@ -36,15 +35,15 @@ class SettingsController extends Controller
     public function workspace(Request $request): RedirectResponse
     {
         Gate::authorize('atur-ruang-kerja');
-        $data = $request->validate(['workspace' => 'required|string|max:60', 'week_start' => ['required', Rule::in([0, 1])]], attributes: ['workspace' => 'nama ruang kerja', 'week_start' => 'awal minggu']);
+        $data = $request->validate(['workspace' => 'required|string|max:60', 'week_start' => ['required', Rule::in([0, 1])]], attributes: ['workspace' => 'nama workspace', 'week_start' => 'awal minggu']);
         DB::transaction(function () use ($request, $data) {
             foreach ($data as $key => $value) {
                 DB::table('settings')->updateOrInsert(['key' => $key], ['value' => $value]);
             }
-            AccountLog::record($request->user(), 'mengubah pengaturan ruang kerja', $data['workspace']);
+            AccountLog::record($request->user(), 'mengubah setting workspace', $data['workspace']);
         });
 
-        return back()->with('message', 'Pengaturan ruang kerja disimpan.');
+        return back()->with('message', 'Setting workspace disimpan.');
     }
 
     public function alerts(Request $request): RedirectResponse

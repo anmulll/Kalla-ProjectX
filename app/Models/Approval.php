@@ -47,7 +47,7 @@ class Approval extends Model
     private function label(): string
     {
         return match (true) {
-            $this->isHandover() => 'serah terima proyek',
+            $this->isHandover() => 'handover project',
             default => $this->type->label(),
         };
     }
@@ -63,10 +63,10 @@ class Approval extends Model
     {
         return DB::transaction(function () use ($project, $by, $type, $new, $reason, $end) {
             if (Project::whereKey($project->id)->lockForUpdate()->first()->status !== $project->status) {
-                throw ValidationException::withMessages(['type' => 'Status proyek baru saja berubah. Muat ulang halaman ini.']);
+                throw ValidationException::withMessages(['type' => 'Status project baru saja berubah. Reload halaman ini.']);
             }
             if ($project->approvals()->where('type', $type)->where('status', ApprovalStatus::Menunggu)->exists()) {
-                throw ValidationException::withMessages(['type' => 'Masih ada pengajuan sejenis yang menunggu keputusan.']);
+                throw ValidationException::withMessages(['type' => 'Masih ada request sejenis yang menunggu approval.']);
             }
             $approval = $project->approvals()->create([
                 'requested_by' => $by->id,
@@ -92,14 +92,14 @@ class Approval extends Model
     {
         $show = fn (string $value) => match ($this->type) {
             ApprovalType::Jadwal => Carbon::parse($value)->translatedFormat('j M Y'),
-            ApprovalType::Status => ucfirst($value),
+            ApprovalType::Status => ProjectStatus::from($value)->label(),
             default => Present::rupiah((int) $value),
         };
 
         return match (true) {
-            $this->type === ApprovalType::ProyekBaru => $this->new_value ? 'Anggaran '.$show($this->new_value) : null,
+            $this->type === ApprovalType::ProyekBaru => $this->new_value ? 'Budget '.$show($this->new_value) : null,
             $this->old_value === null => $show($this->new_value),
-            default => $show($this->old_value).' menjadi '.$show($this->new_value).($this->new_end_date ? ", tenggat baru {$this->new_end_date->translatedFormat('j M Y')}" : ''),
+            default => $show($this->old_value).' menjadi '.$show($this->new_value).($this->new_end_date ? ", deadline baru {$this->new_end_date->translatedFormat('j M Y')}" : ''),
         };
     }
 
@@ -109,10 +109,10 @@ class Approval extends Model
         $project = $this->project;
         $name = $this->label();
         $text = match ($step) {
-            'ajukan' => "mengajukan $name",
-            'setujui' => "menyetujui $name",
-            'tolak' => "menolak $name",
-            'tarik' => "menarik pengajuan $name",
+            'ajukan' => "submit $name",
+            'setujui' => "approve $name",
+            'tolak' => "reject $name",
+            'tarik' => "withdraw request $name",
         };
         $reason = match ($step) {
             'ajukan' => "Alasan: $this->reason",
@@ -122,7 +122,7 @@ class Approval extends Model
         $detail = implode("\n", array_filter([$this->change(), $reason])) ?: null;
         $project->log($by, 'pengajuan', $text, $detail, $at);
 
-        $waiting = ucfirst($name).' menunggu keputusan Anda';
+        $waiting = ucfirst($name).' menunggu approval Anda';
         // Sudah diputuskan atau ditarik, jadi permintaannya tidak perlu dibaca lagi.
         Notice::where('project_id', $project->id)->whereNull('read_at')
             ->where(fn ($q) => $q->where('title', $waiting)->orWhere('title', 'like', $this->reminderTitle().'%'))->update(['read_at' => $at ?? now()]);
@@ -135,7 +135,7 @@ class Approval extends Model
         if ($step === 'setujui' || $step === 'tolak') {
             // Tenggat dan status baru juga menyangkut seluruh tim.
             $team = $step === 'setujui' && in_array($this->type, [ApprovalType::Jadwal, ApprovalType::Status], true) ? $project->members->modelKeys() : [];
-            $title = ucfirst($name).($step === 'setujui' ? ' disetujui' : ' ditolak');
+            $title = ucfirst($name).($step === 'setujui' ? ' di-approve' : ' di-reject');
             $send([$this->requested_by, $project->manager_id, ...$heads, ...$team], $title, "/proyek/$project->id");
         }
     }
@@ -150,7 +150,7 @@ class Approval extends Model
     private function lockWaiting(): void
     {
         if (self::whereKey($this->id)->lockForUpdate()->firstOrFail()->status !== ApprovalStatus::Menunggu) {
-            throw ValidationException::withMessages(['approval' => 'Pengajuan ini sudah diputuskan atau ditarik.']);
+            throw ValidationException::withMessages(['approval' => 'Request ini sudah diputuskan atau di-withdraw.']);
         }
     }
 
@@ -164,24 +164,24 @@ class Approval extends Model
             $this->setRelation('project', $project);
 
             if ($approve && in_array($this->type, [ApprovalType::Jadwal, ApprovalType::Anggaran], true) && ! in_array($project->status, [ProjectStatus::Persiapan, ProjectStatus::Berjalan], true)) {
-                throw ValidationException::withMessages(['approval' => 'Proyek sedang tidak berjalan. Pengajuan ini bisa disetujui setelah proyeknya dilanjutkan.']);
+                throw ValidationException::withMessages(['approval' => 'Project sedang tidak in progress. Request ini bisa di-approve setelah project-nya dilanjutkan.']);
             }
             if ($approve && $this->type === ApprovalType::Jadwal && $this->new_value <= $project->end_date->toDateString()) {
-                throw ValidationException::withMessages(['approval' => 'Tenggat proyek sekarang sudah sama atau lebih lama dari yang diajukan. Tolak pengajuan ini.']);
+                throw ValidationException::withMessages(['approval' => 'Deadline project sekarang sudah sama atau lebih lama dari yang di-request. Reject request ini.']);
             }
             if ($approve && $this->type === ApprovalType::ProyekBaru && $project->status !== ProjectStatus::Diajukan) {
-                throw ValidationException::withMessages(['approval' => 'Proyek ini tidak sedang menunggu persetujuan. Tolak pengajuan ini.']);
+                throw ValidationException::withMessages(['approval' => 'Project ini tidak sedang menunggu approval. Reject request ini.']);
             }
             if ($approve && $this->type === ApprovalType::Anggaran && (int) $this->new_value < $project->spent) {
-                throw ValidationException::withMessages(['approval' => 'Realisasi proyek sudah melebihi anggaran yang diajukan. Tolak pengajuan ini supaya manajer mengajukan angka baru.']);
+                throw ValidationException::withMessages(['approval' => 'Actual project sudah melebihi budget yang di-request. Reject request ini supaya PM mengajukan angka baru.']);
             }
             if ($approve && $this->type === ApprovalType::Anggaran && (int) $this->new_value < $project->budgetItems()->sum('amount')) {
-                throw ValidationException::withMessages(['approval' => 'Rincian anggaran proyek sudah melebihi anggaran yang diajukan. Tolak pengajuan ini supaya manajer mengurangi rinciannya.']);
+                throw ValidationException::withMessages(['approval' => 'Breakdown budget project sudah melebihi budget yang di-request. Reject request ini supaya PM mengurangi breakdown-nya.']);
             }
             if ($approve && $this->type === ApprovalType::ProyekBaru && $project->end_date->lt(today())) {
-                throw ValidationException::withMessages(['approval' => 'Tenggat proyek ini sudah lewat selama menunggu. Tolak pengajuan ini supaya tanggalnya diperbaiki.']);
+                throw ValidationException::withMessages(['approval' => 'Deadline project ini sudah lewat selama menunggu. Reject request ini supaya tanggalnya diperbaiki.']);
             }
-            if ($approve && $this->isHandover() && ($problem = $project->status === ProjectStatus::Berjalan ? $project->closingProblem() : 'Proyek ini sedang tidak berjalan.')) {
+            if ($approve && $this->isHandover() && ($problem = $project->status === ProjectStatus::Berjalan ? $project->closingProblem() : 'Project ini sedang tidak in progress.')) {
                 throw ValidationException::withMessages(['approval' => $problem]);
             }
 
@@ -200,7 +200,7 @@ class Approval extends Model
                 if ($approve) {
                     // Rencana dari draf sudah dibagikan. Setiap orang diberi tahu tugasnya.
                     foreach ($project->tasks()->where('assignee_id', '!=', $project->manager_id)->get()->countBy('assignee_id') as $id => $count) {
-                        Notice::send([$id], $by, 'tugas', "Anda mendapat $count tugas di $project->name", 'Dibagikan saat proyek diajukan.', $project->tasksUrl(), $project);
+                        Notice::send([$id], $by, 'tugas', "Anda mendapat $count task di $project->name", 'Di-assign saat project di-submit.', $project->tasksUrl(), $project);
                     }
                 }
             } elseif ($approve) {
@@ -235,7 +235,7 @@ class Approval extends Model
         }
         if ($status === ProjectStatus::Dibatalkan) {
             $project->approvals()->where('status', ApprovalStatus::Menunggu)
-                ->update(['status' => ApprovalStatus::Ditarik, 'note' => 'Proyek dibatalkan.']);
+                ->update(['status' => ApprovalStatus::Ditarik, 'note' => 'Project dibatalkan.']);
             Notice::where('project_id', $project->id)->where('url', '/persetujuan')->whereNull('read_at')->update(['read_at' => now()]);
         }
     }
@@ -251,7 +251,7 @@ class Approval extends Model
             ->update(['due_date' => DB::raw("DATE_ADD(due_date, INTERVAL $days DAY)"), 'planned_due_date' => DB::raw("DATE_ADD(planned_due_date, INTERVAL $days DAY)")]);
 
         foreach ($project->tasks()->where('status', '!=', TaskStatus::Selesai)->get() as $task) {
-            $task->log($by, 'ubah', "Tenggat mundur $days hari menjadi {$task->due_date->translatedFormat('j M Y')}, mengikuti jadwal proyek yang disetujui");
+            $task->log($by, 'ubah', "Deadline mundur $days hari menjadi {$task->due_date->translatedFormat('j M Y')}, mengikuti jadwal project yang di-approve");
         }
     }
 }

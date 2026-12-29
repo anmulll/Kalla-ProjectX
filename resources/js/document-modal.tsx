@@ -34,10 +34,10 @@ export function DocumentModal({ url, kinds, available = [], onClose }: { url: st
                                 setSource(e.target.value);
                             }}
                         >
-                            <option value="berkas">Unggah berkas</option>
-                            <option value="tautan">Tautan ke tempat lain</option>
+                            <option value="berkas">Upload file</option>
+                            <option value="tautan">Link eksternal</option>
                             {available.length > 0 && (
-                                <optgroup label="Dokumen proyek">
+                                <optgroup label="Dokumen project">
                                     {available.map((d) => (
                                         <option key={d.id} value={d.id}>
                                             {d.name}
@@ -53,7 +53,7 @@ export function DocumentModal({ url, kinds, available = [], onClose }: { url: st
                         <FileDrop
                             accept={DOCUMENTS}
                             megabytes={25}
-                            label="Berkas dokumen"
+                            label="File dokumen"
                             disabled={form.processing}
                             onPick={([file], message) => {
                                 form.clearErrors();
@@ -78,7 +78,7 @@ export function DocumentModal({ url, kinds, available = [], onClose }: { url: st
                 {!existing && (
                     <>
                         {!upload && (
-                            <Field label="Tautan" error={errors.url} hint="Alamat berkas di OneDrive, Google Drive, atau tempat lain.">
+                            <Field label="Link" error={errors.url} hint="URL file di OneDrive, Google Drive, atau lainnya.">
                                 {(p) => <input {...p} type="url" required placeholder="https://" value={data.url} onChange={(e) => setData('url', e.target.value)} />}
                             </Field>
                         )}
@@ -86,7 +86,7 @@ export function DocumentModal({ url, kinds, available = [], onClose }: { url: st
                             <Field label="Nama dokumen" error={errors.name}>
                                 {(p) => <input {...p} required maxLength={255} value={data.name} onChange={(e) => setData('name', e.target.value)} />}
                             </Field>
-                            <Field label="Jenis" error={errors.kind}>
+                            <Field label="Tipe" error={errors.kind}>
                                 {(p) => (
                                     <select {...p} value={data.kind} onChange={(e) => setData('kind', e.target.value)}>
                                         {kinds.map((k) => (
@@ -98,8 +98,8 @@ export function DocumentModal({ url, kinds, available = [], onClose }: { url: st
                         </div>
                     </>
                 )}
-                <FormActions onCancel={onClose} busy={form.processing} busyLabel={upload ? `Mengunggah… ${form.progress?.percentage ?? 0}%` : undefined} disabled={upload && !data.file}>
-                    {existing ? 'Kaitkan dokumen' : upload ? 'Unggah dokumen' : 'Tambah tautan'}
+                <FormActions onCancel={onClose} busy={form.processing} busyLabel={upload ? `Uploading… ${form.progress?.percentage ?? 0}%` : undefined} disabled={upload && !data.file}>
+                    {existing ? 'Attach dokumen' : upload ? 'Upload dokumen' : 'Tambah link'}
                 </FormActions>
             </form>
         </Modal>

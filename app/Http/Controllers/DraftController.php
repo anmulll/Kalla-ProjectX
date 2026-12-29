@@ -62,13 +62,13 @@ class DraftController extends Controller
         $path = tempnam(sys_get_temp_dir(), 'prd');
         Prd::write($path, Prd::template());
 
-        return response()->download($path, 'Templat PRD.docx')->deleteFileAfterSend();
+        return response()->download($path, 'Template PRD.docx')->deleteFileAfterSend();
     }
 
     public function prd(Request $request, Project $project): RedirectResponse
     {
         $this->check($project);
-        $request->validate(['file' => ['required', 'file', 'extensions:docx', 'max:5120']], ['file.extensions' => 'Unggah PRD dalam bentuk Word (.docx).']);
+        $request->validate(['file' => ['required', 'file', 'extensions:docx', 'max:5120']], ['file.extensions' => 'Upload PRD dalam format Word (.docx).']);
         $file = $request->file('file');
         $found = Prd::read($file->getRealPath());
         $request->merge(['name' => 'PRD', 'kind' => 'PRD']);
@@ -76,7 +76,7 @@ class DraftController extends Controller
         if (! $found['tasks']) {
             Document::add($request, $project);
 
-            return back()->with('message', 'PRD disimpan, tetapi tabel tugasnya tidak terbaca. Isi proyek dan tugasnya sendiri, atau unggah lagi memakai templat.');
+            return back()->with('message', 'PRD disimpan, tetapi tabel task-nya tidak terbaca. Isi project dan task-nya manual, atau upload lagi memakai template.');
         }
 
         DB::transaction(function () use ($request, $project, $found) {
@@ -85,7 +85,7 @@ class DraftController extends Controller
             Assign::apply($project);
         });
 
-        return back()->with('message', 'PRD dibaca: '.count($found['tasks']).' tugas disusun. Periksa sebelum diajukan.');
+        return back()->with('message', 'PRD dibaca: '.count($found['tasks']).' task di-generate. Review sebelum submit.');
     }
 
     private function fill(Project $project, array $found): void
@@ -123,7 +123,7 @@ class DraftController extends Controller
         $this->check($project);
         DB::transaction(fn () => $this->save($request, $project));
 
-        return back()->with('message', 'Isian proyek disimpan.');
+        return back()->with('message', 'Data project disimpan.');
     }
 
     private function save(Request $request, Project $project): void
@@ -164,7 +164,7 @@ class DraftController extends Controller
         $project->delete();
         array_map(Storage::deleteDirectory(...), $folders);
 
-        return redirect('/proyek')->with('message', "Draf $project->name dihapus.");
+        return redirect('/proyek')->with('message', "Draft $project->name dihapus.");
     }
 
     public function assign(Request $request, Project $project): RedirectResponse
@@ -173,7 +173,7 @@ class DraftController extends Controller
         abort_unless($project->isDraft() || $project->status === ProjectStatus::Persiapan, 403);
         $count = Assign::apply($project);
 
-        return back()->with('message', "$count tugas dibagikan. Periksa dan ubah bila perlu.");
+        return back()->with('message', "$count task di-assign. Review dan edit bila perlu.");
     }
 
     public function assignee(Request $request, Project $project): RedirectResponse
@@ -199,11 +199,11 @@ class DraftController extends Controller
             }
             $outside = $this->outside($project);
             $problem = match (true) {
-                ! $project->documents()->where('kind', 'PRD')->exists() => 'Unggah PRD lebih dulu.',
-                (bool) $project->draft_missing || $project->budget < 1 => 'Lengkapi dan simpan isian proyek lebih dulu.',
-                $project->end_date->lt(today()) => 'Tenggat proyek sudah lewat.',
-                ! $project->tasks()->exists() => 'Belum ada tugas.',
-                $outside > 0 => "$outside tugas berada di luar jadwal proyek. Ubah tanggal tugasnya atau jadwal proyeknya.",
+                ! $project->documents()->where('kind', 'PRD')->exists() => 'Upload PRD lebih dulu.',
+                (bool) $project->draft_missing || $project->budget < 1 => 'Lengkapi dan simpan data project lebih dulu.',
+                $project->end_date->lt(today()) => 'Deadline project sudah lewat.',
+                ! $project->tasks()->exists() => 'Belum ada task.',
+                $outside > 0 => "$outside task berada di luar jadwal project. Ubah tanggal task atau jadwal project-nya.",
                 default => null,
             };
             if ($problem) {
@@ -213,7 +213,7 @@ class DraftController extends Controller
             $projects->propose($project, $request->user(), $data['reason']);
         });
 
-        return redirect("/proyek/$project->id")->with('message', 'Proyek diajukan ke Kepala ICT.');
+        return redirect("/proyek/$project->id")->with('message', 'Project di-submit ke Kepala ICT.');
     }
 
     private function check(Project $project): void

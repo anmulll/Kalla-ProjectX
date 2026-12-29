@@ -36,7 +36,7 @@ class LoginController extends Controller
             RateLimiter::hit($key);
             RateLimiter::hit($address);
             // Hanya yang tahu kata sandinya yang diberi tahu bahwa akunnya nonaktif.
-            throw ValidationException::withMessages(['email' => Auth::validate($credentials) ? 'Akun ini dinonaktifkan. Hubungi pengelola akun.' : 'Email atau kata sandi salah.']);
+            throw ValidationException::withMessages(['email' => Auth::validate($credentials) ? 'Akun ini dinonaktifkan. Hubungi admin akun.' : 'Email atau password salah.']);
         }
 
         RateLimiter::clear($key);

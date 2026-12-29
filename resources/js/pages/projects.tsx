@@ -4,7 +4,7 @@ import { Banknote, CalendarClock, FileSpreadsheet, FolderKanban, LayoutGrid, Lis
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { date, dayNumber, daysBetween, dueIn, rupiahShort, time } from '../format';
 import { NewTask } from '../new-task';
-import { sectionUrl, TaskLink } from '../project-parts';
+import { byTrouble, sectionUrl, TaskLink } from '../project-parts';
 import { ProposeModal } from '../propose-modal';
 import { TaskStatusControl } from '../task-status';
 import type { Person, Project, SharedProps, StepState, Task, Unit } from '../types';
@@ -16,18 +16,18 @@ type Listed = Project & { description: string | null; next: Task[]; meeting: str
 
 const CONDITIONS: Record<string, [string, (p: Project) => boolean]> = {
     '': ['Semua', () => true],
-    berjalan: ['Berjalan', (p) => p.status === 'berjalan'],
-    persiapan: ['Persiapan', (p) => p.status === 'persiapan'],
-    terlambat: ['Terlambat', (p) => p.condition === 'terlambat'],
-    berisiko: ['Berisiko', (p) => p.condition === 'berisiko'],
-    sesuai: ['Sesuai jadwal', (p) => p.condition === 'sesuai'],
-    anggaran: ['Melebihi anggaran', (p) => p.overBudget && p.status === 'berjalan'],
-    ditunda: ['Ditunda', (p) => p.status === 'ditunda'],
-    diajukan: ['Menunggu', (p) => p.status === 'diajukan'],
-    selesai: ['Selesai', (p) => p.status === 'selesai'],
-    ditolak: ['Tidak dilanjutkan', (p) => ['ditolak', 'ditarik', 'dibatalkan'].includes(p.status)],
+    berjalan: ['In Progress', (p) => p.status === 'berjalan'],
+    persiapan: ['Planning', (p) => p.status === 'persiapan'],
+    terlambat: ['Overdue', (p) => p.condition === 'terlambat'],
+    berisiko: ['At Risk', (p) => p.condition === 'berisiko'],
+    sesuai: ['On Track', (p) => p.condition === 'sesuai'],
+    anggaran: ['Over budget', (p) => p.overBudget && p.status === 'berjalan'],
+    ditunda: ['On Hold', (p) => p.status === 'ditunda'],
+    diajukan: ['Pending', (p) => p.status === 'diajukan'],
+    selesai: ['Done', (p) => p.status === 'selesai'],
+    ditolak: ['Discontinued', (p) => ['ditolak', 'ditarik', 'dibatalkan'].includes(p.status)],
 };
-const VIEWS = { kartu: ['Kartu', LayoutGrid], tabel: ['Tabel', Rows3] } as const;
+const VIEWS = { kartu: ['Card', LayoutGrid], tabel: ['Table', Rows3] } as const;
 
 const planOf = (p: Project) => (p.status === 'berjalan' && p.tasks ? Math.floor((p.planned / p.tasks) * 100) : undefined);
 
@@ -42,41 +42,41 @@ export default function Projects({ projects, managers, units }: { projects: List
 
     const words = search.trim().toLowerCase();
     const found = projects.filter((p) => filter.matches(p) && [p.name, p.unit, p.manager].some((text) => text.toLowerCase().includes(words)));
-    const shown = found.filter(CONDITIONS[condition][1]);
+    const shown = found.filter(CONDITIONS[condition][1]).sort(byTrouble);
     const running = projects.filter((p) => p.status === 'berjalan');
 
     return (
         <>
-            <Head title="Proyek" />
+            <Head title="Project" />
             <PageHeader
-                title="Proyek"
+                title="Project"
                 actions={
                     <>
                         {shown.length > 0 && (
                             <a href={`/proyek/ekspor${shown.length < projects.length ? `?proyek=${shown.map((p) => p.id).join()}` : ''}`} className={buttonClass({})}>
-                                <FileSpreadsheet /> Ekspor Excel
+                                <FileSpreadsheet /> Export Excel
                             </a>
                         )}
                         {props.user!.canPropose && (
                             <>
                                 <Button variant="primary" onClick={() => setProposing(true)}>
-                                    <Plus /> {props.user!.role === 'kepala_ict' ? 'Buat proyek' : 'Ajukan proyek'}
+                                    <Plus /> {props.user!.role === 'kepala_ict' ? 'Buat project' : 'Submit project'}
                                 </Button>
                             </>
                         )}
                     </>
                 }
             >
-                {running.length} berjalan, {running.filter((p) => p.condition === 'sesuai').length} sesuai jadwal, {running.filter((p) => p.steps.some((t) => t.state === 'terlambat')).length} ada tugas terlambat
+                {running.length} in progress, {running.filter((p) => p.condition === 'sesuai').length} on track, {running.filter((p) => p.steps.some((t) => t.state === 'terlambat')).length} ada task overdue
             </PageHeader>
 
             <div className="mb-4 flex flex-wrap items-center gap-3">
                 <div className="relative w-full sm:w-72">
                     <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <input type="search" aria-label="Cari proyek" placeholder="Cari proyek, unit, atau manajer" className="control pl-10!" value={search} onChange={(e) => setSearch(e.target.value)} />
+                    <input type="search" aria-label="Cari project" placeholder="Cari project, unit, atau PM" className="control pl-10!" value={search} onChange={(e) => setSearch(e.target.value)} />
                 </div>
                 {filter.control}
-                <div role="group" aria-label="Tampilan" className="ml-auto flex gap-1">
+                <div role="group" aria-label="View" className="ml-auto flex gap-1">
                     {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((id) => {
                         const [label, Icon] = VIEWS[id];
                         return (
@@ -87,7 +87,7 @@ export default function Projects({ projects, managers, units }: { projects: List
                     })}
                 </div>
             </div>
-            <div role="group" aria-label="Saring menurut kondisi" className="mb-5 flex flex-wrap gap-2">
+            <div role="group" aria-label="Filter per health" className="mb-5 flex flex-wrap gap-2">
                 {Object.entries(CONDITIONS).map(([id, [label, match]]) => {
                     const count = found.filter(match).length;
                     return (
@@ -103,7 +103,7 @@ export default function Projects({ projects, managers, units }: { projects: List
                     {projects.length ? (
                         <Empty
                             icon={SearchX}
-                            title="Tidak ada proyek yang cocok"
+                            title="Tidak ada project yang cocok"
                             action={
                                 <Button
                                     onClick={() => {
@@ -112,15 +112,15 @@ export default function Projects({ projects, managers, units }: { projects: List
                                         filter.clear();
                                     }}
                                 >
-                                    Hapus saringan
+                                    Reset filter
                                 </Button>
                             }
                         >
-                            Coba kata, kondisi, atau unit lain.
+                            Coba keyword, health, atau unit lain.
                         </Empty>
                     ) : (
-                        <Empty icon={FolderKanban} title="Belum ada proyek">
-                            Proyek yang Anda ikuti akan muncul di sini.
+                        <Empty icon={FolderKanban} title="Belum ada project">
+                            Project yang Anda ikuti akan muncul di sini.
                         </Empty>
                     )}
                 </Card>
@@ -134,7 +134,7 @@ export default function Projects({ projects, managers, units }: { projects: List
                                     {/* Judul hanya perlu bila kedua kelompoknya ada. */}
                                     {shown.length > list.length && (
                                         <h2 className="mb-3 flex items-baseline gap-3 text-base font-semibold">
-                                            {title} <span className="text-sm font-normal text-caption-foreground tabular-nums">{list.length} proyek</span>
+                                            {title} <span className="text-sm font-normal text-caption-foreground tabular-nums">{list.length} project</span>
                                         </h2>
                                     )}
                                     <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(21rem,100%),1fr))] gap-4">
@@ -172,7 +172,7 @@ export default function Projects({ projects, managers, units }: { projects: List
                                         <AvatarStack people={p.team} />
                                     </Link>
                                     <span className="flex items-center gap-3">
-                                        <StepBar steps={p.steps} plan={planOf(p)} label={`Tugas selesai ${p.name}`} className="flex-1" />
+                                        <StepBar steps={p.steps} plan={planOf(p)} label={`Task done ${p.name}`} className="flex-1" />
                                         <span className="w-9 text-right text-xs tabular-nums">{p.progress}%</span>
                                     </span>
                                     <span className="text-xs text-caption-foreground tabular-nums md:col-span-2 xl:col-span-1 xl:text-right">
@@ -202,7 +202,7 @@ const GROUPS: [string, (p: Project) => boolean][] = [
     ['Tidak sedang dikerjakan', (p) => !active(p)],
 ];
 
-const NOT_RUNNING = { draf: 'Belum diajukan', diajukan: 'Belum dimulai', persiapan: 'Menyusun rencana', ditunda: 'Sedang dihentikan', selesai: 'Sudah selesai', ditolak: 'Tidak dilanjutkan', ditarik: 'Belum diajukan lagi', dibatalkan: 'Tidak dilanjutkan' };
+const NOT_RUNNING = { draf: 'Belum di-submit', diajukan: 'Belum dimulai', persiapan: 'Planning', ditunda: 'On hold', selesai: 'Sudah done', ditolak: 'Discontinued', ditarik: 'Belum di-submit lagi', dibatalkan: 'Discontinued' };
 
 /** Baris kartu memakai subgrid, jadi batang progres dan daftar tugas sejajar dengan kartu di sebelahnya. brief: tanpa daftar tugas. */
 function ProjectCard({ project: p, today, brief }: { project: Listed; today: string; brief: boolean }) {
@@ -210,18 +210,18 @@ function ProjectCard({ project: p, today, brief }: { project: Listed; today: str
     const state = projectState(p);
     const late = running && p.end < today;
     // Menjelaskan status Berisiko yang bukan karena hambatan.
-    const pending = [p.condition === 'berisiko' && p.forecastEnd && `perkiraan lewat ${daysBetween(p.end, p.forecastEnd)} hari`, p.blocked && `${p.blocked} hambatan`, p.waiting && `${p.waiting} pengajuan`, p.openFeedback && `${p.openFeedback} feedback`].filter(Boolean).join(', ');
+    const pending = [p.condition === 'berisiko' && p.forecastEnd && `estimasi lewat ${daysBetween(p.end, p.forecastEnd)} hari`, p.blocked && `${p.blocked} blocker`, p.waiting && `${p.waiting} request`, p.openFeedback && `${p.openFeedback} feedback`].filter(Boolean).join(', ');
     const [adding, setAdding] = useState(false);
     return (
-        <li style={{ viewTransitionName: `proyek-${p.id}`, viewTransitionClass: 'geser' } as CSSProperties} className={clsx('grid grid-rows-subgrid gap-y-0 relative rounded-xl border bg-card p-5 text-card-foreground transition hover:z-10 hover:border-border-strong hover:shadow-card has-focus-visible:z-10', brief ? 'row-span-4' : 'row-span-5')}>
+        <li style={{ viewTransitionName: `proyek-${p.id}`, viewTransitionClass: 'geser' } as CSSProperties} className={clsx('grid grid-cols-[minmax(0,1fr)] grid-rows-subgrid gap-y-0 relative rounded-xl border bg-card p-5 text-card-foreground transition hover:z-10 hover:border-border-strong hover:shadow-card has-focus-visible:z-10', brief ? 'row-span-4' : 'row-span-5')}>
             <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="inline-flex items-center gap-1.5 rounded-full border bg-secondary px-2.5 py-0.5 text-xs font-medium">
-                        <Dot color={p.color} /> {p.unit}
+                <div className="flex items-center justify-between gap-2">
+                    <p title={p.unit} className="inline-flex min-w-0 items-center gap-1.5 rounded-full border bg-secondary px-2.5 py-0.5 text-xs font-medium">
+                        <Dot color={p.color} /> <span className="truncate">{p.unit}</span>
                     </p>
-                    <div className="flex flex-wrap gap-1.5">
-                        {running && <Badge tone="info">Berjalan</Badge>}
-                        {(!running || p.condition !== 'sesuai') && <Badge tone={state.tone}>{p.condition === 'terlambat' ? 'Terlambat' : state.label}</Badge>}
+                    <div className="flex shrink-0 gap-1.5">
+                        {running && <Badge tone="info">In Progress</Badge>}
+                        {(!running || p.condition !== 'sesuai') && <Badge tone={state.tone}>{p.condition === 'terlambat' ? 'Overdue' : state.label}</Badge>}
                     </div>
                 </div>
                 <h2 className="mt-3 font-semibold">
@@ -229,7 +229,7 @@ function ProjectCard({ project: p, today, brief }: { project: Listed; today: str
                         {p.name}
                     </Link>
                 </h2>
-                <p className="text-xs text-caption-foreground">Manajer: {p.manager}</p>
+                <p className="text-xs text-caption-foreground">PM:  {p.manager}</p>
             </div>
 
             <p className="mt-3 text-secondary-foreground">{p.description}</p>
@@ -242,7 +242,7 @@ function ProjectCard({ project: p, today, brief }: { project: Listed; today: str
                         {date(p.start)} – {date(p.end)}
                     </p>
                 </div>
-                <StepBar steps={p.steps} plan={planOf(p)} label="Tugas selesai" className="h-2!" />
+                <StepBar steps={p.steps} plan={planOf(p)} label="Task done" className="h-2!" />
                 <StepLegend steps={p.steps} className="mt-2.5" />
                 {!brief && p.bars.length > 0 && <MiniPlan project={p} today={today} />}
             </div>
@@ -266,16 +266,16 @@ function ProjectCard({ project: p, today, brief }: { project: Listed; today: str
                             ))}
                         </ul>
                     ) : (
-                        <p className="py-3 text-xs text-caption-foreground">{p.tasks ? 'Semua tugas sudah selesai.' : 'Belum ada tugas.'}</p>
+                        <p className="py-3 text-xs text-caption-foreground">{p.tasks ? 'Semua task sudah done.' : 'Belum ada task.'}</p>
                     )}
                     <div className="flex items-center justify-between gap-3">
                         {p.tasks > 0 && (
                             <Link href={sectionUrl(p.id, 'tugas')} className="inline-block rounded-md py-2.5 text-xs font-medium text-primary-text underline-offset-4 hover:underline">
-                                Lihat semua {p.tasks} tugas
+                                Lihat semua {p.tasks} task
                             </Link>
                         )}
                         {p.canAddTask && (
-                            <Button icon variant="ghost" className="ml-auto" aria-label={`Tambah tugas di ${p.name}`} title="Tambah tugas" onClick={() => setAdding(true)}>
+                            <Button icon variant="ghost" className="ml-auto" aria-label={`Tambah task di ${p.name}`} title="Tambah task" onClick={() => setAdding(true)}>
                                 <Plus />
                             </Button>
                         )}
@@ -294,11 +294,11 @@ function ProjectCard({ project: p, today, brief }: { project: Listed; today: str
                         {p.meeting ? `${dueIn(today, p.meeting)}, ${time(p.meeting)}` : 'Belum dijadwalkan'}
                     </Link>
                 </Info>
-                <Info icon={Banknote} label="Anggaran" danger={p.overBudget}>
+                <Info icon={Banknote} label="Budget" danger={p.overBudget}>
                     {rupiahShort(p.spent)} dari {rupiahShort(p.budget)}
                 </Info>
-                <Info icon={ListChecks} label="Tindak lanjut" muted={!pending}>
-                    {pending || 'Tidak ada yang tertunda'}
+                <Info icon={ListChecks} label="Follow up" muted={!pending}>
+                    {pending || 'Tidak ada yang pending'}
                 </Info>
             </dl>
             {adding && <NewTask initial={p.id} onClose={() => setAdding(false)} />}

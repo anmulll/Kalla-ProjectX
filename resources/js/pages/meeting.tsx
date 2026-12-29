@@ -36,16 +36,16 @@ export default function MeetingPage({ project, meeting, tasks, phases, others, p
                     <>
                         {meeting.canUpdate && (
                             <Button variant="outline" onClick={() => setModal('schedule')}>
-                                <Pencil /> Ubah jadwal
+                                <Pencil /> Reschedule
                             </Button>
                         )}
                         {canWrite && (
                             <Button variant={meeting.hasMinutes ? 'outline' : 'primary'} onClick={() => setModal('minutes')}>
-                                <NotebookPen /> {meeting.hasMinutes ? 'Ubah notulen' : 'Tulis notulen'}
+                                <NotebookPen /> {meeting.hasMinutes ? 'Edit MoM' : 'Tulis MoM'}
                             </Button>
                         )}
                         {meeting.canDelete && (
-                            <ConfirmButton icon aria-label="Hapus meeting" url={`/kalender/${meeting.id}`} title="Hapus meeting?" body={`"${meeting.title}" akan hilang dari proyek ini dan dari kalender semua peserta.`} confirm="Hapus meeting">
+                            <ConfirmButton icon aria-label="Hapus meeting" url={`/kalender/${meeting.id}`} title="Hapus meeting?" body={`"${meeting.title}" akan hilang dari project ini dan dari calendar semua peserta.`} confirm="Hapus meeting">
                                 <Trash2 />
                             </ConfirmButton>
                         )}
@@ -59,26 +59,26 @@ export default function MeetingPage({ project, meeting, tasks, phases, others, p
             </PageHeader>
             <nav aria-label="Navigasi meeting" className="mb-4 flex flex-wrap gap-2">
                 <NavPill href={`/proyek/${project.id}/meeting`}>
-                    <ArrowLeft aria-hidden className="size-3.5" /> Semua meeting proyek
+                    <ArrowLeft aria-hidden className="size-3.5" /> Semua meeting project
                 </NavPill>
             </nav>
 
             <div className={GRID}>
-                <Card title="Notulen" note={meeting.minutesAt && `${meeting.author}, ${dateTime(meeting.minutesAt)}`} className={WIDE}>
+                <Card title="MoM" note={meeting.minutesAt && `${meeting.author}, ${dateTime(meeting.minutesAt)}`} className={WIDE}>
                     {meeting.minutes ? (
                         <p className="max-w-[70ch] break-words whitespace-pre-line">{meeting.minutes}</p>
                     ) : (
-                        <Empty icon={NotebookPen} title="Belum ada notulen">
+                        <Empty icon={NotebookPen} title="Belum ada MoM">
                             {canWrite
-                                ? 'Catat pembahasan dan keputusannya. Peserta akan diberi tahu.'
+                                ? 'Catat pembahasan dan keputusannya. Peserta akan diberi notif.'
                                 : meeting.past
-                                  ? 'Manajer proyek atau Kepala ICT bisa menulisnya selama proyek berjalan.'
-                                  : 'Notulen bisa ditulis setelah meeting dimulai.'}
+                                  ? 'PM atau Kepala ICT bisa menulisnya selama project in progress.'
+                                  : 'MoM bisa ditulis setelah meeting dimulai.'}
                         </Empty>
                     )}
                 </Card>
                 <DetailCard meeting={meeting} />
-                <Card title="Keputusan dan tindak lanjut" note={meeting.decisions.length > 0 && `${meeting.decisions.length} keputusan`} className={FULL} flush>
+                <Card title="Keputusan dan action item" note={meeting.decisions.length > 0 && `${meeting.decisions.length} keputusan`} className={FULL} flush>
                     <Decisions meeting={meeting} tasks={tasks} onAssign={canManage ? setDecision : undefined} />
                 </Card>
             </div>
@@ -95,16 +95,16 @@ function DetailCard({ meeting: m }: { meeting: FullMeeting }) {
     const rows: [string, ReactNode][] = [
         ['Waktu', sameDay ? `${date(m.start)}, ${time(m.start)}–${time(m.end)}` : `${dateTime(m.start)} – ${dateTime(m.end)}`],
         [
-            'Tempat',
+            'Lokasi',
             m.location && /^https?:\/\//i.test(m.location) ? (
                 <a href={m.location} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-primary-text underline-offset-4 hover:underline">
-                    Buka tautan rapat <ExternalLink aria-label="buka di tab baru" className="size-3.5 shrink-0" />
+                    Buka link meeting <ExternalLink aria-label="buka di tab baru" className="size-3.5 shrink-0" />
                 </a>
             ) : (
                 (m.location ?? 'Belum ditentukan')
             ),
         ],
-        ['Penyelenggara', m.creator],
+        ['Organizer', m.creator],
     ];
     return (
         <Card title="Jadwal dan peserta" className={RIGHT}>
@@ -136,7 +136,7 @@ function Decisions({ meeting, tasks, onAssign }: { meeting: FullMeeting; tasks: 
     if (!meeting.decisions.length && !others.length) {
         return (
             <Empty icon={ClipboardList} title="Belum ada keputusan">
-                Keputusan yang ditulis di notulen muncul di sini, dan manajer proyek bisa menjadikannya tugas dengan penanggung jawab dan tenggat.
+                Keputusan yang ditulis di MoM muncul di sini, dan PM bisa menjadikannya task dengan PIC dan deadline.
             </Empty>
         );
     }
@@ -155,10 +155,10 @@ function Decisions({ meeting, tasks, onAssign }: { meeting: FullMeeting; tasks: 
                             </div>
                         ) : (
                             <div className="flex flex-wrap items-center justify-between gap-3">
-                                <span className="text-xs text-caption-foreground">{onAssign ? 'Belum menjadi tugas' : 'Belum menjadi tugas, dibuat oleh manajer proyek'}</span>
+                                <span className="text-xs text-caption-foreground">{onAssign ? 'Belum menjadi task' : 'Belum menjadi task, dibuat oleh PM'}</span>
                                 {onAssign && (
                                     <Button variant="outline" onClick={() => onAssign(d)}>
-                                        <ListPlus /> Jadikan tugas
+                                        <ListPlus /> Jadikan task
                                     </Button>
                                 )}
                             </div>
@@ -168,7 +168,7 @@ function Decisions({ meeting, tasks, onAssign }: { meeting: FullMeeting; tasks: 
             })}
             {others.map((t) => (
                 <li key={t.id} className="grid gap-x-6 gap-y-2 border-t border-border-faint px-5 py-4 sm:px-6 md:grid-cols-2 md:items-center">
-                    <p className="text-xs text-caption-foreground">Keputusannya sudah diubah di notulen</p>
+                    <p className="text-xs text-caption-foreground">Keputusannya sudah diubah di MoM</p>
                     <FollowUpRow task={t} />
                 </li>
             ))}
@@ -182,7 +182,7 @@ function FollowUpRow({ task: t }: { task: FollowUp }) {
             <div className="min-w-0">
                 <TaskLink task={t} />
                 <p className="text-xs text-caption-foreground tabular-nums">
-                    {t.assignee}, tenggat {date(t.due)}
+                    {t.assignee}, deadline {date(t.due)}
                 </p>
             </div>
             <Badge tone={taskStates[t.status].tone}>{taskStates[t.status].label}</Badge>
@@ -203,7 +203,7 @@ function MinutesModal({ url, meeting, onClose }: { url: string; meeting: FullMee
             .filter(Boolean),
     }));
     return (
-        <Modal title={meeting.hasMinutes ? 'Ubah notulen' : 'Tulis notulen'} onClose={onClose}>
+        <Modal title={meeting.hasMinutes ? 'Edit MoM' : 'Tulis MoM'} onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -211,14 +211,14 @@ function MinutesModal({ url, meeting, onClose }: { url: string; meeting: FullMee
                     form.patch(url, { preserveScroll: true, onSuccess: onClose });
                 }}
             >
-                <Field label="Ringkasan pembahasan" error={errors.minutes}>
+                <Field label="Summary pembahasan" error={errors.minutes}>
                     {(p) => <textarea {...p} rows={6} required maxLength={10000} placeholder="Apa yang dibahas dan kesimpulannya" value={form.data.minutes} onChange={(e) => form.setData('minutes', e.target.value)} />}
                 </Field>
-                <Field label="Keputusan (opsional), satu per baris" error={line && errors[line]} hint="Setiap keputusan bisa dijadikan tugas setelah notulen disimpan.">
+                <Field label="Keputusan (opsional), satu per baris" error={line && errors[line]} hint="Setiap keputusan bisa dijadikan task setelah MoM disimpan.">
                     {(p) => <textarea {...p} rows={4} placeholder={'Pesan baja dari pemasok kedua\nPercepat pengiriman panel atap'} value={form.data.decisions} onChange={(e) => form.setData('decisions', e.target.value)} />}
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing}>
-                    Simpan notulen
+                    Simpan MoM
                 </FormActions>
             </form>
         </Modal>

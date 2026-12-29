@@ -71,8 +71,8 @@ class TaskFlowTest extends TestCase
     {
         $this->move($this->member, 'selesai');
         $notice = Notice::where('user_id', $this->manager->id)->sole();
-        $this->assertSame('Tugas selesai: Survei lokasi', $notice->title);
-        $this->assertStringContainsString('belum ada bukti', $notice->body);
+        $this->assertSame('Task done: Survei lokasi', $notice->title);
+        $this->assertStringContainsString('belum ada evidence', $notice->body);
         $this->assertSame($this->url, $notice->url);
 
         // Dibuka lagi sebelum sempat dibaca: kabarnya ditarik.
@@ -82,10 +82,10 @@ class TaskFlowTest extends TestCase
         // Sudah dibaca: manajer perlu tahu bahwa keadaannya berubah.
         $this->task->files()->create(['user_id' => $this->member->id, 'name' => 'a.jpg', 'path' => 'a', 'mime' => 'image/jpeg', 'size' => 1]);
         $this->move($this->member, 'selesai');
-        $this->assertStringContainsString('1 bukti', Notice::where('user_id', $this->manager->id)->sole()->body);
+        $this->assertStringContainsString('1 evidence', Notice::where('user_id', $this->manager->id)->sole()->body);
         Notice::query()->update(['read_at' => now()]);
         $this->move($this->member, 'berjalan');
-        $this->assertSame(['Tugas selesai: Survei lokasi', 'Tugas dibuka lagi: Survei lokasi'], $this->titles($this->manager));
+        $this->assertSame(['Task done: Survei lokasi', 'Task dibuka lagi: Survei lokasi'], $this->titles($this->manager));
     }
 
     public function test_a_status_change_can_be_undone(): void
@@ -97,7 +97,7 @@ class TaskFlowTest extends TestCase
         $this->patch($undo['url'], $undo['data'])->assertSessionHasNoErrors()->assertSessionMissing('undo');
         $task = $this->task->fresh();
         $this->assertSame([TaskStatus::Terhambat, 'Izin', 'Foto kurang'], [$task->status, $task->blocked_reason, $task->returned_reason]);
-        $this->assertSame(['Tugas terhambat: Survei lokasi'], $this->titles($this->manager));
+        $this->assertSame(['Task blocked: Survei lokasi'], $this->titles($this->manager));
     }
 
     public function test_an_undo_that_would_be_refused_is_not_offered(): void
@@ -123,9 +123,9 @@ class TaskFlowTest extends TestCase
 
         $this->assertSame(TaskStatus::Berjalan, $this->task->fresh()->status);
         $notice = Notice::where('user_id', $this->member->id)->where('title', 'not like', 'Beri kabar%')->sole();
-        $this->assertSame(['Tugas dikembalikan: Survei lokasi', $reason['reason']], [$notice->title, $notice->body]);
+        $this->assertSame(['Task perlu revisi: Survei lokasi', $reason['reason']], [$notice->title, $notice->body]);
         $this->assertSame(['kembali', $reason['reason']], [$this->task->logs()->latest('id')->first()->type, $this->task->logs()->latest('id')->first()->body]);
-        $this->assertSame('mengembalikan tugas Survei lokasi', $this->project->logs()->latest('id')->first()->text);
+        $this->assertSame('meminta revisi task Survei lokasi', $this->project->logs()->latest('id')->first()->text);
         $this->actingAs($this->member)->get($this->url)->assertInertia(fn (Page $page) => $page->where('task.returned', $reason['reason'])->where('task.canSendBack', false));
 
         // Alasan lama tidak muncul lagi setelah diselesaikan, juga bila nanti dibuka sendiri.
@@ -156,20 +156,20 @@ class TaskFlowTest extends TestCase
 
         $this->put($this->url, $this->form($this->task->fresh(), ['due_date' => '2027-01-20']))->assertSessionHasNoErrors();
         $notice = Notice::where('user_id', $this->member->id)->sole();
-        $this->assertSame('Tugas diubah: Survei tanah', $notice->title);
+        $this->assertSame('Task diubah: Survei tanah', $notice->title);
         $this->assertStringContainsString('20 Jan 2027', $notice->body);
 
         $next = $this->user(Role::Anggota, $this->project->unit);
         $this->project->members()->attach($next);
         $this->put($this->url, $this->form($this->task->fresh(), ['assignee_id' => $next->id]))->assertSessionHasNoErrors();
-        $this->assertSame(['Tugas baru: Survei tanah'], $this->titles($next));
+        $this->assertSame(['Task baru: Survei tanah'], $this->titles($next));
         $moved = Notice::where('user_id', $this->member->id)->whereNull('read_at')->sole();
-        $this->assertSame('Tugas dialihkan: Survei tanah', $moved->title);
+        $this->assertSame('Task di-reassign: Survei tanah', $moved->title);
         $this->assertStringContainsString($next->name, $moved->body);
 
         $this->delete($this->url);
         $removed = Notice::where('user_id', $next->id)->sole();
-        $this->assertSame(['Tugas dihapus: Survei tanah', "/tugas/proyek/{$this->project->id}"], [$removed->title, $removed->url]);
+        $this->assertSame(['Task dihapus: Survei tanah', "/tugas/proyek/{$this->project->id}"], [$removed->title, $removed->url]);
     }
 
     public function test_everyone_in_the_conversation_hears_a_reply(): void
@@ -194,7 +194,7 @@ class TaskFlowTest extends TestCase
         $this->travel(2)->minutes();
         $this->get('/notifikasi');
         $notice = Notice::where('user_id', $this->manager->id)->sole();
-        $this->assertSame('Tugas tim lewat tenggat: Pondasi', $notice->title);
+        $this->assertSame('Task tim overdue: Pondasi', $notice->title);
         $this->assertStringContainsString($late->assignee->name, $notice->body);
         $this->move($late->assignee, 'selesai', [], $late);
         $this->assertNotNull($notice->fresh()->read_at);
@@ -203,7 +203,7 @@ class TaskFlowTest extends TestCase
         $this->move($this->member, 'terhambat', ['blocked_reason' => 'Izin']);
         $this->move($this->member, 'berjalan');
         // Kabar terhambat yang belum dibaca sudah tidak berlaku.
-        $this->assertSame(['Tidak lagi terhambat: Survei lokasi'], $this->titles($this->manager));
+        $this->assertSame(['Tidak lagi blocked: Survei lokasi'], $this->titles($this->manager));
     }
 
     public function test_reopening_tells_those_who_were_waiting(): void
@@ -214,7 +214,7 @@ class TaskFlowTest extends TestCase
         $held->dependencies()->attach($other);
 
         $this->move($this->member, 'selesai');
-        $this->assertSame(['Tugas bisa dimulai: Rangka'], $this->titles($ready->assignee));
+        $this->assertSame(['Task bisa dimulai: Rangka'], $this->titles($ready->assignee));
         $done->update(['status' => TaskStatus::Selesai]);
 
         $this->actingAs($this->manager)->post("$this->url/kembalikan", ['reason' => 'Ukur ulang'])->assertSessionHasNoErrors();

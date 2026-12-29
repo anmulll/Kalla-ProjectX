@@ -12,7 +12,7 @@ type Notice = { id: number; kind: Kind; title: string; body: string | null; proj
 
 const ICONS: Record<Kind, LucideIcon> = { pengajuan: ClipboardCheck, tugas: ListChecks, tenggat: AlarmClock, meeting: CalendarClock, feedback: MessageSquare, tim: Users, status: FolderCheck, risiko: ShieldAlert, anggaran: Wallet };
 
-const LABELS: Record<Kind, string> = { pengajuan: 'Pengajuan', tugas: 'Tugas', tenggat: 'Tenggat', meeting: 'Meeting', feedback: 'Feedback', tim: 'Tim', status: 'Status proyek', risiko: 'Risiko', anggaran: 'Anggaran' };
+const LABELS: Record<Kind, string> = { pengajuan: 'Request', tugas: 'Task', tenggat: 'Deadline', meeting: 'Meeting', feedback: 'Feedback', tim: 'Tim', status: 'Status project', risiko: 'Risk', anggaran: 'Budget' };
 
 export default function Notices({ notices }: { notices: Notice[] }) {
     const { user, today } = usePage<SharedProps>().props;
@@ -38,32 +38,32 @@ export default function Notices({ notices }: { notices: Notice[] }) {
                 actions={
                     unread > 0 && (
                         <Button variant="outline" onClick={() => router.post('/notifikasi/dibaca', {}, { preserveScroll: true })}>
-                            <CheckCheck /> Tandai semua dibaca
+                            <CheckCheck /> Mark all as read
                         </Button>
                     )
                 }
             >
-                Pengajuan, tugas, tenggat, meeting, dan feedback yang menyangkut Anda
+                Request, task, deadline, meeting, dan feedback yang terkait Anda
             </PageHeader>
             {notices.length > 0 && (
-                <div role="group" aria-label="Saring notifikasi" className="mb-4 flex flex-wrap gap-2">
+                <div role="group" aria-label="Filter notifikasi" className="mb-4 flex flex-wrap gap-2">
                     <Pill on={!onlyNew} count={notices.length} onClick={() => setOnlyNew(false)}>
                         Semua
                     </Pill>
                     <Pill on={onlyNew} count={notices.filter((n) => !n.read).length} onClick={() => setOnlyNew(true)}>
-                        Belum dibaca
+                        Unread
                     </Pill>
                 </div>
             )}
             <div className={clsx('grid items-start gap-4', notices.length > 0 && 'xl:grid-cols-[minmax(0,1fr)_21rem]')}>
                 {notices.length > 0 && (
                     <div className="grid gap-4 xl:sticky xl:top-4 xl:order-last">
-                        <Card title="Jenis">
-                            <Facets label="Saring menurut jenis" items={kinds} value={kind} onChange={setKind} />
+                        <Card title="Tipe">
+                            <Facets label="Filter per tipe" items={kinds} value={kind} onChange={setKind} />
                         </Card>
                         {projects.length > 1 && (
-                            <Card title="Proyek" className="max-xl:hidden">
-                                <Facets label="Saring menurut proyek" items={projects} value={project} onChange={setProject} />
+                            <Card title="Project" className="max-xl:hidden">
+                                <Facets label="Filter per project" items={projects} value={project} onChange={setProject} />
                             </Card>
                         )}
                     </div>
@@ -88,9 +88,11 @@ export default function Notices({ notices }: { notices: Notice[] }) {
                                                             <span className={clsx('block break-words', n.read ? 'text-secondary-foreground' : 'font-semibold')}>{n.title}</span>
                                                             {n.project && !n.title.includes(n.project) && !n.body?.includes(n.project) && <span className="block text-xs text-secondary-foreground">{n.project}</span>}
                                                             {n.body && <span className="mt-0.5 line-clamp-3 max-w-[70ch] text-xs break-words whitespace-pre-line text-caption-foreground">{n.body}</span>}
-                                                            <span className="mt-1 block text-xs text-caption-foreground tabular-nums">{time(n.at)}</span>
                                                         </span>
-                                                        {!n.read && <Badge tone="info">Baru</Badge>}
+                                                        <span className="flex shrink-0 items-center gap-3 text-xs text-caption-foreground tabular-nums">
+                                                            {!n.read && <Badge tone="info">Baru</Badge>}
+                                                            {time(n.at)}
+                                                        </span>
                                                     </Link>
                                                 </li>
                                             );
@@ -100,7 +102,7 @@ export default function Notices({ notices }: { notices: Notice[] }) {
                         ))
                     ) : (
                         <Empty icon={Bell} title={kind || project ? 'Tidak ada yang cocok' : onlyNew ? 'Semua sudah dibaca' : 'Belum ada notifikasi'}>
-                            {kind || project ? 'Lepas salah satu saringannya untuk melihat yang lain.' : onlyNew ? 'Notifikasi baru akan muncul di sini.' : 'Pengajuan, tugas baru, tenggat dekat, undangan meeting, dan feedback akan muncul di sini.'}
+                            {kind || project ? 'Lepas salah satu filter untuk melihat yang lain.' : onlyNew ? 'Notifikasi baru akan muncul di sini.' : 'Request, task baru, deadline dekat, invite meeting, dan feedback akan muncul di sini.'}
                         </Empty>
                     )}
                 </Card>

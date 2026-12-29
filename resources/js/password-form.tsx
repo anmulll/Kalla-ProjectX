@@ -19,12 +19,12 @@ export function PasswordForm({ onCancel }: { onCancel?: () => void }) {
                 form.put('/kata-sandi', { preserveScroll: true, onSuccess: onCancel, onError: () => form.reset() });
             }}
         >
-            {onCancel && input('current_password', 'Kata sandi sekarang', 'current-password', demo ? 'Akun contoh memakai kata sandi dari pengaturan server.' : undefined)}
-            {input('password', 'Kata sandi baru', 'new-password', 'Minimal 8 karakter, berisi huruf dan angka.')}
-            {input('password_confirmation', 'Ulangi kata sandi baru', 'new-password')}
+            {onCancel && input('current_password', 'Password saat ini', 'current-password', demo ? 'Akun demo memakai password dari setting server.' : undefined)}
+            {input('password', 'Password baru', 'new-password', 'Minimal 8 karakter, berisi huruf dan angka.')}
+            {input('password_confirmation', 'Ulangi password baru', 'new-password')}
             {onCancel ? (
                 <FormActions onCancel={onCancel} busy={form.processing}>
-                    Ganti kata sandi
+                    Ganti password
                 </FormActions>
             ) : (
                 <Button type="submit" variant="primary" className="w-full" disabled={form.processing}>

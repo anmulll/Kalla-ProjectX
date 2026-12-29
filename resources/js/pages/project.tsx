@@ -17,7 +17,7 @@ import type { CalendarEvent, Closing, Person, Project, ProjectBudget, Risk, Shar
 import { hours as hoursText } from '../workload';
 import { Avatar, Badge, Button, buttonClass, Card, ConfirmButton, Empty, Field, Figure, FormActions, LinkButton, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, StepBar } from '../ui';
 
-const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status', serah_terima: 'Serah terima' };
+const PENDING = { proyek_baru: 'Project baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan budget', status: 'Perubahan status', serah_terima: 'Handover' };
 
 /** Ringkasan satu proyek. Setiap kartu menampilkan yang terpenting dan menuju halaman detailnya. */
 export default function ProjectPage({
@@ -64,19 +64,19 @@ export default function ProjectPage({
                             actions={
                                 <>
                                     <a href={`/proyek/${project.id}/laporan`} className={buttonClass({})}>
-                                        <Printer /> Cetak laporan
+                                        <Printer /> Print report
                                     </a>
                                     <a href={`/proyek/${project.id}/ekspor`} className={buttonClass({})}>
-                                        <FileSpreadsheet /> Ekspor Excel
+                                        <FileSpreadsheet /> Export Excel
                                     </a>
                                     {canAssignManager && (
                                         <Button variant="outline" onClick={() => setModal('manager')}>
-                                            Ganti manajer
+                                            Ganti PM
                                         </Button>
                                     )}
                                     {nextStatuses.length > 0 && (
                                         <Button variant="outline" onClick={() => setModal('change')}>
-                                            {canManage ? 'Ajukan perubahan' : 'Ajukan perubahan status'}
+                                            {canManage ? 'Request perubahan' : 'Request perubahan status'}
                                         </Button>
                                     )}
                                     {canManage && project.status === 'persiapan' && (
@@ -84,16 +84,16 @@ export default function ProjectPage({
                                             variant="primary"
                                             method="post"
                                             url={`/proyek/${project.id}/mulai`}
-                                            title="Mulai proyek?"
-                                            body="Proyek langsung berjalan, lalu Kepala ICT dan setiap penanggung jawab tugas dikabari. Keterlambatan diukur dari rencana saat ini."
-                                            confirm="Mulai proyek"
+                                            title="Start project?"
+                                            body="Project langsung in progress, lalu Kepala ICT dan setiap PIC task diberi notif. Delay diukur dari plan saat ini."
+                                            confirm="Start project"
                                         >
-                                            <Play /> Mulai proyek
+                                            <Play /> Start project
                                         </ConfirmButton>
                                     )}
                                     {closing && allDone && !pending.includes('serah_terima') && (
                                         <Button variant="primary" onClick={() => setModal('close')}>
-                                            <Check /> Ajukan serah terima
+                                            <Check /> Submit handover
                                         </Button>
                                     )}
                                 </>
@@ -101,7 +101,7 @@ export default function ProjectPage({
                         >
                             {project.description && <p className="max-w-[70ch] text-secondary-foreground">{project.description}</p>}
                             <p>
-                                Pengguna: {project.unit}. Manajer: {project.manager}
+                                Unit user:  {project.unit}. PM:  {project.manager}
                             </p>
                         </PageHeader>
                     </div>
@@ -124,14 +124,14 @@ export default function ProjectPage({
                         </div>
                         {tasks.length > 0 && (
                             <div className={clsx(FULL, 'min-w-0')}>
-                                <Schedule title="Rencana" projects={[project]} tasks={tasks} today={today} weeks={0} weekStart={weekStart} />
+                                <Schedule title="Plan" projects={[project]} tasks={tasks} today={today} weekStart={weekStart} />
                             </div>
                         )}
                         <TaskCard project={project} tasks={tasks} today={today} />
                         <TeamCard project={project} tasks={tasks} today={today} hours={hours} />
                         {curve.length > 0 && (
                             <Card
-                                title="Kurva-S"
+                                title="S-Curve"
                                 note={project.status === 'berjalan' && curveNote(curve)}
                                 className={LEFT}
                                 fill
@@ -147,13 +147,13 @@ export default function ProjectPage({
                         <CostCard project={project} budget={budget} alone={curve.length === 0} onAdd={canRun ? () => setModal('expense') : undefined} />
                         <RiskCard project={project} risks={risks} />
                         <Card
-                            title="Riwayat"
+                            title="History"
                             className={LEFT}
-                            note={logCount > 0 && `${logCount} kejadian`}
+                            note={logCount > 0 && `${logCount} aktivitas`}
                             flush
                             action={
                                 <SectionLink project={project} section="riwayat">
-                                    Lihat semua riwayat
+                                    Lihat semua history
                                 </SectionLink>
                             }
                         >
@@ -219,23 +219,23 @@ function StateCard({
     const [Icon, color] = HEADLINES[state.tone];
     const running = project.status === 'berjalan';
     const others = running ? tasks.filter((t) => t !== problem && (isBehind(t, today) || t.status === 'terhambat')).length : 0;
-    const late = expected && `Proyek diperkirakan selesai ${daysBetween(project.end, expected)} hari lewat tenggat`;
+    const late = expected && `Project diestimasi selesai ${daysBetween(project.end, expected)} hari melewati deadline`;
     const notes = [
-        others > 0 && (['warning', `${others} tugas lain bermasalah`] as const),
-        project.overBudget && (['danger', 'Melebihi anggaran'] as const),
-        highRisks > 0 && (['danger', `${highRisks} risiko tinggi`] as const),
-        ...pending.map((type) => ['info', `${PENDING[type]} menunggu`] as const),
-        openFeedback > 0 && (['warning', `${openFeedback} feedback belum ditindaklanjuti`] as const),
+        others > 0 && (['warning', `${others} task lain bermasalah`] as const),
+        project.overBudget && (['danger', 'Over budget'] as const),
+        highRisks > 0 && (['danger', `${highRisks} high risk`] as const),
+        ...pending.map((type) => ['info', `${PENDING[type]} pending`] as const),
+        openFeedback > 0 && (['warning', `${openFeedback} feedback belum di-follow up`] as const),
     ].filter((n) => !!n);
     const next = running && !problem && tasks.filter((t) => t.status !== 'selesai').sort((a, b) => a.due.localeCompare(b.due))[0];
     const held = problem ? heldBy(tasks, problem.id).length : 0;
     const message =
         project.status === 'persiapan'
-            ? startProblem ?? 'Semua syarat sudah lengkap. Manajer bisa memulai proyek ini.'
+            ? startProblem ?? 'Semua requirement sudah lengkap. PM bisa start project ini.'
               : running && !tasks.length
-                ? 'Belum ada tugas, jadi kemajuannya belum bisa diukur.'
+                ? 'Belum ada task, jadi progress-nya belum bisa diukur.'
                 : running && !problem && !next
-                  ? 'Semua tugas sudah selesai. Proyek tinggal diserahterimakan.'
+                  ? 'Semua task sudah done. Project tinggal di-handover.'
                   : null;
     return (
         // Tinggi barisnya mengikuti isi kartu ini.
@@ -253,7 +253,7 @@ function StateCard({
                         ))}
                         {problem && (
                             <LinkButton href={taskUrl(problem)} className="sm:ml-2">
-                                Buka tugas penyebab
+                                Buka task penyebab
                             </LinkButton>
                         )}
                     </div>
@@ -264,40 +264,40 @@ function StateCard({
                 <dl className="mt-5 grid gap-x-8 gap-y-5 border-t border-border-faint pt-5 fit:mt-2 fit:gap-x-5 fit:pt-2 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_minmax(0,1fr)]">
                     {problem ? (
                         <>
-                            <Point label="Penyebab" value={<TaskLink task={problem} />}>
+                            <Point label="Root cause" value={<TaskLink task={problem} />}>
                                 {problem.reason ??
                                     (problem.waitingFor.length
                                         ? `Menunggu ${problem.waitingFor.join(', ')}`
                                         : problem.status === 'belum' && problem.start < today
-                                          ? `Seharusnya dimulai ${shortDate(problem.start)}, sekarang belum berjalan`
+                                          ? `Seharusnya dimulai ${shortDate(problem.start)}, sekarang belum in progress`
                                           : problem.due > project.end
-                                            ? 'Tenggatnya melewati tenggat proyek'
-                                            : 'Belum selesai, alasannya belum dicatat')}
+                                            ? 'Deadline-nya melewati deadline project'
+                                            : 'Belum done, alasannya belum dicatat')}
                             </Point>
                             <Point
-                                label="Akibat"
+                                label="Impact"
                                 value={
                                     held ? (
                                         <Link href={sectionUrl(project.id, 'tugas')} className="underline-offset-4 hover:text-primary-text hover:underline">
-                                            {held} tugas lain tertahan
+                                            {held} task lain ter-block
                                         </Link>
                                     ) : (
-                                        'Tidak menahan tugas lain'
+                                        'Tidak blocking task lain'
                                     )
                                 }
                             >
-                                {late || 'Tenggat proyek masih bisa dicapai'}
+                                {late || 'Deadline project masih bisa dicapai'}
                             </Point>
-                            <Point label="Ditangani" value={problem.assignee}>
-                                {isLate(problem, today) ? `Lewat tenggat ${daysBetween(problem.due, today)} hari` : `Tenggat ${shortDate(problem.due)}`}
+                            <Point label="PIC" value={problem.assignee}>
+                                {isLate(problem, today) ? `Overdue ${daysBetween(problem.due, today)} hari` : `Deadline ${shortDate(problem.due)}`}
                             </Point>
                         </>
                     ) : (
                         next && (
                             <>
-                                <Point label="Tugas berikutnya" value={<TaskLink task={next} />} />
-                                <Point label="Tenggatnya" value={dueIn(today, next.due)} />
-                                <Point label="Ditangani" value={next.assignee} />
+                                <Point label="Task berikutnya" value={<TaskLink task={next} />} />
+                                <Point label="Deadline-nya" value={dueIn(today, next.due)} />
+                                <Point label="PIC" value={next.assignee} />
                             </>
                         )
                     )}
@@ -321,9 +321,9 @@ function ProgressCard({ project }: { project: Project }) {
     const plan = project.tasks ? Math.floor((project.planned / project.tasks) * 100) : 0;
     const running = project.status === 'berjalan';
     return (
-        <Figure label="Tugas selesai" value={`${project.done} dari ${project.tasks}`}>
-            <StepBar steps={project.steps} plan={running ? plan : undefined} label="Tugas selesai" className="h-2.5!" />
-            <p className="text-sm text-secondary-foreground tabular-nums">{!running ? `${project.progress}% dari semua tugas` : project.planned > project.done ? `Seharusnya sudah ${project.planned}` : 'Sesuai rencana hari ini'}</p>
+        <Figure label="Task done" value={`${project.done} dari ${project.tasks}`}>
+            <StepBar steps={project.steps} plan={running ? plan : undefined} label="Task done" className="h-2.5!" />
+            <p className="text-sm text-secondary-foreground tabular-nums">{!running ? `${project.progress}% dari semua task` : project.planned > project.done ? `Seharusnya sudah ${project.planned}` : 'Sesuai plan hari ini'}</p>
         </Figure>
     );
 }
@@ -332,10 +332,10 @@ function BudgetCard({ project }: { project: Project }) {
     const value = Math.round((project.spent / project.budget) * 100);
     const left = project.budget - project.spent;
     return (
-        <Figure label="Anggaran terpakai" value={`${value}%`}>
-            <Progress value={value} tone={project.overBudget ? 'danger' : 'success'} label="Anggaran terpakai" className="h-2.5!" />
+        <Figure label="Budget terpakai" value={`${value}%`}>
+            <Progress value={value} tone={project.overBudget ? 'danger' : 'success'} label="Budget terpakai" className="h-2.5!" />
             <p className={clsx('text-sm tabular-nums', left < 0 ? 'font-semibold text-destructive-text' : 'text-secondary-foreground')}>
-                {left < 0 ? `Lebih ${rupiahShort(-left)}` : `Sisa ${rupiahShort(left)}`} dari {rupiahShort(project.budget)}
+                {left < 0 ? `Over ${rupiahShort(-left)}` : `Sisa ${rupiahShort(left)}`} dari {rupiahShort(project.budget)}
             </p>
         </Figure>
     );
@@ -347,11 +347,11 @@ function ScheduleCard({ project, initialEnd, today }: { project: Project; initia
     const length = daysBetween(project.start, project.end);
     const passed = Math.min(100, Math.max(0, Math.floor((daysBetween(project.start, today) / length) * 100)));
     return (
-        <Figure label={!running ? 'Lama proyek' : left < 0 ? 'Lewat tenggat' : 'Sisa waktu'} value={`${running ? Math.abs(left) : length} hari`}>
+        <Figure label={!running ? 'Durasi project' : left < 0 ? 'Overdue' : 'Sisa waktu'} value={`${running ? Math.abs(left) : length} hari`}>
             {running && <Progress value={passed} tone={left < 0 ? 'danger' : 'success'} label="Waktu terpakai" className="h-2.5!" />}
             <p className="text-sm text-secondary-foreground tabular-nums">
-                {running ? `Tenggat ${date(project.end)}` : `${date(project.start)} – ${date(project.end)}`}
-                {project.end > initialEnd && `, mundur ${daysBetween(initialEnd, project.end)} hari dari rencana awal`}
+                {running ? `Deadline ${date(project.end)}` : `${date(project.start)} – ${date(project.end)}`}
+                {project.end > initialEnd && `, mundur ${daysBetween(initialEnd, project.end)} hari dari plan awal`}
             </p>
         </Figure>
     );
@@ -374,13 +374,13 @@ function TaskCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
     const open = tasks.filter((t) => t.status !== 'selesai').sort((a, b) => rank(a) - rank(b) || a.due.localeCompare(b.due));
     return (
         <Card
-            title="Tugas"
+            title="Task"
             className={WIDE}
-            note={open.length > 0 && `${open.length} belum selesai`}
+            note={open.length > 0 && `${open.length} belum done`}
             flush
             action={
                 <SectionLink project={project} section="tugas">
-                    Lihat semua tugas
+                    Lihat semua task
                 </SectionLink>
             }
         >
@@ -392,16 +392,16 @@ function TaskCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
                                 <TaskLink task={t} />
                                 <p className="text-sm text-caption-foreground">{t.assignee}</p>
                             </div>
-                            <p className={clsx('text-sm tabular-nums', isLate(t, today) ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>{isLate(t, today) ? `Lewat ${daysBetween(t.due, today)} hari` : shortDate(t.due)}</p>
+                            <p className={clsx('text-sm tabular-nums', isLate(t, today) ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>{isLate(t, today) ? `Overdue ${daysBetween(t.due, today)} hari` : shortDate(t.due)}</p>
                             <div>
                                 <TaskStatusControl task={t} />
                             </div>
                         </li>
                     ))}
-                    {open.length > SHOWN && <li className="border-t border-border-faint px-5 py-3 text-xs text-caption-foreground sm:px-6">{open.length - SHOWN} tugas lain belum selesai.</li>}
+                    {open.length > SHOWN && <li className="border-t border-border-faint px-5 py-3 text-xs text-caption-foreground sm:px-6">{open.length - SHOWN} task lain belum done.</li>}
                 </ul>
             ) : tasks.length ? (
-                <Empty icon={CheckCircle2} title="Semua tugas sudah selesai" />
+                <Empty icon={CheckCircle2} title="Semua task sudah done" />
             ) : (
                 <NoTasks status={project.status} />
             )}
@@ -416,7 +416,7 @@ function MeetingCard({ project, meetings, today, onAdd }: { project: Project; me
             title="Meeting"
             className={RIGHT}
             footer={onAdd && <Button onClick={onAdd}>Jadwalkan meeting</Button>}
-            note={next.length > 0 && `${next.length} akan datang`}
+            note={next.length > 0 && `${next.length} upcoming`}
             flush
             action={
                 <SectionLink project={project} section="meeting">
@@ -474,8 +474,8 @@ function TeamCard({ project, tasks, today, hours }: { project: Project; tasks: T
                             </div>
                             {held.length > 0 && (
                                 <div className="w-32 shrink-0 text-right text-sm tabular-nums">
-                                    <StepBar steps={held} label={`Tugas selesai ${m.name}`} className="mb-2 h-2!" />
-                                    {late ? <span className="font-semibold text-destructive-text">{late} lewat tenggat</span> : <span className="text-caption-foreground">{`${held.filter((t) => t.status === 'selesai').length} dari ${held.length} selesai`}</span>}
+                                    <StepBar steps={held} label={`Task done ${m.name}`} className="mb-2 h-2!" />
+                                    {late ? <span className="font-semibold text-destructive-text">{late} overdue</span> : <span className="text-caption-foreground">{`${held.filter((t) => t.status === 'selesai').length} dari ${held.length} done`}</span>}
                                 </div>
                             )}
                         </li>
@@ -509,7 +509,7 @@ function FeedbackCard({ project, feedback, canAnswer }: { project: Project; feed
                     ))}
                 </ul>
             ) : (
-                <p className="border-t border-border-faint px-5 py-4 text-caption-foreground sm:px-6">Belum ada feedback. Pesan untuk tim proyek akan muncul di sini.</p>
+                <p className="border-t border-border-faint px-5 py-4 text-caption-foreground sm:px-6">Belum ada feedback. Pesan untuk tim project akan muncul di sini.</p>
             )}
         </Card>
     );
@@ -519,13 +519,13 @@ function FeedbackCard({ project, feedback, canAnswer }: { project: Project; feed
 function CostCard({ project, budget, alone, onAdd }: { project: Project; budget: ProjectBudget; alone: boolean; onAdd?: () => void }) {
     return (
         <Card
-            title="Rincian anggaran"
+            title="Breakdown budget"
             className={alone ? FULL : RIGHT}
-            footer={onAdd && <Button onClick={onAdd}>Catat pengeluaran</Button>}
+            footer={onAdd && <Button onClick={onAdd}>Catat expense</Button>}
             flush
             action={
                 <SectionLink project={project} section="anggaran">
-                    Lihat pengeluaran
+                    Lihat expense
                 </SectionLink>
             }
         >
@@ -538,13 +538,13 @@ function RiskCard({ project, risks }: { project: Project; risks: Risk[] }) {
     const open = byUrgency(openRisks(risks));
     return (
         <Card
-            title="Risiko"
+            title="Risk"
             className={FULL}
-            note={open.length > 0 && `${open.length} terbuka`}
+            note={open.length > 0 && `${open.length} open`}
             flush
             action={
                 <SectionLink project={project} section="risiko">
-                    Lihat semua risiko
+                    Lihat semua risk
                 </SectionLink>
             }
         >
@@ -555,7 +555,7 @@ function RiskCard({ project, risks }: { project: Project; risks: Risk[] }) {
                     ))}
                 </ul>
             ) : risks.length ? (
-                <Empty icon={ShieldCheck} title="Semua risiko sudah ditutup" />
+                <Empty icon={ShieldCheck} title="Semua risk sudah closed" />
             ) : (
                 <NoRisks />
             )}
@@ -590,12 +590,12 @@ function DocumentCard({ project, documents }: { project: Project; documents: Doc
     );
 }
 
-const CHANGES = { jadwal: 'Jadwal', anggaran: 'Anggaran', status: 'Status proyek' };
+const CHANGES = { jadwal: 'Jadwal', anggaran: 'Budget', status: 'Status project' };
 /** Akibat setiap status, dibaca manajer sebelum mengajukan. */
 const EFFECTS: Partial<Record<Project['status'], string>> = {
-    berjalan: 'Bila disetujui, tugas dan tim bisa dikerjakan lagi.',
-    ditunda: 'Tugas, tim, dan anggaran tidak bisa diubah selama ditunda. Tenggat tidak ikut berubah.',
-    dibatalkan: 'Proyek berhenti, dan pengajuan lain yang masih menunggu ikut ditarik.',
+    berjalan: 'Bila di-approve, task dan tim bisa dikerjakan lagi.',
+    ditunda: 'Task, tim, dan budget tidak bisa di-edit selama on hold. Deadline tidak ikut berubah.',
+    dibatalkan: 'Project berhenti, dan request lain yang masih pending ikut di-withdraw.',
 };
 type Change = keyof typeof CHANGES;
 
@@ -607,7 +607,7 @@ function ChangeModal({ project, pending, types, nextStatuses, pausedAt, onClose 
     const suggested = stopped > 0 ? fromDayNumber(dayNumber(project.end) + stopped) : '';
     const { data, setData, errors } = form;
     return (
-        <Modal title={types.length > 1 ? 'Ajukan perubahan' : 'Ajukan perubahan status'} onClose={onClose}>
+        <Modal title={types.length > 1 ? 'Request perubahan' : 'Request perubahan status'} onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -629,7 +629,7 @@ function ChangeModal({ project, pending, types, nextStatuses, pausedAt, onClose 
                     </Field>
                 )}
                 {data.type === 'jadwal' ? (
-                    <Field label="Tenggat baru" error={errors.new_value} hint={`Tenggat sekarang ${date(project.end)}. Tugas yang belum selesai ikut mundur.`}>
+                    <Field label="Deadline baru" error={errors.new_value} hint={`Deadline sekarang ${date(project.end)}. Task yang belum done ikut mundur.`}>
                         {(p) => <input {...p} type="date" required value={data.new_value} onChange={(e) => setData('new_value', e.target.value)} />}
                     </Field>
                 ) : data.type === 'status' ? (
@@ -646,20 +646,20 @@ function ChangeModal({ project, pending, types, nextStatuses, pausedAt, onClose 
                         )}
                     </Field>
                 ) : (
-                    <Field label="Anggaran baru" error={errors.new_value} hint={`Anggaran sekarang ${rupiah(project.budget)}.`}>
+                    <Field label="Budget baru" error={errors.new_value} hint={`Budget sekarang ${rupiah(project.budget)}.`}>
                         {(p) => <MoneyInput {...p} required value={data.new_value} onValue={(v) => setData('new_value', v)} />}
                     </Field>
                 )}
                 {data.type === 'status' && data.new_value === 'berjalan' && (
-                    <Field label="Tenggat baru (opsional)" error={errors.new_end_date} hint={`Tenggat sekarang ${date(project.end)}.${stopped > 0 ? ` Proyek berhenti ${stopped} hari.` : ''} Tugas yang belum selesai ikut mundur.`}>
+                    <Field label="Deadline baru (opsional)" error={errors.new_end_date} hint={`Deadline sekarang ${date(project.end)}.${stopped > 0 ? ` Project berhenti ${stopped} hari.` : ''} Task yang belum done ikut mundur.`}>
                         {(p) => <input {...p} type="date" value={data.new_end_date} onChange={(e) => setData('new_end_date', e.target.value)} />}
                     </Field>
                 )}
-                <Field label="Alasan" error={errors.reason} hint="Dibaca Kepala ICT saat memutuskan.">
+                <Field label="Alasan" error={errors.reason} hint="Dibaca Kepala ICT saat approval.">
                     {(p) => <textarea {...p} rows={3} required maxLength={1000} value={data.reason} onChange={(e) => setData('reason', e.target.value)} />}
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing}>
-                    Kirim pengajuan
+                    Submit request
                 </FormActions>
             </form>
         </Modal>
@@ -668,11 +668,11 @@ function ChangeModal({ project, pending, types, nextStatuses, pausedAt, onClose 
 
 /** Syarat serah terima, urutannya sama dengan pesan dari server. Tautannya ke tempat membereskannya. */
 const CHECKS: [Exclude<keyof Closing, 'unproven'>, string, string, (projectId: number) => string][] = [
-    ['tasks', 'Semua tugas selesai', 'belum selesai', (id) => sectionUrl(id, 'tugas')],
-    ['unchecked', 'Semua hasil sudah diperiksa', 'belum diperiksa', () => '/tugas'],
-    ['risks', 'Semua risiko ditutup', 'belum ditutup', (id) => `/proyek/${id}/risiko`],
-    ['feedback', 'Semua feedback dijawab', 'belum dijawab', (id) => `/proyek/${id}/feedback`],
-    ['pending', 'Tidak ada pengajuan lain yang menunggu', 'menunggu', () => '/persetujuan'],
+    ['tasks', 'Semua task done', 'belum done', (id) => sectionUrl(id, 'tugas')],
+    ['unchecked', 'Semua hasil sudah di-review', 'belum di-review', () => '/tugas'],
+    ['risks', 'Semua risk closed', 'belum di-close', (id) => `/proyek/${id}/risiko`],
+    ['feedback', 'Semua feedback sudah dibalas', 'belum dibalas', (id) => `/proyek/${id}/feedback`],
+    ['pending', 'Tidak ada request lain yang pending', 'pending', () => '/persetujuan'],
 ];
 
 function CloseModal({ project, closing, onClose }: { project: ProjectProps['project']; closing: Closing; onClose: () => void }) {
@@ -680,7 +680,7 @@ function CloseModal({ project, closing, onClose }: { project: ProjectProps['proj
     const errors: Record<string, string | undefined> = form.errors;
     const ready = CHECKS.every(([key]) => !closing[key]);
     return (
-        <Modal title="Ajukan serah terima" onClose={onClose}>
+        <Modal title="Submit handover" onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -698,23 +698,23 @@ function CloseModal({ project, closing, onClose }: { project: ProjectProps['proj
                             </span>
                             {closing[key] > 0 && (
                                 <Link href={url(project.id)} className="text-xs font-medium text-primary-text underline-offset-4 hover:underline">
-                                    Bereskan
+                                    Fix
                                 </Link>
                             )}
                         </li>
                     ))}
                 </ul>
                 <p className="text-xs text-caption-foreground">
-                    Biaya akhir {rupiahShort(project.spent)} dari anggaran {rupiahShort(project.budget)}.{closing.unproven > 0 && ` ${closing.unproven} tugas selesai tanpa bukti, dan Kepala ICT ikut melihatnya.`}
+                    Final cost {rupiahShort(project.spent)} dari budget {rupiahShort(project.budget)}.{closing.unproven > 0 && ` ${closing.unproven} task done tanpa evidence, dan Kepala ICT ikut melihatnya.`}
                 </p>
                 {ready && (
-                    <Field label="Hasil proyek" error={errors.reason ?? errors.project ?? errors.type} hint="Dibaca Kepala ICT saat memeriksa. Setelah disetujui, proyek ini tidak bisa diubah lagi.">
+                    <Field label="Output project" error={errors.reason ?? errors.project ?? errors.type} hint="Dibaca Kepala ICT saat review. Setelah di-approve, project ini tidak bisa di-edit lagi.">
                         {(p) => <textarea {...p} rows={3} required maxLength={1000} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} />}
                     </Field>
                 )}
                 {ready ? (
                     <FormActions onCancel={onClose} busy={form.processing}>
-                        Ajukan serah terima
+                        Submit handover
                     </FormActions>
                 ) : (
                     <div className="flex justify-end">
@@ -731,14 +731,14 @@ function ManagerModal({ project, managers, onClose }: { project: ProjectProps['p
     const others = managers.filter((m) => m.id !== project.managerId);
     if (!others.length)
         return (
-            <Modal title="Ganti manajer" onClose={onClose}>
-                <Empty icon={Users} title="Belum ada manajer lain">
-                    Departemen ICT baru punya satu Manajer Proyek.
+            <Modal title="Ganti PM" onClose={onClose}>
+                <Empty icon={Users} title="Belum ada PM lain">
+                    Departemen ICT baru punya satu Project Manager.
                 </Empty>
             </Modal>
         );
     return (
-        <Modal title="Ganti manajer" onClose={onClose}>
+        <Modal title="Ganti PM" onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -746,10 +746,10 @@ function ManagerModal({ project, managers, onClose }: { project: ProjectProps['p
                     form.patch(`/proyek/${project.id}/manajer`, { preserveScroll: true, onSuccess: onClose });
                 }}
             >
-                <Field label="Manajer baru" error={form.errors.manager_id} hint={`${project.manager} tetap di tim sebagai anggota, bersama tugas yang masih dipegangnya.`}>
+                <Field label="PM baru" error={form.errors.manager_id} hint={`${project.manager} tetap di tim sebagai member, bersama task yang masih dipegangnya.`}>
                     {(p) => (
                         <select {...p} required value={form.data.manager_id} onChange={(e) => form.setData('manager_id', e.target.value)}>
-                            <option value="">Pilih manajer</option>
+                            <option value="">Pilih PM</option>
                             {others.map((m) => (
                                 <option key={m.id} value={m.id}>
                                     {m.name}
@@ -759,7 +759,7 @@ function ManagerModal({ project, managers, onClose }: { project: ProjectProps['p
                     )}
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing}>
-                    Ganti manajer
+                    Ganti PM
                 </FormActions>
             </form>
         </Modal>

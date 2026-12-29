@@ -73,16 +73,16 @@ class Excel
             foreach ($reader->getSheetIterator() as $sheet) {
                 $rows = self::rows($sheet->getRowIterator(), $columns);
                 if ($rows !== null) {
-                    return $rows ?: throw self::problem('Belum ada data di bawah judul kolomnya.');
+                    return $rows ?: throw self::problem('Belum ada data di bawah header kolomnya.');
                 }
             }
         } catch (OpenSpoutException) {
-            throw self::problem('Berkas ini tidak bisa dibaca. Buka di Excel, simpan ulang sebagai .xlsx, lalu coba lagi.');
+            throw self::problem('File ini tidak bisa dibaca. Buka di Excel, save ulang sebagai .xlsx, lalu coba lagi.');
         } finally {
             $reader->close();
         }
 
-        throw self::problem('Kolom '.implode(', ', array_keys(array_filter($columns))).' harus ada di berkasnya. Pakai contoh berkas supaya judul kolomnya sesuai.');
+        throw self::problem('Kolom '.implode(', ', array_keys(array_filter($columns))).' harus ada di file-nya. Pakai file template supaya header kolomnya sesuai.');
     }
 
     /** null bila lembar ini tidak punya judul kolom yang dicari. */
@@ -110,7 +110,7 @@ class Excel
                 $rows[$number] = $data + array_fill_keys(array_keys($columns), null);
             }
             if (count($rows) > self::MAX_ROWS) {
-                throw self::problem('Paling banyak '.self::MAX_ROWS.' baris sekali impor. Bagi menjadi beberapa berkas.');
+                throw self::problem('Maksimal '.self::MAX_ROWS.' baris sekali import. Bagi menjadi beberapa file.');
             }
         }
 

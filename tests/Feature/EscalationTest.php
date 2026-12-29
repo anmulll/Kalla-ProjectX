@@ -39,14 +39,15 @@ class EscalationTest extends TestCase
 
     public function test_waiting_requests_are_reminded_every_three_days(): void
     {
+        $this->travelTo('2026-12-14 09:00:00'); // Senin, supaya hari pemeriksaannya hari kerja.
         $approval = $this->approval($this->project, ApprovalType::Anggaran, '1500000');
         $this->travel(2)->days();
         $this->assertSame([], $this->visit($this->head));
         $this->travel(1)->days();
-        $this->assertSame(['Perubahan anggaran sudah menunggu 3 hari'], $this->visit($this->head));
-        $this->assertSame(['Perubahan anggaran sudah menunggu 3 hari'], $this->visit($this->head), 'tidak berulang di hari yang sama');
+        $this->assertSame(['Perubahan budget sudah menunggu 3 hari'], $this->visit($this->head));
+        $this->assertSame(['Perubahan budget sudah menunggu 3 hari'], $this->visit($this->head), 'tidak berulang di hari yang sama');
         $this->travel(4)->days();
-        $this->assertSame(['Perubahan anggaran sudah menunggu 6 hari'], $this->visit($this->head), 'menggantikan pengingat lama');
+        $this->assertSame(['Perubahan budget sudah menunggu 6 hari'], $this->visit($this->head), 'menggantikan pengingat lama');
 
         // Setelah diputuskan, pengingatnya tidak perlu dibaca lagi.
         $this->post("/persetujuan/$approval->id", ['approve' => true])->assertSessionHasNoErrors();
@@ -55,18 +56,19 @@ class EscalationTest extends TestCase
 
     public function test_long_blocked_tasks_reach_the_head(): void
     {
+        $this->travelTo('2026-12-14 09:00:00'); // Senin, supaya hari pemeriksaannya hari kerja.
         $task = $this->task($this->project, ['title' => 'Rangka']);
         $block = fn () => $this->actingAs($task->assignee)->patch($task->url().'/status', ['status' => 'terhambat', 'blocked_reason' => 'Baja belum datang'])->assertSessionHasNoErrors();
         $block();
         $this->travel(2)->days();
         $this->assertSame([], $this->visit($this->head));
         $this->travel(1)->days();
-        $this->assertSame(['Terhambat 3 hari: Rangka'], $this->visit($this->head));
+        $this->assertSame(['Blocked 3 hari: Rangka'], $this->visit($this->head));
 
         // Memperbaiki alasannya tidak memulai hitungan dari awal.
         $this->actingAs($task->assignee)->patch($task->url().'/status', ['status' => 'terhambat', 'blocked_reason' => 'Baja tertahan di pelabuhan']);
         $this->travel(4)->days();
-        $this->assertSame(['Terhambat 3 hari: Rangka'], $this->visit($this->head));
+        $this->assertSame(['Blocked 3 hari: Rangka'], $this->visit($this->head));
 
         $this->actingAs($task->assignee)->patch($task->url().'/status', ['status' => 'berjalan']);
         $this->assertSame([], $this->visit($this->head));
@@ -75,7 +77,7 @@ class EscalationTest extends TestCase
         // Terhambat lagi dihitung dari awal dan dikabarkan lagi.
         $block();
         $this->travel(3)->days();
-        $this->assertSame(['Terhambat 3 hari: Rangka'], $this->visit($this->head));
+        $this->assertSame(['Blocked 3 hari: Rangka'], $this->visit($this->head));
     }
 
     public function test_spending_near_and_over_budget_is_announced(): void
@@ -88,11 +90,11 @@ class EscalationTest extends TestCase
         $spend(890_000);
         $this->assertSame([], $this->visit($this->head));
         $spend(20_000);
-        $this->assertSame(["Anggaran terpakai 91%: $name"], $this->visit($this->head));
+        $this->assertSame(["Budget terpakai 91%: $name"], $this->visit($this->head));
         $spend(90_000);
         $this->assertCount(1, $this->visit($this->head), 'tepat 100% belum melebihi');
         $spend(1);
-        $this->assertContains("Melebihi anggaran: $name", $this->visit($this->head));
+        $this->assertContains("Over budget: $name", $this->visit($this->head));
         $before = $this->visit($this->head);
         $spend(1);
         $this->assertSame($before, $this->visit($this->head), 'sekali saja');
@@ -104,12 +106,12 @@ class EscalationTest extends TestCase
         $task = $this->task($this->project, ['title' => 'Rangka']);
         $change = fn (array $data) => $this->actingAs($this->manager)->patch($task->url().'/status', $data)->assertSessionHasNoErrors();
         $change(['status' => 'terhambat', 'blocked_reason' => 'Baja']);
-        $this->assertSame(['Status tugas Anda diubah: Rangka'], $this->visit($task->assignee));
+        $this->assertSame(['Status task Anda diubah: Rangka'], $this->visit($task->assignee));
         // Diurungkan sebelum sempat dibaca, jadi tidak ada yang perlu dikabarkan.
         $change(['status' => 'berjalan', 'undo' => true]);
         $this->assertSame([], $this->visit($task->assignee));
         $change(['status' => 'selesai']);
-        $this->assertSame(['Status tugas Anda diubah: Rangka'], $this->visit($task->assignee));
+        $this->assertSame(['Status task Anda diubah: Rangka'], $this->visit($task->assignee));
         $this->assertSame(TaskStatus::Selesai, $task->fresh()->status);
 
         $own = $this->task($this->project, ['title' => 'Pondasi', 'assignee_id' => $task->assignee_id]);

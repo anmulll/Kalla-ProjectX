@@ -36,7 +36,7 @@ class Present
         return $project->members->reject(fn (User $m) => $m->disabled_at && $m->id !== $project->manager_id)->sortBy(fn (User $m) => $m->id !== $project->manager_id)->values()->map(fn (User $m) => [
             'id' => $m->id,
             'name' => $m->name,
-            'role' => $m->id === $project->manager_id ? 'Manajer proyek' : ($m->pivot->duty ?? 'Anggota tim'),
+            'role' => $m->id === $project->manager_id ? 'Project Manager' : ($m->pivot->duty ?? 'Member tim'),
             'duty' => $m->pivot->duty,
         ]);
     }

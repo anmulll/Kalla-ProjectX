@@ -66,8 +66,8 @@ class CalendarEvent extends Model
     public function recordMinutes(User $by, ?\DateTimeInterface $at = null): void
     {
         $decisions = implode("\n", $this->decisionLines()) ?: null;
-        $this->project->log($by, 'meeting', "mencatat notulen $this->title", $decisions, $at);
-        $this->notify([...$this->attendees()->pluck('users.id'), $this->project->manager_id], $by, "Notulen tersedia: $this->title", $decisions, $at);
+        $this->project->log($by, 'meeting', "mencatat MoM $this->title", $decisions, $at);
+        $this->notify([...$this->attendees()->pluck('users.id'), $this->project->manager_id], $by, "MoM tersedia: $this->title", $decisions, $at);
     }
 
     public function attendees(): BelongsToMany

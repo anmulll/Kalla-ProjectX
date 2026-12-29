@@ -15,6 +15,6 @@ class DemoController extends Controller
         abort_unless($request->user()->role === Role::KepalaIct, 403);
         DemoData::reset();
 
-        return redirect('/')->with('message', 'Data contoh dikembalikan ke kondisi awal.');
+        return redirect('/')->with('message', 'Data demo di-reset ke kondisi awal.');
     }
 }

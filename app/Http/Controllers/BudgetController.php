@@ -25,16 +25,16 @@ class BudgetController extends Controller
         $project->changeExpenses($request->user(), function (Project $project) use ($amounts, $request) {
             $total = array_sum($amounts);
             if ($total > $project->budget) {
-                throw ValidationException::withMessages(['amounts' => 'Jumlah rincian '.Present::rupiah($total).' melebihi anggaran '.Present::rupiah($project->budget).'. Kurangi rinciannya, atau ajukan perubahan anggaran.']);
+                throw ValidationException::withMessages(['amounts' => 'Jumlah breakdown '.Present::rupiah($total).' melebihi budget '.Present::rupiah($project->budget).'. Kurangi breakdown-nya, atau request perubahan budget.']);
             }
             $project->budgetItems()->whereNotIn('category', array_keys($amounts))->delete();
             foreach ($amounts as $category => $amount) {
                 $project->budgetItems()->updateOrCreate(['category' => $category], ['amount' => $amount]);
             }
-            $project->log($request->user(), 'anggaran', 'mengatur rincian anggaran', Present::rupiah($total).' dari '.Present::rupiah($project->budget).' sudah dirinci');
+            $project->log($request->user(), 'anggaran', 'mengatur breakdown budget', Present::rupiah($total).' dari '.Present::rupiah($project->budget).' sudah di-breakdown');
         });
 
-        return back()->with('message', 'Rincian anggaran disimpan.');
+        return back()->with('message', 'Breakdown budget disimpan.');
     }
 
     public function store(Request $request, Project $project): RedirectResponse
@@ -43,10 +43,10 @@ class BudgetController extends Controller
         $data = $request->validate(Expense::rules(), Expense::MESSAGES);
         $project->changeExpenses($request->user(), function (Project $project) use ($data, $request) {
             $expense = $project->expenses()->create($data + ['user_id' => $request->user()->id]);
-            $project->log($request->user(), 'anggaran', 'mencatat pengeluaran', $expense->summary());
+            $project->log($request->user(), 'anggaran', 'mencatat expense', $expense->summary());
         });
 
-        return back()->with('message', 'Pengeluaran dicatat.');
+        return back()->with('message', 'Expense dicatat.');
     }
 
     public function update(Request $request, Project $project, Expense $expense): RedirectResponse
@@ -57,11 +57,11 @@ class BudgetController extends Controller
             $old = $expense->summary();
             $expense->update($data);
             if ($expense->wasChanged()) {
-                $project->log($request->user(), 'anggaran', 'mengubah pengeluaran', "Semula $old\nMenjadi {$expense->summary()}");
+                $project->log($request->user(), 'anggaran', 'meng-edit expense', "Semula $old\nMenjadi {$expense->summary()}");
             }
         });
 
-        return back()->with('message', 'Pengeluaran diperbarui.');
+        return back()->with('message', 'Expense diperbarui.');
     }
 
     public function destroy(Request $request, Project $project, Expense $expense): RedirectResponse
@@ -69,9 +69,9 @@ class BudgetController extends Controller
         Gate::authorize('run', $project);
         $project->changeExpenses($request->user(), function (Project $project) use ($expense, $request) {
             $expense->delete();
-            $project->log($request->user(), 'anggaran', 'menghapus pengeluaran', $expense->summary());
+            $project->log($request->user(), 'anggaran', 'menghapus expense', $expense->summary());
         });
 
-        return back()->with('message', 'Pengeluaran dihapus.');
+        return back()->with('message', 'Expense dihapus.');
     }
 }

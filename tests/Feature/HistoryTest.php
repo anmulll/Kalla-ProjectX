@@ -34,14 +34,14 @@ class HistoryTest extends TestCase
         $manager = $project->manager;
 
         $this->actingAs($manager)->post("/proyek/$project->id/pengajuan", ['type' => 'anggaran', 'new_value' => 2_000_000, 'reason' => 'Harga naik'])->assertSessionHasNoErrors();
-        $this->assertSame(['Perubahan anggaran menunggu keputusan Anda'], $this->titles($head));
+        $this->assertSame(['Perubahan budget menunggu approval Anda'], $this->titles($head));
         $this->assertSame([], $this->titles($manager));
 
         $this->actingAs($head)->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => false, 'note' => 'Terlalu besar']);
         // Sudah diputuskan, jadi pemberitahuannya tidak lagi terhitung baru.
         $this->assertSame(0, Notice::where('user_id', $head->id)->whereNull('read_at')->count());
-        $this->assertSame(['Perubahan anggaran ditolak'], $this->titles($manager));
-        $this->assertSame(['mengajukan perubahan anggaran', 'menolak perubahan anggaran'], $this->texts($project));
+        $this->assertSame(['Perubahan budget di-reject'], $this->titles($manager));
+        $this->assertSame(['submit perubahan budget', 'reject perubahan budget'], $this->texts($project));
         $this->assertSame("Rp 1.000.000 menjadi Rp 2.000.000\nCatatan: Terlalu besar", $project->logs()->latest('id')->value('detail'));
     }
 
@@ -66,14 +66,14 @@ class HistoryTest extends TestCase
         $this->delete("/tugas/$task->id");
 
         $this->assertSame([
-            'mencatat pengeluaran', "menambahkan $member->name ke tim", 'menambahkan tugas Pondasi', 'mengubah tugas Pondasi',
-            'menyelesaikan tugas Pondasi', 'membuka lagi tugas Pondasi', 'menambahkan dokumen Kontrak', 'menghapus dokumen Kontrak', 'menghapus tugas Pondasi',
+            'mencatat expense', "menambahkan $member->name ke tim", 'menambahkan task Pondasi', 'meng-edit task Pondasi',
+            'menyelesaikan task Pondasi', 'membuka lagi task Pondasi', 'menambahkan dokumen Kontrak', 'menghapus dokumen Kontrak', 'menghapus task Pondasi',
         ], $this->texts($project));
         $this->assertSame("Rp 250 untuk Material, 22 Des 2026\nSemen", $project->logs()->oldest('id')->value('detail'));
         // Notifikasi tugas yang dihapus ikut hilang, supaya tidak menuju halaman yang tidak ada.
         $this->assertSame(["Anda masuk tim $project->name"], $this->titles($member));
 
-        $this->get($url)->assertInertia(fn (Page $page) => $page->has('logs', 5)->where('logCount', 9)->where('logs.0.text', 'menghapus tugas Pondasi'));
+        $this->get($url)->assertInertia(fn (Page $page) => $page->has('logs', 5)->where('logCount', 9)->where('logs.0.text', 'menghapus task Pondasi'));
         $this->get("$url/riwayat")->assertInertia(fn (Page $page) => $page->component('project-section')->has('logs', 9));
 
         $this->delete("$url/tim/$member->id");
@@ -93,8 +93,8 @@ class HistoryTest extends TestCase
         $this->task($project->fresh(), ['status' => TaskStatus::Selesai, 'checked_at' => now()]);
         $this->actingAs($new)->post("/proyek/$project->id/selesai", ['reason' => 'Siap dipakai'])->assertSessionHasNoErrors();
         $this->actingAs($head)->post('/persetujuan/'.$project->approvals()->sole()->id, ['approve' => true])->assertSessionHasNoErrors();
-        $this->assertContains('Serah terima proyek disetujui', $this->titles($new));
-        $this->assertSame(['mengganti manajer proyek', 'mengajukan serah terima proyek', 'menyetujui serah terima proyek'], $this->texts($project));
+        $this->assertContains('Handover project di-approve', $this->titles($new));
+        $this->assertSame(['mengganti Project Manager', 'submit handover project', 'approve handover project'], $this->texts($project));
     }
 
     public function test_feedback_reaches_the_manager_and_the_answer_reaches_the_author(): void
@@ -104,8 +104,8 @@ class HistoryTest extends TestCase
         $this->actingAs($board)->post("/proyek/$project->id/feedback", ['body' => 'Apa rencananya?']);
         $this->assertSame(["Feedback baru dari $board->name"], $this->titles($project->manager));
         $this->actingAs($project->manager)->patch("/proyek/$project->id/feedback/".$project->feedback()->sole()->id, ['reply' => 'Minggu depan.']);
-        $this->assertSame(['Feedback Anda sudah ditindaklanjuti'], $this->titles($board));
-        $this->assertSame(['memberi feedback', "menindaklanjuti feedback $board->name"], $this->texts($project));
+        $this->assertSame(['Feedback Anda sudah di-follow up'], $this->titles($board));
+        $this->assertSame(['memberi feedback', "follow up feedback $board->name"], $this->texts($project));
     }
 
     public function test_deadlines_are_reminded_once(): void
@@ -115,14 +115,14 @@ class HistoryTest extends TestCase
         $project->members()->attach($member);
         $task = fn (string $title, string $due, array $more = []) => $this->task($project, ['title' => $title, 'assignee_id' => $member->id, 'start_date' => '2026-12-20', 'due_date' => $due] + $more);
         $task('Lewat', '2026-12-20');
-        $near = $task('Dekat', '2026-12-25');
-        $task('Jauh', '2026-12-26');
+        $near = $task('Dekat', '2026-12-28');
+        $task('Jauh', '2026-12-29'); // Dua hari kerja lagi adalah Senin 28, karena Jumat Natal.
         $task('Beres', '2026-12-20', ['status' => TaskStatus::Selesai]);
 
         $this->actingAs($member)->get('/notifikasi')->assertInertia(fn (Page $page) => $page->has('notices', 2)->where('user.unread', 2));
         Cache::flush();
         $this->get('/notifikasi')->assertInertia(fn (Page $page) => $page->has('notices', 2));
-        $this->assertEqualsCanonicalizing(['Lewat tenggat: Lewat', 'Tenggat dekat: Dekat'], $this->titles($member));
+        $this->assertEqualsCanonicalizing(['Overdue: Lewat', 'Deadline dekat: Dekat'], $this->titles($member));
 
         // Tenggat yang dipindah diingatkan lagi.
         $near->update(['due_date' => '2026-12-24']);
@@ -163,7 +163,7 @@ class HistoryTest extends TestCase
 
         History::rebuild();
         History::rebuild();
-        $this->assertEqualsCanonicalizing(['mengajukan perubahan jadwal', 'memberi feedback', 'menandai tugas '.$project->tasks()->sole()->title.' terhambat'], $this->texts($project));
+        $this->assertEqualsCanonicalizing(['submit perubahan jadwal', 'memberi feedback', 'menandai task '.$project->tasks()->sole()->title.' blocked'], $this->texts($project));
         $this->assertSame(3, ProjectLog::count());
     }
 }

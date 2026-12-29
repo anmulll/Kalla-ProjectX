@@ -33,7 +33,7 @@ class MemberController extends Controller
             }
         });
 
-        return back()->with('message', 'Anggota ditambahkan ke tim.');
+        return back()->with('message', 'Member ditambahkan ke tim.');
     }
 
     public function update(Request $request, Project $project, User $member): RedirectResponse
@@ -42,16 +42,16 @@ class MemberController extends Controller
         $data = $request->validate(['duty' => self::DUTY]);
         $project->members()->updateExistingPivot($member->id, ['duty' => $data['duty'] ?? null]);
 
-        return back()->with('message', "Peran $member->name disimpan.");
+        return back()->with('message', "Role $member->name disimpan.");
     }
 
     public function destroy(Request $request, Project $project, User $member): RedirectResponse
     {
         Gate::authorize('manage', $project);
         $error = match (true) {
-            $member->id === $project->manager_id => 'Manajer proyek tidak bisa dikeluarkan.',
-            $project->tasks()->where('assignee_id', $member->id)->where('status', '!=', TaskStatus::Selesai)->exists() => "$member->name masih memegang tugas. Alihkan tugasnya lebih dulu.",
-            $project->risks()->where('owner_id', $member->id)->where('status', '!=', 'ditutup')->exists() => "$member->name masih memegang risiko. Alihkan risikonya lebih dulu.",
+            $member->id === $project->manager_id => 'Project Manager tidak bisa di-remove.',
+            $project->tasks()->where('assignee_id', $member->id)->where('status', '!=', TaskStatus::Selesai)->exists() => "$member->name masih memegang task. Reassign task-nya lebih dulu.",
+            $project->risks()->where('owner_id', $member->id)->where('status', '!=', 'ditutup')->exists() => "$member->name masih memegang risk. Reassign risk-nya lebih dulu.",
             default => null,
         };
         if ($error) {
@@ -64,6 +64,6 @@ class MemberController extends Controller
             Notice::where('project_id', $project->id)->where('user_id', $member->id)->delete();
         });
 
-        return back()->with('message', "$member->name dikeluarkan dari tim.");
+        return back()->with('message', "$member->name di-remove dari tim.");
     }
 }

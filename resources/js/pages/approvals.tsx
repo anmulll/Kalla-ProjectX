@@ -7,12 +7,12 @@ import type { Approval, Project, SharedProps } from '../types';
 import { Badge, Button, buttonClass, Card, ConfirmButton, Empty, Field, FormActions, LinkButton, Modal, PageHeader, Pill, projectStatuses, type Tone } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
-const TYPES = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status' };
+const TYPES = { proyek_baru: 'Project baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan budget', status: 'Perubahan status' };
 const isHandover = (a: Approval) => a.type === 'status' && a.new === 'selesai';
 // Dari alur lama, hanya tersisa di riwayat.
 const isPlan = (a: Approval) => a.type === 'status' && a.old === 'persiapan' && a.new === 'berjalan';
-const typeName = (a: Approval) => (isHandover(a) ? 'Serah terima' : isPlan(a) ? 'Rencana proyek' : TYPES[a.type]);
-const STATES: Record<Approval['status'], [Tone, string]> = { menunggu: ['info', 'Menunggu'], disetujui: ['success', 'Disetujui'], ditolak: ['danger', 'Ditolak'], ditarik: ['neutral', 'Ditarik'] };
+const typeName = (a: Approval) => (isHandover(a) ? 'Handover' : isPlan(a) ? 'Project plan' : TYPES[a.type]);
+const STATES: Record<Approval['status'], [Tone, string]> = { menunggu: ['info', 'Pending'], disetujui: ['success', 'Approved'], ditolak: ['danger', 'Rejected'], ditarik: ['neutral', 'Withdrawn'] };
 
 type Running = { id: number; name: string; start: string; end: string; budget: number };
 
@@ -25,15 +25,15 @@ export default function Approvals({ approvals: all, ongoing: running }: { approv
     const history = approvals.filter((a) => a.status !== 'menunggu');
     return (
         <>
-            <Head title="Persetujuan" />
-            <PageHeader title="Persetujuan" actions={filter.control}>
-                {mine.length ? `${mine.length} pengajuan menunggu keputusan Anda` : 'Tidak ada yang menunggu keputusan Anda'}
+            <Head title="Approval" />
+            <PageHeader title="Approval" actions={filter.control}>
+                {mine.length ? `${mine.length} request menunggu approval Anda` : 'Tidak ada yang menunggu approval Anda'}
             </PageHeader>
 
             {approvals.length === 0 && (
                 <Card>
-                    <Empty icon={ClipboardCheck} title="Belum ada pengajuan">
-                        Proyek baru serta perubahan jadwal, anggaran, dan status akan muncul di sini.
+                    <Empty icon={ClipboardCheck} title="Belum ada request">
+                        Project baru serta perubahan jadwal, budget, dan status akan muncul di sini.
                     </Empty>
                 </Card>
             )}
@@ -48,10 +48,10 @@ export default function Approvals({ approvals: all, ongoing: running }: { approv
                 )}
                 {history.length > 0 && (
                     <Card
-                        title="Riwayat"
+                        title="History"
                         flush
                         action={
-                            <div role="group" aria-label="Saring menurut keputusan" className="flex flex-wrap gap-2">
+                            <div role="group" aria-label="Filter per keputusan" className="flex flex-wrap gap-2">
                                 {(['disetujui', 'ditolak', 'ditarik'] as const).map((id) => {
                                     const count = history.filter((a) => a.status === id).length;
                                     return (
@@ -85,7 +85,7 @@ function Change({ a }: { a: Approval }) {
     return (
         <span className="inline-flex flex-wrap items-center gap-1.5">
             {show(a.old!)} <ArrowRight aria-label="menjadi" className="size-3.5" /> <strong className="font-semibold text-foreground">{show(a.new!)}</strong>
-            {a.newEnd && <span>, tenggat {date(a.newEnd)}</span>}
+            {a.newEnd && <span>, deadline {date(a.newEnd)}</span>}
         </span>
     );
 }
@@ -120,11 +120,11 @@ function Rows({ items }: { items: Approval[] }) {
                                 variant="ghost"
                                 url={`/persetujuan/${a.id}`}
                                 errorKey="approval"
-                                title="Tarik pengajuan?"
-                                body={a.type === 'proyek_baru' ? `"${a.project}" tidak lagi menunggu keputusan. Anda bisa memperbaiki dan mengajukannya lagi dari halaman proyek.` : `Pengajuan untuk "${a.project}" tidak lagi menunggu keputusan. Anda bisa mengajukannya lagi.`}
-                                confirm="Tarik pengajuan"
+                                title="Withdraw request?"
+                                body={a.type === 'proyek_baru' ? `"${a.project}" tidak lagi menunggu approval. Anda bisa memperbaiki dan submit lagi dari halaman project.` : `Request untuk "${a.project}" tidak lagi menunggu approval. Anda bisa submit lagi.`}
+                                confirm="Withdraw request"
                             >
-                                Tarik pengajuan
+                                Withdraw request
                             </ConfirmButton>
                         )}
                     </div>
@@ -160,10 +160,10 @@ function Impact({ a, running, today }: { a: Approval; running: Running[]; today:
         const last = [a.old!, a.new!, today].sort().at(-1)!;
         const at = (d: string) => (daysBetween(a.start, d) / Math.max(1, daysBetween(a.start, last))) * 100;
         return (
-            <Panel title="Lama proyek" note={`Terpakai ${Math.max(0, daysBetween(a.start, today))} hari sejak ${date(a.start)}`}>
-                {from !== a.old && <Scale label="Rencana awal" value={`${daysBetween(a.start, from)} hari`} to={at(from)} tone="neutral" />}
+            <Panel title="Durasi project" note={`Terpakai ${Math.max(0, daysBetween(a.start, today))} hari sejak ${date(a.start)}`}>
+                {from !== a.old && <Scale label="Plan awal" value={`${daysBetween(a.start, from)} hari`} to={at(from)} tone="neutral" />}
                 <Scale label="Sekarang" value={`${daysBetween(a.start, a.old!)} hari`} to={at(a.old!)} />
-                <Scale label="Bila disetujui" value={`${daysBetween(a.start, a.new!)} hari`} to={at(a.new! < a.old! ? a.new! : a.old!)} extra={at(a.new!)} />
+                <Scale label="Bila di-approve" value={`${daysBetween(a.start, a.new!)} hari`} to={at(a.new! < a.old! ? a.new! : a.old!)} extra={at(a.new!)} />
             </Panel>
         );
     }
@@ -172,10 +172,10 @@ function Impact({ a, running, today }: { a: Approval; running: Running[]; today:
         const at = (n: number) => (n / Math.max(now, next, a.spent)) * 100;
         const left = next - a.spent;
         return (
-            <Panel title="Anggaran" note={left < 0 ? `Realisasinya tetap lebih ${rupiahShort(-left)} dari anggaran baru` : `Bila disetujui, sisa ${rupiahShort(left)}`}>
-                <Scale label="Realisasi" value={rupiahShort(a.spent)} to={at(a.spent)} tone={a.spent > now ? 'danger' : 'neutral'} />
+            <Panel title="Budget" note={left < 0 ? `Actual-nya tetap lebih ${rupiahShort(-left)} dari budget baru` : `Bila di-approve, sisa ${rupiahShort(left)}`}>
+                <Scale label="Actual" value={rupiahShort(a.spent)} to={at(a.spent)} tone={a.spent > now ? 'danger' : 'neutral'} />
                 <Scale label="Sekarang" value={rupiahShort(now)} to={at(now)} />
-                <Scale label="Bila disetujui" value={rupiahShort(next)} to={at(Math.min(now, next))} extra={at(next)} />
+                <Scale label="Bila di-approve" value={rupiahShort(next)} to={at(Math.min(now, next))} extra={at(next)} />
             </Panel>
         );
     }
@@ -187,22 +187,22 @@ function Impact({ a, running, today }: { a: Approval; running: Running[]; today:
         const at = (d: string) => Math.max(0, (daysBetween(first, d) / Math.max(1, daysBetween(first, last))) * 100);
         const total = running.reduce((sum, p) => sum + p.budget, 0);
         return (
-            <Panel title={same.length ? `Bersamaan dengan ${same.length} proyek lain` : 'Tidak bersamaan dengan proyek lain'} note={`Anggaran proyek berjalan menjadi ${rupiahShort(total + a.budget)}, dari ${rupiahShort(total)}`}>
+            <Panel title={same.length ? `Overlap dengan ${same.length} project lain` : 'Tidak overlap dengan project lain'} note={`Budget project in progress menjadi ${rupiahShort(total + a.budget)}, dari ${rupiahShort(total)}`}>
                 <Scale label={a.project} value={`${shortDate(a.start)} – ${date(a.end)}`} from={at(a.start)} to={at(a.end)} />
                 {shown.map((p) => (
                     <Scale key={p.id} label={p.name} value={`sampai ${date(p.end)}`} from={at(p.start)} to={at(p.end)} tone="neutral" />
                 ))}
-                {same.length > shown.length && <li className="text-xs text-caption-foreground">{same.length - shown.length} proyek lain selesai lebih dulu.</li>}
+                {same.length > shown.length && <li className="text-xs text-caption-foreground">{same.length - shown.length} project lain selesai lebih dulu.</li>}
             </Panel>
         );
     }
     const checks: [boolean, string][] = a.closing
         ? [
-              [!a.closing.tasks, a.closing.tasks ? `${a.closing.tasks} tugas belum selesai` : 'Semua tugas selesai'],
-              [!a.closing.unchecked, a.closing.unchecked ? `${a.closing.unchecked} tugas belum diperiksa` : 'Semua tugas sudah diperiksa'],
-              [!a.closing.unproven, a.closing.unproven ? `${a.closing.unproven} tugas tanpa bukti` : 'Semua tugas punya bukti'],
-              [!a.closing.risks, a.closing.risks ? `${a.closing.risks} risiko masih terbuka` : 'Semua risiko ditutup'],
-              [!a.closing.feedback, a.closing.feedback ? `${a.closing.feedback} feedback belum dijawab` : 'Semua feedback dijawab'],
+              [!a.closing.tasks, a.closing.tasks ? `${a.closing.tasks} task belum done` : 'Semua task done'],
+              [!a.closing.unchecked, a.closing.unchecked ? `${a.closing.unchecked} task belum di-review` : 'Semua task sudah di-review'],
+              [!a.closing.unproven, a.closing.unproven ? `${a.closing.unproven} task tanpa evidence` : 'Semua task punya evidence'],
+              [!a.closing.risks, a.closing.risks ? `${a.closing.risks} risk masih open` : 'Semua risk closed'],
+              [!a.closing.feedback, a.closing.feedback ? `${a.closing.feedback} feedback belum dibalas` : 'Semua feedback sudah dibalas'],
           ]
         : [];
     if (checks.length)
@@ -219,9 +219,9 @@ function Impact({ a, running, today }: { a: Approval; running: Running[]; today:
     const share = (n: number) => Math.min(100, Math.max(0, Math.round(n * 100)));
     const passed = share(daysBetween(a.start, today) / Math.max(1, daysBetween(a.start, a.end)));
     return (
-        <Panel title="Keadaan proyek" note={`${date(a.start)} – ${date(a.end)}`}>
+        <Panel title="Health project" note={`${date(a.start)} – ${date(a.end)}`}>
             <Scale label="Waktu berjalan" value={`${passed}%`} to={passed} />
-            <Scale label="Anggaran terpakai" value={`${Math.round((a.spent / a.budget) * 100)}%`} to={share(a.spent / a.budget)} tone={a.spent > a.budget ? 'danger' : 'info'} />
+            <Scale label="Budget terpakai" value={`${Math.round((a.spent / a.budget) * 100)}%`} to={share(a.spent / a.budget)} tone={a.spent > a.budget ? 'danger' : 'info'} />
         </Panel>
     );
 }
@@ -243,39 +243,39 @@ function Decision({ approval: a, running }: { approval: Approval; running: Runni
     const facts: [string, string][] =
         a.type === 'jadwal'
             ? [
-                  ['Tenggat sekarang', date(a.old!)],
-                  ['Tenggat baru', date(a.new!)],
+                  ['Deadline sekarang', date(a.old!)],
+                  ['Deadline baru', date(a.new!)],
                   ['Perubahan', `mundur ${daysBetween(a.old!, a.new!)} hari`],
                   // Tenggat yang sudah pernah mundur dibandingkan juga dengan rencana awalnya.
-                  ...(a.initialEnd < a.old! ? [['Rencana awal', `${date(a.initialEnd)}, total mundur ${daysBetween(a.initialEnd, a.new!)} hari`] as [string, string]] : []),
+                  ...(a.initialEnd < a.old! ? [['Plan awal', `${date(a.initialEnd)}, total mundur ${daysBetween(a.initialEnd, a.new!)} hari`] as [string, string]] : []),
               ]
             : a.type === 'anggaran'
               ? [
-                    ['Anggaran sekarang', rupiah(Number(a.old))],
-                    ['Anggaran baru', rupiah(Number(a.new))],
+                    ['Budget sekarang', rupiah(Number(a.old))],
+                    ['Budget baru', rupiah(Number(a.new))],
                     ['Perubahan', `${Number(a.new) > Number(a.old) ? 'naik' : 'turun'} ${Math.abs(Math.round((Number(a.new) / Number(a.old) - 1) * 100))}%`],
                 ]
               : a.closing
                 ? [
-                      ['Tenggat', a.end < today ? `${date(a.end)}, lewat ${daysBetween(a.end, today)} hari` : date(a.end)],
-                      ['Tenggat awal', date(a.initialEnd)],
-                      ['Bukti', a.closing.unproven ? `${a.closing.unproven} tugas tanpa bukti` : 'Semua tugas punya bukti'],
+                      ['Deadline', a.end < today ? `${date(a.end)}, overdue ${daysBetween(a.end, today)} hari` : date(a.end)],
+                      ['Deadline awal', date(a.initialEnd)],
+                      ['Evidence', a.closing.unproven ? `${a.closing.unproven} task tanpa evidence` : 'Semua task punya evidence'],
                   ]
                   : a.type === 'status'
-                    ? [['Status sekarang', statusName(a.old!)], ['Status baru', statusName(a.new!)], ...(a.newEnd ? [['Tenggat baru', `${date(a.newEnd)}, mundur ${daysBetween(a.end, a.newEnd)} hari`] as [string, string]] : [])]
+                    ? [['Status sekarang', statusName(a.old!)], ['Status baru', statusName(a.new!)], ...(a.newEnd ? [['Deadline baru', `${date(a.newEnd)}, mundur ${daysBetween(a.end, a.newEnd)} hari`] as [string, string]] : [])]
                     : [
-                          ['Anggaran', rupiah(a.budget)],
+                          ['Budget', rupiah(a.budget)],
                           ['Jadwal', `${date(a.start)} – ${date(a.end)}`],
-                          ['Lama', `${daysBetween(a.start, a.end)} hari`],
-                          ...(a.proposal ? [['Tugas', `${a.tasks} tugas, ${a.proposal.people} orang di tim`] as [string, string]] : []),
+                          ['Durasi', `${daysBetween(a.start, a.end)} hari`],
+                          ...(a.proposal ? [['Task', `${a.tasks} task, ${a.proposal.people} orang di tim`] as [string, string]] : []),
                       ];
     // Keadaan proyek sekarang, supaya bisa memutuskan tanpa membuka halamannya. Proyek baru belum punya.
     const state: [string, string][] =
         a.type === 'proyek_baru'
             ? []
             : [
-                  ['Realisasi', `${rupiahShort(a.spent)}, ${Math.round((a.spent / a.budget) * 100)}% anggaran`],
-                  ['Progres', a.tasks ? `${a.progress}%, ${a.done} dari ${a.tasks} tugas` : 'Belum ada tugas'],
+                  ['Actual', `${rupiahShort(a.spent)}, ${Math.round((a.spent / a.budget) * 100)}% budget`],
+                  ['Progress', a.tasks ? `${a.progress}%, ${a.done} dari ${a.tasks} task` : 'Belum ada task'],
               ];
     return (
         <Card>
@@ -290,29 +290,29 @@ function Decision({ approval: a, running }: { approval: Approval; running: Runni
                                 {a.project}
                             </Link>
                         </h2>
-                        <Badge tone="info">{waited > 0 ? `Menunggu ${waited} hari` : 'Masuk hari ini'}</Badge>
+                        <Badge tone="info">{waited > 0 ? `Pending ${waited} hari` : 'Masuk hari ini'}</Badge>
                     </div>
                 </div>
                 <div className="flex gap-2">
                     <Button onClick={() => setRejecting(true)}>
-                        <X /> Tolak
+                        <X /> Reject
                     </Button>
                     <ConfirmButton
                         variant="primary"
                         method="post"
                         url={`/persetujuan/${a.id}`}
                         data={{ approve: true }}
-                        title="Setujui pengajuan?"
-                        body={`${typeName(a)} untuk "${a.project}" langsung berlaku dan manajernya dikabari. Keputusan ini tidak bisa diubah.`}
-                        confirm="Setujui"
+                        title="Approve request?"
+                        body={`${typeName(a)} untuk "${a.project}" langsung berlaku dan PM-nya diberi notif. Keputusan ini tidak bisa diubah.`}
+                        confirm="Approve"
                     >
-                        <Check /> Setujui
+                        <Check /> Approve
                     </ConfirmButton>
                 </div>
             </div>
             <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
                 <div>
-                    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+                    <dl className={clsx('grid gap-x-6 gap-y-3', facts.length === 4 ? 'sm:grid-cols-2' : 'sm:grid-cols-3')}>
                         {[...facts, ...state].map(([label, value], i) => (
                             <div key={label} className={clsx(i === facts.length && 'sm:col-start-1')}>
                                 <dt className="text-xs text-caption-foreground">{label}</dt>
@@ -328,17 +328,17 @@ function Decision({ approval: a, running }: { approval: Approval; running: Runni
                                 </a>
                             ))}
                             <LinkButton href={`/tugas/proyek/${a.projectId}`}>
-                                <ListChecks /> Lihat tugas
+                                <ListChecks /> Lihat task
                             </LinkButton>
                         </p>
                     )}
                     <p className="mt-4 max-w-[70ch]">{a.reason}</p>
                     <p className="mt-1 text-xs text-caption-foreground">
-                        Diajukan {a.requester}, {dateTime(a.requestedAt)}
+                        Submitted {a.requester}, {dateTime(a.requestedAt)}
                     </p>
-                    {a.type === 'jadwal' && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, tenggat semua tugas yang belum selesai ikut mundur.</p>}
-                    {a.closing && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, proyek selesai dan tidak bisa diubah lagi.</p>}
-                    {a.type === 'status' && a.new === 'dibatalkan' && <p className="mt-3 text-xs text-caption-foreground">Bila disetujui, pengajuan lain untuk proyek ini ikut ditarik.</p>}
+                    {a.type === 'jadwal' && <p className="mt-3 text-xs text-caption-foreground">Bila di-approve, deadline semua task yang belum done ikut mundur.</p>}
+                    {a.closing && <p className="mt-3 text-xs text-caption-foreground">Bila di-approve, project selesai dan tidak bisa di-edit lagi.</p>}
+                    {a.type === 'status' && a.new === 'dibatalkan' && <p className="mt-3 text-xs text-caption-foreground">Bila di-approve, request lain untuk project ini ikut di-withdraw.</p>}
                 </div>
                 <Impact a={a} running={running} today={today} />
             </div>
@@ -351,7 +351,7 @@ function RejectModal({ id, project, onClose }: { id: number; project: string; on
     const form = useForm({ approve: false, note: '' });
     const errors: Record<string, string | undefined> = form.errors;
     return (
-        <Modal title="Tolak pengajuan" onClose={onClose}>
+        <Modal title="Reject request" onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -363,7 +363,7 @@ function RejectModal({ id, project, onClose }: { id: number; project: string; on
                     {(p) => <textarea {...p} rows={3} required maxLength={1000} value={form.data.note} onChange={(e) => form.setData('note', e.target.value)} />}
                 </Field>
                 <FormActions onCancel={onClose} busy={form.processing} danger>
-                    Tolak pengajuan
+                    Reject request
                 </FormActions>
             </form>
         </Modal>

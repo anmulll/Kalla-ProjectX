@@ -36,6 +36,8 @@ class HandleInertiaRequests extends Middleware
             'workspace' => fn () => DB::table('settings')->where('key', 'workspace')->value('value') ?? 'Departemen ICT',
             // 1: Senin, 0: Minggu.
             'weekStart' => fn () => (int) (DB::table('settings')->where('key', 'week_start')->value('value') ?? 1),
+            // Tanggal => nama libur nasional, untuk kalender dan linimasa.
+            'holidays' => Inertia::once(fn () => config('holidays')),
             // Proyek berjalan yang boleh dilihat: daftar di menu samping dan warna penandanya.
             'running' => fn () => $user ? Project::visibleTo($user)->where('status', ProjectStatus::Berjalan)->withCount([
                 'tasks',

@@ -10,7 +10,7 @@ class Risk extends Model
 {
     public const STATUSES = ['terbuka', 'terjadi', 'ditutup'];
 
-    private const SCALE = [1 => 'rendah', 2 => 'sedang', 3 => 'tinggi'];
+    private const SCALE = [1 => 'low', 2 => 'medium', 3 => 'high'];
 
     protected $guarded = [];
 
@@ -45,6 +45,6 @@ class Risk extends Model
 
     public function rating(): string
     {
-        return 'Kemungkinan '.self::SCALE[$this->likelihood].', dampak '.self::SCALE[$this->impact];
+        return 'Likelihood '.self::SCALE[$this->likelihood].', impact '.self::SCALE[$this->impact];
     }
 }

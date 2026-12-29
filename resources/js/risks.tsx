@@ -5,9 +5,9 @@ import type { ReactNode } from 'react';
 import type { Member, Project, Risk } from './types';
 import { Badge, Empty, Field, FormActions, Modal, type Tone } from './ui';
 
-const LEVELS: Record<Risk['level'], [Tone, string]> = { tinggi: ['danger', 'Risiko tinggi'], sedang: ['warning', 'Risiko sedang'], rendah: ['neutral', 'Risiko rendah'] };
-const SCALE = { 1: 'Rendah', 2: 'Sedang', 3: 'Tinggi' };
-const STATUSES: Record<Risk['status'], string> = { terbuka: 'Belum terjadi', terjadi: 'Sudah terjadi', ditutup: 'Ditutup' };
+const LEVELS: Record<Risk['level'], [Tone, string]> = { tinggi: ['danger', 'High risk'], sedang: ['warning', 'Medium risk'], rendah: ['neutral', 'Low risk'] };
+const SCALE = { 1: 'Low', 2: 'Medium', 3: 'High' };
+const STATUSES: Record<Risk['status'], string> = { terbuka: 'Open', terjadi: 'Occurred', ditutup: 'Closed' };
 
 export const openRisks = (risks: Risk[]) => risks.filter((r) => r.status !== 'ditutup');
 
@@ -31,7 +31,7 @@ export const cellOf = (r: Risk): RiskCell => `${r.likelihood}-${r.impact}`;
 export function RiskMap({ risks, value, onChange }: { risks: Risk[]; value: RiskCell | null; onChange: (cell: RiskCell | null) => void }) {
     const scale = [1, 2, 3] as const;
     return (
-        <div role="group" aria-label="Saring menurut kemungkinan dan dampak" className="grid grid-cols-[auto_repeat(3,minmax(0,1fr))] items-center gap-1.5 text-xs text-caption-foreground">
+        <div role="group" aria-label="Filter per likelihood dan impact" className="grid grid-cols-[auto_repeat(3,minmax(0,1fr))] items-center gap-1.5 text-xs text-caption-foreground">
             {[...scale].reverse().map((impact) => [
                 <span key={impact} aria-hidden className="pr-1.5">
                     {SCALE[impact]}
@@ -46,7 +46,7 @@ export function RiskMap({ risks, value, onChange }: { risks: Risk[]; value: Risk
                             type="button"
                             disabled={!count}
                             aria-pressed={value === cell}
-                            aria-label={`Kemungkinan ${SCALE[likelihood].toLowerCase()}, dampak ${SCALE[impact].toLowerCase()}: ${count} risiko ${level}`}
+                            aria-label={`Likelihood ${SCALE[likelihood].toLowerCase()}, impact ${SCALE[impact].toLowerCase()}: ${count} ${LEVELS[level][1].toLowerCase()}`}
                             onClick={() => onChange(value === cell ? null : cell)}
                             className={clsx('flex h-16 items-center justify-center rounded-md text-base font-bold tabular-nums transition enabled:hover:brightness-125', CELLS[level], value === cell && 'outline-2 outline-foreground', value && value !== cell && 'opacity-50')}
                         >
@@ -61,7 +61,7 @@ export function RiskMap({ risks, value, onChange }: { risks: Risk[]; value: Risk
                     {SCALE[n]}
                 </span>
             ))}
-            <p className="col-span-4 mt-1">Ke atas dampaknya makin besar, ke kanan makin mungkin terjadi.</p>
+            <p className="col-span-4 mt-1">Makin ke atas impact makin besar, makin ke kanan makin mungkin terjadi.</p>
         </div>
     );
 }
@@ -69,15 +69,15 @@ export function RiskMap({ risks, value, onChange }: { risks: Risk[]; value: Risk
 export function RiskItem({ risk: r, children }: { risk: Risk; children?: ReactNode }) {
     const [tone, label] = LEVELS[r.level];
     return (
-        <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-2 border-t border-border-faint px-5 py-3 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_9rem_auto]">
+        <li className={clsx('grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-2 border-t border-border-faint px-5 py-3 sm:px-6', children ? 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_9rem_12rem]' : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_9rem]')}>
             <div className="min-w-0">
                 <p className="font-medium break-words">{r.title}</p>
                 <p className="text-xs text-caption-foreground">{r.owner}</p>
             </div>
             <p className="col-span-2 row-start-2 max-w-[70ch] text-xs break-words whitespace-pre-line text-secondary-foreground md:col-span-1 md:col-start-2 md:row-start-1">{r.mitigation}</p>
             <div className="col-span-2 flex flex-wrap items-start gap-1.5 md:col-span-1 md:flex-col">
-                {r.status === 'ditutup' ? <Badge>Ditutup</Badge> : <Badge tone={tone}>{label}</Badge>}
-                <p className="text-xs text-caption-foreground">{r.status === 'terjadi' ? <span className="font-semibold text-destructive-text">Sudah terjadi</span> : r.status === 'terbuka' && `Kemungkinan ${SCALE[r.likelihood].toLowerCase()}, dampak ${SCALE[r.impact].toLowerCase()}`}</p>
+                {r.status === 'ditutup' ? <Badge>Closed</Badge> : <Badge tone={tone}>{label}</Badge>}
+                <p className="text-xs text-caption-foreground">{r.status === 'terjadi' ? <span className="font-semibold text-destructive-text">Occurred</span> : r.status === 'terbuka' && `Likelihood ${SCALE[r.likelihood].toLowerCase()}, impact ${SCALE[r.impact].toLowerCase()}`}</p>
             </div>
             {children && <div className="col-span-2 flex items-start justify-end gap-1 md:col-span-1 md:col-start-4 md:row-start-1">{children}</div>}
         </li>
@@ -86,8 +86,8 @@ export function RiskItem({ risk: r, children }: { risk: Risk; children?: ReactNo
 
 export function NoRisks() {
     return (
-        <Empty icon={ShieldAlert} title="Belum ada risiko">
-            Hal yang mungkin mengganggu proyek dan cara menanganinya akan muncul di sini.
+        <Empty icon={ShieldAlert} title="Belum ada risk">
+            Hal yang mungkin mengganggu project dan mitigasinya akan muncul di sini.
         </Empty>
     );
 }
@@ -106,7 +106,7 @@ export function RiskModal({ project, members, risk, onClose }: { project: Projec
         <Field label={label} error={errors[key]} hint={hint}>
             {(p) => (
                 <select {...p} required value={data[key]} onChange={(e) => setData(key, e.target.value)}>
-                    <option value="">Pilih tingkat</option>
+                    <option value="">Pilih level</option>
                     {Object.entries(SCALE).map(([value, name]) => (
                         <option key={value} value={value}>
                             {name}
@@ -117,7 +117,7 @@ export function RiskModal({ project, members, risk, onClose }: { project: Projec
         </Field>
     );
     return (
-        <Modal title={risk ? 'Ubah risiko' : 'Tambah risiko'} onClose={onClose}>
+        <Modal title={risk ? 'Edit risk' : 'Tambah risk'} onClose={onClose}>
             <form
                 className="space-y-4"
                 onSubmit={(e) => {
@@ -131,16 +131,16 @@ export function RiskModal({ project, members, risk, onClose }: { project: Projec
                     {(p) => <input {...p} required maxLength={255} placeholder="Misalnya material terlambat tiba" value={data.title} onChange={(e) => setData('title', e.target.value)} />}
                 </Field>
                 <div className="grid gap-4 sm:grid-cols-2">
-                    {scale('Kemungkinan', 'likelihood', 'Seberapa mungkin terjadi.')}
-                    {scale('Dampak', 'impact', 'Pengaruhnya ke jadwal atau biaya.')}
+                    {scale('Likelihood', 'likelihood', 'Seberapa mungkin terjadi.')}
+                    {scale('Impact', 'impact', 'Pengaruhnya ke timeline atau biaya.')}
                 </div>
-                <Field label="Cara mencegah atau menanganinya" error={errors.mitigation}>
+                <Field label="Mitigation plan" error={errors.mitigation}>
                     {(p) => <textarea {...p} rows={3} required maxLength={1000} value={data.mitigation} onChange={(e) => setData('mitigation', e.target.value)} />}
                 </Field>
-                <Field label="Penanggung jawab" error={errors.owner_id}>
+                <Field label="PIC" error={errors.owner_id}>
                     {(p) => (
                         <select {...p} required value={data.owner_id} onChange={(e) => setData('owner_id', e.target.value)}>
-                            <option value="">Pilih anggota tim</option>
+                            <option value="">Pilih member tim</option>
                             {members.map((m) => (
                                 <option key={m.id} value={m.id}>
                                     {m.name}, {m.role}
@@ -150,7 +150,7 @@ export function RiskModal({ project, members, risk, onClose }: { project: Projec
                     )}
                 </Field>
                 {risk && (
-                    <Field label="Status" error={errors.status} hint="Tutup risiko bila sudah tidak mungkin terjadi atau dampaknya sudah selesai ditangani.">
+                    <Field label="Status" error={errors.status} hint="Close risk bila sudah tidak mungkin terjadi atau impact-nya sudah selesai ditangani.">
                         {(p) => (
                             <select {...p} value={data.status} onChange={(e) => setData('status', e.target.value as Risk['status'])}>
                                 {Object.entries(STATUSES).map(([value, name]) => (
@@ -163,7 +163,7 @@ export function RiskModal({ project, members, risk, onClose }: { project: Projec
                     </Field>
                 )}
                 <FormActions onCancel={onClose} busy={form.processing}>
-                    {risk ? 'Simpan perubahan' : 'Tambah risiko'}
+                    {risk ? 'Simpan perubahan' : 'Tambah risk'}
                 </FormActions>
             </form>
         </Modal>

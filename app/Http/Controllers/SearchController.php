@@ -44,19 +44,19 @@ class SearchController extends Controller
         };
 
         return [
-            $group('proyek', 'Proyek', Project::visibleTo($user)->withHealth()->with(['unit', 'manager'])->orderBy('name'), ['name', 'description', 'unit.name', 'manager.name'], fn (Project $p) => [
+            $group('proyek', 'Project', Project::visibleTo($user)->withHealth()->with(['unit', 'manager'])->orderBy('name'), ['name', 'description', 'unit.name', 'manager.name'], fn (Project $p) => [
                 'id' => $p->id, 'title' => $p->name, 'note' => "{$p->unit->name}, {$p->manager->name}", 'url' => "/proyek/$p->id",
                 'project' => ['status' => $p->status->value, 'condition' => $p->condition(), 'daysLate' => $p->daysLate()],
             ]),
             // Yang belum selesai lebih dulu, lalu yang tenggatnya paling dekat.
-            $group('tugas', 'Tugas', Task::whereHas('project', $visible)->with(['project', 'assignee'])->orderByRaw("status = 'selesai'")->orderBy('due_date'), ['title', 'phase', 'description', 'assignee.name'], fn (Task $t) => [
+            $group('tugas', 'Task', Task::whereHas('project', $visible)->with(['project', 'assignee'])->orderByRaw("status = 'selesai'")->orderBy('due_date'), ['title', 'phase', 'description', 'assignee.name'], fn (Task $t) => [
                 'id' => $t->id, 'title' => $t->title, 'note' => "{$t->project->name}, {$t->assignee->name}", 'url' => $t->url(), 'task' => $t->status->value,
             ]),
             $group('orang', 'Orang', User::active()->whereHas('projects', $visible)->with(['unit', 'projects' => $visible])->orderBy('name'), ['name', 'unit.name'], fn (User $u) => [
                 'id' => $u->id, 'title' => $u->name, 'note' => $u->role->label().($u->unit ? ", {$u->unit->name}" : ''), 'url' => null,
                 'projects' => $u->projects->map->only('id', 'name'),
             ]),
-            $group('acara', 'Meeting dan acara', CalendarEvent::visibleTo($user)->with('project')->orderByDesc('starts_at'), ['title', 'location', 'minutes', 'decisions'], fn (CalendarEvent $e) => [
+            $group('acara', 'Meeting dan event', CalendarEvent::visibleTo($user)->with('project')->orderByDesc('starts_at'), ['title', 'location', 'minutes', 'decisions'], fn (CalendarEvent $e) => [
                 'id' => $e->id, 'title' => $e->title, 'note' => $e->when(),
                 // Yang diundang dari luar tim tidak bisa membuka halaman meeting proyeknya.
                 'url' => $e->type === 'meeting' && $e->project && $user->can('view', $e->project) ? "/proyek/$e->project_id/meeting/$e->id" : '/kalender?bulan='.$e->starts_at->format('Y-m'),
