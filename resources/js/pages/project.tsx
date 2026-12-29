@@ -9,16 +9,15 @@ import { FeedbackForm } from '../feedback-form';
 import { heldBy } from '../flow';
 import { GithubCard } from '../github';
 import { EventModal } from '../event-modal';
-import { Board, DocumentItem, FeedbackItem, FULL, isBehind, isLate, LEFT, LogItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, RIGHT, ROW, Screen, SectionLink, sectionUrl, TaskLink, tomorrow, WIDE, type Document, type Feedback, type ProjectProps, taskUrl } from '../project-parts';
+import { DocumentItem, FeedbackItem, FULL, GRID, isBehind, isLate, LEFT, LogItem, meetingUrl, NoDocuments, NoLogs, NoMeetings, NoTasks, RIGHT, SectionLink, sectionUrl, TaskLink, tomorrow, WIDE, type Document, type Feedback, type ProjectProps, taskUrl } from '../project-parts';
+import { Schedule } from '../schedule';
 import { TaskStatusControl } from '../task-status';
-import { Timeline, type Bar } from '../timeline';
 import { byUrgency, NoRisks, openRisks, RiskItem } from '../risks';
 import type { CalendarEvent, Closing, Person, Project, ProjectBudget, Risk, SharedProps, Task } from '../types';
+import { hours as hoursText } from '../workload';
 import { Avatar, Badge, Button, buttonClass, Card, ConfirmButton, Empty, Field, Figure, FormActions, LinkButton, Modal, MoneyInput, PageHeader, Progress, projectState, projectStatuses, StepBar } from '../ui';
 
 const PENDING = { proyek_baru: 'Proyek baru', jadwal: 'Perubahan jadwal', anggaran: 'Perubahan anggaran', status: 'Perubahan status', serah_terima: 'Serah terima' };
-
-const SECOND = 'Anggaran, risiko, dan catatan proyek';
 
 /** Ringkasan satu proyek. Setiap kartu menampilkan yang terpenting dan menuju halaman detailnya. */
 export default function ProjectPage({
@@ -48,8 +47,9 @@ export default function ProjectPage({
     repo,
     canLinkRepo,
     github,
+    hours,
 }: ProjectProps) {
-    const { today } = usePage<SharedProps>().props;
+    const { today, weekStart } = usePage<SharedProps>().props;
     const [modal, setModal] = useState<'change' | 'expense' | 'meeting' | 'manager' | 'close' | null>(null);
     const close = () => setModal(null);
     const allDone = tasks.length > 0 && tasks.every((t) => t.status === 'selesai');
@@ -57,9 +57,8 @@ export default function ProjectPage({
     return (
         <>
             <Head title={project.name} />
-            <Board>
-                <Screen next={SECOND}>
-                    <div className={clsx(FULL, '-mb-4 fit:mb-0 fit:shrink-0')}>
+            <div className={GRID}>
+                    <div className={clsx(FULL, '-mb-4')}>
                         <PageHeader
                             title={project.name}
                             actions={
@@ -106,7 +105,6 @@ export default function ProjectPage({
                             </p>
                         </PageHeader>
                     </div>
-                    <div className={clsx(ROW, 'fit:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] fit:shrink-0')}>
                         <StateCard
                             project={project}
                             tasks={tasks}
@@ -118,19 +116,24 @@ export default function ProjectPage({
                             highRisks={openRisks(risks).filter((r) => r.level === 'tinggi').length}
                             openFeedback={feedback.filter((f) => f.open).length}
                         />
-                        <div className={clsx(FULL, 'grid gap-4 md:grid-cols-3 fit:gap-3')}>
+                        <div className={clsx(FULL, 'grid gap-4 md:grid-cols-2', hours ? 'xl:grid-cols-4' : 'xl:grid-cols-3')}>
                             <ProgressCard project={project} />
+                            {hours && <HoursCard hours={hours} />}
                             <BudgetCard project={project} />
                             <ScheduleCard project={project} initialEnd={project.initialEnd} today={today} />
                         </div>
-                    </div>
-                    <div className={clsx(ROW, 'fit:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] fit:flex-1')}>
-                        {tasks.length > 0 && <PhaseCard project={project} tasks={tasks} today={today} />}
+                        {tasks.length > 0 && (
+                            <div className={clsx(FULL, 'min-w-0')}>
+                                <Schedule title="Rencana" projects={[project]} tasks={tasks} today={today} weeks={0} weekStart={weekStart} />
+                            </div>
+                        )}
+                        <TaskCard project={project} tasks={tasks} today={today} />
+                        <TeamCard project={project} tasks={tasks} today={today} hours={hours} />
                         {curve.length > 0 && (
                             <Card
                                 title="Kurva-S"
                                 note={project.status === 'berjalan' && curveNote(curve)}
-                                className={WIDE}
+                                className={LEFT}
                                 fill
                                 action={
                                     <SectionLink project={project} section="timeline">
@@ -141,27 +144,11 @@ export default function ProjectPage({
                                 <Curve points={curve} today={today} />
                             </Card>
                         )}
-                    </div>
-                    <div className={clsx(ROW, 'fit:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] fit:flex-1')}>
-                        <TaskCard project={project} tasks={tasks} today={today} />
-                        <TeamCard project={project} tasks={tasks} today={today} />
-                    </div>
-                </Screen>
-                <Screen title={SECOND}>
-                    <div className={clsx(ROW, 'fit:grid-cols-3 fit:*:last:col-span-2! fit:flex-1')}>
-                        <CostCard project={project} budget={budget} left={tasks.length === 0} onAdd={canRun ? () => setModal('expense') : undefined} />
+                        <CostCard project={project} budget={budget} alone={curve.length === 0} onAdd={canRun ? () => setModal('expense') : undefined} />
                         <RiskCard project={project} risks={risks} />
-                    </div>
-                    <div className={clsx(ROW, 'fit:grid-cols-3 fit:flex-1')}>
-                        <MeetingCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setModal('meeting') : undefined} />
-                        <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />
-                        <DocumentCard project={project} documents={documents} />
-                    </div>
-                    <div className={clsx(ROW, 'fit:grid-cols-3 fit:*:last:col-span-2! fit:flex-1')}>
-                        {repo !== undefined && <GithubCard project={project} repo={repo} github={github} canLink={!!canLinkRepo} today={today} />}
                         <Card
                             title="Riwayat"
-                            className={FULL}
+                            className={LEFT}
                             note={logCount > 0 && `${logCount} kejadian`}
                             flush
                             action={
@@ -180,9 +167,13 @@ export default function ProjectPage({
                                 <NoLogs />
                             )}
                         </Card>
-                    </div>
-                </Screen>
-            </Board>
+                        <div className={clsx(RIGHT, 'flex flex-col gap-4 *:flex-1')}>
+                            <DocumentCard project={project} documents={documents} />
+                            <MeetingCard project={project} meetings={meetings} today={today} onAdd={canSchedule ? () => setModal('meeting') : undefined} />
+                        </div>
+                        <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />
+                        {repo !== undefined && <GithubCard project={project} repo={repo} github={github} canLink={!!canLinkRepo} today={today} />}
+            </div>
 
             {modal === 'change' && <ChangeModal project={project} pending={pending} types={canManage ? ['jadwal', 'anggaran', 'status'] : ['status']} nextStatuses={nextStatuses} pausedAt={pausedAt} onClose={close} />}
 
@@ -366,49 +357,12 @@ function ScheduleCard({ project, initialEnd, today }: { project: Project; initia
     );
 }
 
-/** Satu batang per tahap. Tugas satu per satu ada di halaman Timeline. */
-function PhaseCard({ project, tasks, today }: { project: Project; tasks: Task[]; today: string }) {
-    const bars = phasesOf(tasks).map((name, id): Bar => {
-        const list = tasks.filter((t) => t.phase === name);
-        const done = list.filter((t) => t.status === 'selesai').length;
-        const blocked = list.filter((t) => t.status === 'terhambat').length;
-        const late = list
-            .filter((t) => isLate(t, today))
-            .map((t) => t.due)
-            .sort()[0];
-        const started = list.some((t) => t.status !== 'belum');
-        const [tone, state]: [Bar['tone'], string] = done === list.length ? ['success', 'Selesai'] : late ? ['danger', `Lewat ${daysBetween(late, today)} hari`] : blocked ? ['warning', 'Terhambat'] : started ? ['info', 'Berjalan'] : ['neutral', 'Belum mulai'];
-        return {
-            id,
-            label: name,
-            note: `${done} dari ${list.length} tugas, ${state.toLowerCase()}`,
-            start: list.map((t) => t.start).sort()[0],
-            end: list
-                .map((t) => t.due)
-                .sort()
-                .at(-1)!,
-            tone,
-            state,
-            tip: `${done} dari ${list.length} tugas selesai${blocked ? `, ${blocked} terhambat` : ''}`,
-            progress: Math.floor((done / list.length) * 100),
-            steps: list,
-            lateSince: late,
-            href: `/proyek/${project.id}/timeline`,
-        };
-    });
+function HoursCard({ hours }: { hours: Record<number, number> }) {
+    const booked = Object.values(hours).filter((h) => h > 0);
     return (
-        <Card
-            title="Timeline"
-            className={WIDE}
-            note="per tahap"
-            action={
-                <SectionLink project={project} section="timeline">
-                    Lihat per tugas
-                </SectionLink>
-            }
-        >
-            <Timeline percent today={today} deadline={project.end} groups={[{ bars }]} />
-        </Card>
+        <Figure label="Jam terpakai" value={hoursText(booked.reduce((a, b) => a + b, 0))}>
+            <p className="text-sm text-secondary-foreground">Lima hari kerja ke depan, {booked.length} orang</p>
+        </Figure>
     );
 }
 
@@ -490,7 +444,7 @@ function MeetingCard({ project, meetings, today, onAdd }: { project: Project; me
     );
 }
 
-function TeamCard({ project, tasks, today }: { project: Project; tasks: Task[]; today: string }) {
+function TeamCard({ project, tasks, today, hours }: { project: Project; tasks: Task[]; today: string; hours: ProjectProps['hours'] }) {
     const shown = project.team.slice(0, SHOWN);
     return (
         <Card
@@ -513,7 +467,10 @@ function TeamCard({ project, tasks, today }: { project: Project; tasks: Task[]; 
                             <Avatar name={m.name} />
                             <div className="min-w-0 flex-1">
                                 <p className="font-medium">{m.name}</p>
-                                <p className="text-sm text-caption-foreground">{m.role}</p>
+                                <p className="text-sm text-caption-foreground">
+                                    {m.role}
+                                    {hours && <span className="tabular-nums">, {hoursText(hours[m.id] ?? 0)}</span>}
+                                </p>
                             </div>
                             {held.length > 0 && (
                                 <div className="w-32 shrink-0 text-right text-sm tabular-nums">
@@ -535,7 +492,7 @@ function FeedbackCard({ project, feedback, canAnswer }: { project: Project; feed
     return (
         <Card
             title="Feedback"
-            className={LEFT}
+            className={FULL}
             footer={writing ? <FeedbackForm projectId={project.id} onCancel={() => setWriting(false)} onSent={() => setWriting(false)} /> : <Button onClick={() => setWriting(true)}>Beri feedback</Button>}
             note={feedback.length > 0 && `${feedback.length} pesan`}
             flush
@@ -558,12 +515,12 @@ function FeedbackCard({ project, feedback, canAnswer }: { project: Project; feed
     );
 }
 
-/** onAdd hanya ada bila pengguna boleh mencatat pengeluaran. left: proyek tanpa tugas belum punya Kurva-S, jadi kartu ini berpasangan dengan tim. */
-function CostCard({ project, budget, left, onAdd }: { project: Project; budget: ProjectBudget; left: boolean; onAdd?: () => void }) {
+/** onAdd hanya ada bila pengguna boleh mencatat pengeluaran. alone: tanpa Kurva-S di sebelahnya, kartunya selebar halaman. */
+function CostCard({ project, budget, alone, onAdd }: { project: Project; budget: ProjectBudget; alone: boolean; onAdd?: () => void }) {
     return (
         <Card
             title="Rincian anggaran"
-            className={left ? LEFT : RIGHT}
+            className={alone ? FULL : RIGHT}
             footer={onAdd && <Button onClick={onAdd}>Catat pengeluaran</Button>}
             flush
             action={

@@ -221,6 +221,11 @@ class DemoData
         'Kartu Akses Gedung' => ['rendi' => 'Teknisi perangkat'],
     ];
 
+    /** Tugas yang didahulukan. */
+    private const URGENT = ['Pemasangan GPS di 20 truk', 'Surat jalan dan pengiriman', 'Pemasangan lima sensor', 'Pemesanan dari ponsel', 'Sambungan ke data stok'];
+
+    private const STEPS = ['Siapkan bahan dan kebutuhannya', 'Kerjakan dan periksa sendiri', 'Uji bersama yang memakai', 'Tulis hasil dan unggah bukti'];
+
     /** judul tugas => deskripsi, untuk proyek yang dipakai di alur demo. */
     private const DESCRIPTIONS = [
         'Wawancara kebutuhan gudang' => "Catat cara kerja petugas di tiga gudang sebagai dasar rancangan.\n\nHasil yang diharapkan: alur kerja setiap gudang.",
@@ -310,6 +315,7 @@ class DemoData
                     'phase' => $task[0], 'title' => $task[1], 'assignee_id' => $people[$task[2]],
                     'start_date' => $day($task[3]), 'due_date' => $day($task[4]),
                     'status' => TaskStatus::from($task[5]), 'blocked_reason' => $task[6] ?? null,
+                    'priority' => $task[5] === 'terhambat' || in_array($task[1], self::URGENT, true) ? 'tinggi' : (crc32($task[1]) % 5 ? 'normal' : 'rendah'),
                 ]);
             }
         }
@@ -319,6 +325,7 @@ class DemoData
         self::events($projects, $people, $day);
         self::progressMeetings($projects);
         self::taskDetails();
+        self::estimates();
         self::minutes($projects);
         self::dependencies($projects);
         self::costs($projects);
@@ -404,6 +411,21 @@ class DemoData
                 'type' => $type, 'title' => $title, 'location' => $location,
                 'starts_at' => $start, 'ends_at' => $start->copy()->addMinutes($minutes),
             ])->attendees()->attach(collect($attendees)->push($creator)->map(fn ($key) => $people[$key]));
+        }
+    }
+
+    /** Perkiraan jam dan checklist. Orang yang memegang banyak tugas sekaligus terlihat penuh, seperti di lapangan. */
+    private static function estimates(): void
+    {
+        foreach (Task::orderBy('id')->get() as $task) {
+            $days = max(1, (int) $task->start_date->diffInWeekdays($task->due_date->copy()->addDay()));
+            $task->update(['hours' => $days * [2, 3, 4][crc32($task->title) % 3]]);
+            $done = match ($task->status) {
+                TaskStatus::Selesai => count(self::STEPS),
+                TaskStatus::Belum => 0,
+                default => 1 + $task->id % 2,
+            };
+            $task->items()->createMany(array_map(fn (string $text, int $i) => ['text' => $text, 'done' => $i < $done], self::STEPS, array_keys(self::STEPS)));
         }
     }
 

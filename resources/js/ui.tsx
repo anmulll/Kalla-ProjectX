@@ -235,7 +235,7 @@ export function StepLegend({ steps, className }: { steps: Step[]; className?: st
     );
 }
 
-export function Pill({ on, dot, count, children, ...props }: { on: boolean; dot?: string; count: number; children: ReactNode; onClick: () => void; disabled?: boolean }) {
+export function Pill({ on, dot, count, children, ...props }: { on: boolean; dot?: string; count?: number; children: ReactNode; onClick: () => void; disabled?: boolean }) {
     return (
         <button
             type="button"
@@ -248,7 +248,7 @@ export function Pill({ on, dot, count, children, ...props }: { on: boolean; dot?
         >
             {dot && <span aria-hidden className={clsx('size-1.5 rounded-full', dot)} />}
             {children}
-            <span className="font-semibold tabular-nums">{count}</span>
+            {count !== undefined && <span className="font-semibold tabular-nums">{count}</span>}
         </button>
     );
 }
@@ -275,6 +275,19 @@ export function Tip({ title, children, className, style, step, at = 0.5 }: { tit
             <span className="absolute top-full left-1/2 -mt-1 size-2 -translate-x-1/2 rotate-45 bg-inverse" style={step ? { left: `clamp(0.75rem, ${at * 100}%, calc(100% - 0.75rem))` } : undefined} />
         </span>
     );
+}
+
+/** Warna penanda proyek, token chart KALLA. Ditulis utuh supaya dikenali Tailwind. */
+export const PROJECT_COLOURS = [
+    { id: 1, label: 'Hijau', fill: 'bg-chart-1' },
+    { id: 2, label: 'Emas', fill: 'bg-chart-2' },
+    { id: 3, label: 'Biru', fill: 'bg-chart-3' },
+    { id: 4, label: 'Hijau muda', fill: 'bg-chart-4' },
+    { id: 5, label: 'Emas muda', fill: 'bg-chart-5' },
+];
+
+export function Dot({ color, className }: { color: number; className?: string }) {
+    return <span aria-hidden className={clsx('size-2.5 shrink-0 rounded-full', PROJECT_COLOURS[color - 1]?.fill, className)} />;
 }
 
 /** self: pengguna yang sedang masuk, dengan gradasi hijau ke emas dari KALLA. */

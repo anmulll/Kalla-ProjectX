@@ -1,24 +1,46 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { Bell, CalendarDays, ClipboardCheck, FolderKanban, LayoutGrid, ListChecks, LogOut, Menu, Moon, RotateCcw, Search, Sun, Target, UserCog, X, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarDays, ClipboardCheck, FolderKanban, House, LayoutGrid, ListChecks, LogOut, Menu, Moon, Plus, RotateCcw, Search, Settings, Sun, Target, UserCog, Users, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { CommandBox } from './command';
 import { LogoKalla } from './logo';
+import { NewTask } from './new-task';
+import { date, daysBetween } from './format';
 import { PasswordForm } from './password-form';
 import type { Account, SharedProps } from './types';
-import { Avatar, Badge, Button, ConfirmButton, LinkButton, Modal } from './ui';
+import { Avatar, Badge, Button, ConfirmButton, Dot, LinkButton, Modal } from './ui';
 
-const NAV: [string, string, LucideIcon][] = [
-    ['/', 'Ringkasan', LayoutGrid],
-    ['/kinerja', 'Kinerja', Target],
+type Page = [string, string, LucideIcon];
+const NAV: Page[] = [
+    ['/', 'Beranda', House],
+    ['/ringkasan', 'Ringkasan', LayoutGrid],
     ['/proyek', 'Proyek', FolderKanban],
     ['/tugas', 'Tugas', ListChecks],
+    ['/tim', 'Tim', Users],
     ['/kalender', 'Kalender', CalendarDays],
+    ['/kinerja', 'Kinerja', Target],
     ['/persetujuan', 'Persetujuan', ClipboardCheck],
-    ['/notifikasi', 'Notifikasi', Bell],
+    ['/pengaturan', 'Pengaturan', Settings],
 ];
-/** Jarang dibutuhkan orang di luar ICT. Halamannya tetap terbuka lewat tautan di Ringkasan dan halaman proyek. */
-const ICT_ONLY = ['/tugas', '/persetujuan'];
-const ACCOUNTS: (typeof NAV)[number] = ['/akun', 'Akun', UserCog];
+/** Halaman yang bukan urusan peran itu tidak masuk menunya. Alamatnya tetap bisa dibuka lewat tautan. */
+const HIDDEN: Record<NonNullable<SharedProps['user']>['role'], string[]> = {
+    kepala_ict: [],
+    manajer: ['/ringkasan'],
+    anggota: ['/ringkasan', '/kinerja', '/persetujuan'],
+    pengguna: ['/ringkasan', '/tugas', '/tim', '/persetujuan'],
+};
+const ACCOUNTS: Page = ['/akun', 'Akun', UserCog];
+/** Yang muat di bilah bawah ponsel. */
+const BOTTOM = ['/', '/proyek', '/tugas', '/tim', '/pengaturan'];
+function pagesFor(user: NonNullable<SharedProps['user']>): Page[] {
+    return [...NAV.filter(([href]) => !HIDDEN[user.role].includes(href)), ...(user.managesAccounts ? [ACCOUNTS] : [])];
+}
+const isActive = (href: string, path: string) => (href === '/' ? path === '/' : path.startsWith(href));
+
+export function setTheme(dark: boolean) {
+    document.documentElement.classList.toggle('dark', dark);
+    localStorage.setItem('tema', dark ? 'gelap' : 'terang');
+}
 
 function Count({ n, label, className }: { n: number; label: string; className: string }) {
     return (
@@ -31,15 +53,21 @@ function Count({ n, label, className }: { n: number; label: string; className: s
 
 const menuCount = 'bg-accent-soft px-2 py-px text-accent-text';
 
-export function ThemeToggle() {
+export function useDark() {
     const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
-    const toggle = () => {
-        document.documentElement.classList.toggle('dark', !dark);
-        localStorage.setItem('tema', dark ? 'terang' : 'gelap');
-        setDark(!dark);
-    };
+    // Tema juga bisa diganti dari kotak perintah.
+    useEffect(() => {
+        const watch = new MutationObserver(() => setDark(document.documentElement.classList.contains('dark')));
+        watch.observe(document.documentElement, { attributeFilter: ['class'] });
+        return () => watch.disconnect();
+    }, []);
+    return dark;
+}
+
+export function ThemeToggle() {
+    const dark = useDark();
     return (
-        <Button icon onClick={toggle} aria-label={dark ? 'Pakai mode terang' : 'Pakai mode gelap'} title={dark ? 'Mode terang' : 'Mode gelap'}>
+        <Button icon onClick={() => setTheme(!dark)} aria-label={dark ? 'Pakai mode terang' : 'Pakai mode gelap'} title={dark ? 'Mode terang' : 'Mode gelap'}>
             {dark ? <Sun /> : <Moon />}
         </Button>
     );
@@ -75,19 +103,10 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     const [path] = url.split('?');
     const [password, setPassword] = useState(false);
     return (
-        <div className="flex h-full flex-col justify-between gap-6 overflow-y-auto p-5">
+        <div className="flex h-full flex-col gap-6 overflow-y-auto p-5">
             <nav aria-label="Menu utama" className="space-y-1.5">
-                <Link
-                    href="/cari"
-                    onClick={onNavigate}
-                    aria-current={path === '/cari' ? 'page' : undefined}
-                    className="mb-3! flex items-center gap-3 rounded-lg border border-input bg-field px-3.5 py-2.5 text-sm text-caption-foreground transition-colors hover:bg-muted-hover hover:text-foreground aria-[current]:border-sidebar-accent-border aria-[current]:text-foreground"
-                >
-                    <Search aria-hidden className="size-[18px] shrink-0" />
-                    Cari di semua proyek
-                </Link>
-                {(user.managesAccounts ? [...NAV, ACCOUNTS] : user.role === 'pengguna' ? NAV.filter(([href]) => !ICT_ONLY.includes(href)) : NAV).map(([href, label, Icon]) => {
-                    const active = href === '/' ? path === '/' : path.startsWith(href);
+                {pagesFor(user).map(([href, label, Icon]) => {
+                    const active = isActive(href, path);
                     return (
                         <Link
                             key={href}
@@ -102,22 +121,15 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                             <Icon aria-hidden className={clsx('size-[18px] shrink-0', active && 'text-sidebar-primary')} />
                             <span className="flex-1">{label}</span>
                             {href === '/persetujuan' && user.toDecide > 0 && <Count n={user.toDecide} label="menunggu keputusan Anda" className={menuCount} />}
-                            {href === '/notifikasi' && user.unread > 0 && <Count n={user.unread} label="belum dibaca" className={menuCount} />}
                             {active && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-sidebar-primary shadow-glow-dot" />}
                         </Link>
                     );
                 })}
             </nav>
 
-            <div className="space-y-4">
-                <div className="hidden items-center justify-end lg:flex">
-                    {props.demo && (
-                        <Badge tone="warning" className="mr-auto">
-                            Data contoh
-                        </Badge>
-                    )}
-                    <ThemeToggle />
-                </div>
+            <RunningProjects onNavigate={onNavigate} />
+
+            <div className="mt-auto space-y-4">
                 {props.demo && (
                     <div className="space-y-2 border-t pt-4">
                         <label className="block text-xs font-medium text-caption-foreground">
@@ -190,6 +202,69 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
     );
 }
 
+/** Proyek berjalan di menu samping, lalu yang paling dekat selesai. */
+function RunningProjects({ onNavigate }: { onNavigate?: () => void }) {
+    const { url, props } = usePage<SharedProps>();
+    const { running, today, user } = props;
+    if (!running.length) return null;
+    const next = [...running].filter((p) => p.end >= today).sort((a, b) => a.end.localeCompare(b.end))[0];
+    const part = next?.tasks ? Math.round((next.done / next.tasks) * 100) : 0;
+    return (
+        <div className="space-y-4">
+            <nav aria-label="Proyek berjalan">
+                <div className="flex items-center justify-between border-t px-3.5 pt-4 pb-1">
+                    <h2 className="text-xs font-medium text-caption-foreground">Proyek berjalan</h2>
+                    {user!.canPropose && (
+                        <Link href="/proyek" onClick={onNavigate} aria-label="Usulkan proyek baru" className="-my-1.5 -mr-1.5 rounded-md p-1.5 text-caption-foreground hover:text-foreground">
+                            <Plus aria-hidden className="size-4" />
+                        </Link>
+                    )}
+                </div>
+                <ul>
+                    {running.slice(0, 5).map((p) => (
+                        <li key={p.id}>
+                            <Link href={`/proyek/${p.id}`} onClick={onNavigate} aria-current={url === `/proyek/${p.id}` ? 'page' : undefined} className="flex items-center gap-3 rounded-lg px-3.5 py-1.5 text-sm text-sidebar-foreground hover:bg-secondary hover:text-foreground aria-[current=page]:bg-secondary">
+                                <Dot color={p.color} />
+                                <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                                {p.late > 0 && <Count n={p.late} label="tugas terlambat" className="bg-destructive-soft px-2 py-px text-destructive-soft-foreground" />}
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+                {running.length > 5 && (
+                    <Link href="/proyek" onClick={onNavigate} className="block rounded-md px-3.5 py-1.5 text-xs text-primary-text hover:underline">
+                        Semua {running.length} proyek
+                    </Link>
+                )}
+            </nav>
+            {next && (
+                <Link href={`/proyek/${next.id}`} onClick={onNavigate} className="flex items-center gap-3 rounded-xl border bg-card p-3 hover:bg-secondary">
+                    <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums" style={{ background: `radial-gradient(closest-side, var(--color-card) 76%, transparent 77%), conic-gradient(var(--color-primary) ${part}%, var(--color-track) 0)` }}>
+                        {part}%
+                    </span>
+                    <span className="min-w-0">
+                        <span className="block text-xs text-caption-foreground">Akan selesai</span>
+                        <span className="block truncate text-sm font-semibold">{next.name}</span>
+                        <span className="block text-xs text-caption-foreground tabular-nums">
+                            {date(next.end)}, {daysBetween(today, next.end)} hari lagi
+                            <span className="sr-only">, {part}% selesai</span>
+                        </span>
+                    </span>
+                </Link>
+            )}
+        </div>
+    );
+}
+
+function Notifications({ unread }: { unread: number }) {
+    return (
+        <LinkButton icon href="/notifikasi" aria-label={unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'} className="relative">
+            <Bell />
+            {unread > 0 && <Count n={unread} label="belum dibaca" className="absolute -top-2 -right-2 bg-accent px-1.5 text-accent-foreground" />}
+        </LinkButton>
+    );
+}
+
 function Toast() {
     const { props, url } = usePage<SharedProps>();
     const [shown, setShown] = useState<{ text: string; undo: SharedProps['undo']; proof: string | null } | null>(null);
@@ -203,7 +278,7 @@ function Toast() {
         return () => clearTimeout(timer);
     }, [shown]);
     return (
-        <div role="status" className="pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-end">
+        <div role="status" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-end lg:bottom-6">
             {shown && (
                 <p className="flex items-center gap-2.5 rounded-xl border border-primary-soft-border bg-popover px-4 py-3 text-sm font-medium shadow-overlay">
                     <span aria-hidden className="size-2 shrink-0 rounded-full bg-primary" />
@@ -264,8 +339,21 @@ function usePulse() {
 
 export function Layout({ children }: { children: ReactNode }) {
     const [menu, setMenu] = useState(false);
-    const { user, demo } = usePage<SharedProps>().props;
+    const { url, props } = usePage<SharedProps>();
+    const { user, demo, workspace } = props;
     const unread = user!.unread;
+    const [box, setBox] = useState<'cari' | 'tugas' | null>(null);
+    const search = () => setBox('cari');
+    useEffect(() => {
+        const key = (e: KeyboardEvent) => {
+            if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k') return;
+            e.preventDefault();
+            // Tidak menutupi formulir yang sedang diisi.
+            if (!document.querySelector('dialog[open]')) search();
+        };
+        window.addEventListener('keydown', key);
+        return () => window.removeEventListener('keydown', key);
+    }, []);
     usePulse();
     return (
         <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
@@ -275,6 +363,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <aside className="sticky top-0 hidden h-dvh flex-col border-r border-sidebar-border bg-sidebar lg:flex">
                 <div className="px-6 pt-6 pb-2">
                     <Brand />
+                    <p className="mt-2 truncate text-xs text-caption-foreground">{workspace}</p>
                 </div>
                 <div className="min-h-0 flex-1">
                     <Sidebar />
@@ -294,21 +383,50 @@ export function Layout({ children }: { children: ReactNode }) {
                                 Data contoh
                             </Badge>
                         )}
-                        <LinkButton icon href="/cari" aria-label="Cari di semua proyek">
+                        <Button icon onClick={search} aria-label="Cari">
                             <Search />
-                        </LinkButton>
-                        <LinkButton icon href="/notifikasi" aria-label={unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'} className="relative">
-                            <Bell />
-                            {unread > 0 && <Count n={unread} label="belum dibaca" className="absolute -top-2 -right-2 bg-accent px-1.5 text-accent-foreground" />}
-                        </LinkButton>
+                        </Button>
+                        <Notifications unread={unread} />
                         <ThemeToggle />
                     </div>
                 </div>
-                <main id="isi" className="px-4 pt-4 pb-16 sm:px-6 lg:px-8 lg:pt-8">
+                <div className="hidden items-center gap-3 px-8 pt-5 lg:flex">
+                    <button type="button" aria-haspopup="dialog" onClick={search} className="flex w-full max-w-md items-center gap-3 rounded-lg border border-input bg-field px-3.5 py-2.5 text-sm text-caption-foreground transition-colors hover:bg-muted-hover hover:text-foreground">
+                        <Search aria-hidden className="size-[18px] shrink-0" />
+                        <span className="flex-1 text-left">Cari atau jalankan perintah</span>
+                        <kbd className="rounded-sm border border-border-control px-1.5 text-xs">Ctrl K</kbd>
+                    </button>
+                    <span className="ml-auto flex items-center gap-3">
+                        {demo && <Badge tone="warning">Data contoh</Badge>}
+                        <Notifications unread={unread} />
+                        <ThemeToggle />
+                        {user!.role === 'manajer' && (
+                            <Button variant="primary" onClick={() => setBox('tugas')}>
+                                <Plus aria-hidden /> Tugas baru
+                            </Button>
+                        )}
+                    </span>
+                </div>
+                <main id="isi" className="px-4 pt-4 pb-24 sm:px-6 lg:px-8 lg:pt-5 lg:pb-16">
                     {children}
                 </main>
             </div>
+            <nav aria-label="Menu bawah" className="fixed inset-x-3 bottom-3 z-40 flex justify-around rounded-2xl border border-sidebar-border bg-sidebar p-1.5 shadow-overlay lg:hidden">
+                {pagesFor(user!)
+                    .filter(([href]) => BOTTOM.includes(href))
+                    .map(([href, label, Icon]) => {
+                        const active = isActive(href, url.split('?')[0]);
+                        return (
+                            <Link key={href} href={href} aria-current={active ? 'page' : undefined} className={clsx('flex flex-1 flex-col items-center gap-1 rounded-xl border py-1.5 text-xs font-medium', active ? 'border-sidebar-accent-border bg-sidebar-accent text-sidebar-accent-foreground' : 'border-transparent text-sidebar-foreground')}>
+                                <Icon aria-hidden className="size-[18px]" />
+                                {label}
+                            </Link>
+                        );
+                    })}
+            </nav>
             {menu && <MobileMenu onClose={() => setMenu(false)} />}
+            {box === 'cari' && <CommandBox pages={[...pagesFor(user!), ['/notifikasi', 'Notifikasi', Bell]]} onNewTask={user!.role === 'manajer' ? () => setBox('tugas') : undefined} onTheme={() => setTheme(!document.documentElement.classList.contains('dark'))} onClose={() => setBox(null)} />}
+            {box === 'tugas' && <NewTask onClose={() => setBox(null)} />}
             <Toast />
         </div>
     );

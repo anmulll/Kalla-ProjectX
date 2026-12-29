@@ -1,18 +1,19 @@
 import { Link, useForm } from '@inertiajs/react';
 import clsx from 'clsx';
-import { CalendarClock, ChevronDown, ExternalLink, FileText, History, Link2, ListChecks, Users } from 'lucide-react';
+import { CalendarClock, ChevronDown, ChevronsDown, ChevronsUp, Clock, ExternalLink, FileText, History, Link2, ListChecks, MessageSquare, Users, type LucideIcon } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { fileIcon } from './files';
 import type { GithubActivity } from './github';
 import { date, dateTime, dayNumber, daysBetween, dueIn, fileSize, fromDayNumber, longDate, shortDate, time } from './format';
 import type { CurvePoint } from './curve';
-import type { Approval, CalendarEvent, Closing, Delay, Person, Project, ProjectBudget, Log, ProjectLog, Risk, Task } from './types';
+import type { Approval, CalendarEvent, Closing, DatedTask, Delay, Person, Priority, Project, ProjectBudget, Log, ProjectLog, Risk, Task } from './types';
 import { Avatar, Badge, Button, ConfirmButton, Empty, Field, FormActions, Modal } from './ui';
 
 export type Document = { id: number; name: string; kind: string; url: string; mime: string | null; size: number | null; adder: string; at: string };
 export type Feedback = { id: number; body: string; author: string; role: string; at: string; reply: string | null; handler: string | null; handledAt: string | null; open: boolean };
 export type Section = 'timeline' | 'tugas' | 'meeting' | 'tim' | 'anggaran' | 'risiko' | 'dokumen' | 'feedback' | 'riwayat';
 export type ProjectProps = {
+    hours: Record<number, number> | null;
     section: Section | null;
     /** Tiga isian repo hanya ada di ringkasan proyek, untuk orang ICT. github menyusul setelah halaman tampil. */
     repo?: string | null;
@@ -23,7 +24,7 @@ export type ProjectProps = {
     closing: Closing | null;
     /** Yang masih kurang sebelum proyek dalam persiapan bisa dimulai. */
     startProblem: string | null;
-    tasks: Task[];
+    tasks: DatedTask[];
     documents: Document[];
     feedback: Feedback[];
     meetings: CalendarEvent[];
@@ -113,6 +114,29 @@ export function TaskLink({ task }: { task: Task }) {
         <Link href={taskUrl(task)} className="font-medium underline-offset-4 hover:text-primary-text hover:underline">
             {task.title}
         </Link>
+    );
+}
+
+export const priorities: Record<Priority, string> = { tinggi: 'Tinggi', normal: 'Normal', rendah: 'Rendah' };
+
+/** Tanda kecil di kartu tugas: prioritas selain normal, checklist, catatan, dan perkiraan jam. */
+export function TaskMarks({ task: t, className }: { task: Task; className?: string }) {
+    const marks: [LucideIcon, string, string, string?][] = [];
+    if (t.priority !== 'normal') marks.push([t.priority === 'tinggi' ? ChevronsUp : ChevronsDown, priorities[t.priority], `Prioritas ${t.priority}`, t.priority === 'tinggi' ? 'font-semibold text-destructive-text' : undefined]);
+    if (t.items) marks.push([ListChecks, `${t.itemsDone}/${t.items}`, `${t.itemsDone} dari ${t.items} langkah selesai`]);
+    if (t.notes) marks.push([MessageSquare, String(t.notes), `${t.notes} catatan`]);
+    if (t.hours) marks.push([Clock, `${t.hours} jam`, `Perkiraan ${t.hours} jam`]);
+    if (!marks.length) return null;
+    return (
+        <p className={clsx('flex flex-wrap gap-x-3 gap-y-1 text-xs text-caption-foreground tabular-nums', className)}>
+            {marks.map(([Icon, text, name, tone]) => (
+                <span key={name} title={name} className={clsx('inline-flex items-center gap-1 whitespace-nowrap', tone)}>
+                    <Icon aria-hidden className="size-3.5" />
+                    <span aria-hidden>{text}</span>
+                    <span className="sr-only">{name}</span>
+                </span>
+            ))}
+        </p>
     );
 }
 

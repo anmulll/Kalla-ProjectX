@@ -16,14 +16,26 @@ use Illuminate\Support\Facades\Cache;
 /** Kabar karena waktu berlalu, bukan karena tindakan seseorang. Dibuat saat orangnya membuka aplikasi. */
 class Reminders
 {
+    /** Peringatan yang boleh dimatikan sendiri di halaman Pengaturan. */
+    public const ALERTS = ['rangkuman', 'tenggat', 'beban'];
+
     public static function run(User $user): void
     {
         // Setiap halaman disegarkan tiap 15 detik, jadi cukup diperiksa sekali per menit.
         if (! Cache::add("tenggat:$user->id", true, 60)) {
             return;
         }
-        self::deadlines($user);
+        $on = fn (string $alert) => ! in_array($alert, $user->muted_alerts ?? [], true);
+        if ($on('tenggat')) {
+            self::deadlines($user);
+        }
         self::quietTasks($user);
+        if ($on('rangkuman')) {
+            self::weekAhead($user);
+        }
+        if ($on('beban')) {
+            self::overload($user);
+        }
         if ($user->role === Role::KepalaIct) {
             self::waitingApprovals($user);
             self::blockedTasks($user);
@@ -57,6 +69,45 @@ class Reminders
         $sent()->whereNull('read_at')->where(fn ($q) => $q->whereNotIn('url', $tasks->map->url())->orWhereIn('url', $due->map->url()))->update(['read_at' => now()]);
         Notice::insert($due->map(fn (Task $t) => self::row($user, $t->project, 'tugas', "Beri kabar: $t->title",
             "{$t->project->name}, belum ada kabar {$t->quietDays()} hari. Tulis catatan singkat tentang kemajuannya.", $t->url()))->values()->all());
+    }
+
+    /** Rangkuman tugas sendiri, setiap Senin. */
+    private static function weekAhead(User $user): void
+    {
+        if (! today()->isMonday() || Notice::where('user_id', $user->id)->where('title', 'like', 'Rangkuman minggu ini: %')->where('created_at', '>=', today())->exists()) {
+            return;
+        }
+        $tasks = Task::open()->where('assignee_id', $user->id)->where('due_date', '<=', today()->endOfWeek())->with('project')->orderBy('due_date')->get();
+        if ($tasks->isEmpty()) {
+            return;
+        }
+        $late = $tasks->filter(fn (Task $t) => $t->due_date->lt(today()))->count();
+        Notice::insert([['project_id' => null] + self::row($user, $tasks[0]->project, 'tenggat', "Rangkuman minggu ini: {$tasks->count()} tugas perlu selesai",
+            ($late ? "$late sudah lewat tenggat. " : '').'Yang pertama: '.$tasks[0]->title, '/tugas')]);
+    }
+
+    /** Orang yang jam tugasnya melebihi jam kerjanya dalam lima hari kerja ke depan. Ke manajer proyeknya dan Kepala ICT, sekali seminggu per orang. */
+    private static function overload(User $user): void
+    {
+        if (! in_array($user->role, [Role::KepalaIct, Role::Manajer], true)) {
+            return;
+        }
+        $mine = fn ($q) => $user->role === Role::KepalaIct ? $q : $q->where('manager_id', $user->id);
+        $people = User::active()->whereHas('tasks', fn ($q) => $q->open()->whereNotNull('hours')->whereHas('project', $mine))->get();
+        if ($people->isEmpty()) {
+            return;
+        }
+        $sent = Notice::where('user_id', $user->id)->where('title', 'like', 'Beban melebihi jam kerja: %')->where('created_at', '>', now()->subDays(7))->pluck('title');
+        $rows = [];
+        foreach (Workload::hours($people, Workload::days(5)) as $id => $hours) {
+            $person = $people->find($id);
+            $title = "Beban melebihi jam kerja: $person->name";
+            if (array_sum($hours) > $person->weekly_hours && ! $sent->contains($title)) {
+                $rows[] = ['user_id' => $user->id, 'project_id' => null, 'kind' => 'tugas', 'title' => $title,
+                    'body' => round(array_sum($hours))." jam tugas untuk $person->weekly_hours jam kerja dalam lima hari kerja ke depan", 'url' => '/tim', 'created_at' => now(), 'updated_at' => now()];
+            }
+        }
+        Notice::insert($rows);
     }
 
     /** Pengajuan yang belum diputuskan, diingatkan setiap beberapa hari. */

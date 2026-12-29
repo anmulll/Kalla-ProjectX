@@ -17,6 +17,12 @@ class TaskPolicy
                 || ($task->assignee_id === $user->id && $task->project->members->contains($user)));
     }
 
+    /** Checklist tugas yang sudah selesai menjadi catatan dan tidak diubah lagi. */
+    public function editItems(User $user, Task $task): bool
+    {
+        return $task->status !== TaskStatus::Selesai && ($user->can('manage', $task->project) || $this->updateStatus($user, $task));
+    }
+
     /** Manajer menerima hasil tugas yang sudah selesai. */
     public function check(User $user, Task $task): bool
     {

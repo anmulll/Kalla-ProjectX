@@ -1,21 +1,24 @@
 import { useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { dayNumber, fromDayNumber, shortDate } from './format';
-import type { Member, Project, Task, TaskChoice } from './types';
+import { priorities } from './project-parts';
+import type { Member, Priority, Project, Task, TaskChoice } from './types';
 import { Button, CheckList, Field, FormActions, Modal } from './ui';
 
 /** Nilai pilihan "Tahap baru". Lebih panjang dari batas 60 huruf, jadi tidak bisa sama dengan nama tahap. */
 const NEW = 'baru'.repeat(16);
 
 /** others: tugas lain di proyek ini yang bisa ditunggu. from: keputusan meeting yang dijadikan tugas. Deskripsi hanya dikirim dari halaman tugas, karena daftar tugas tidak memuatnya. */
-export function TaskModal({ project, members, phases, others, task, from, onClose }: { project: Pick<Project, 'id' | 'start' | 'end'>; members: Member[]; phases: string[]; others: TaskChoice[]; task?: Task & { description?: string | null }; from?: { eventId: number; decision: string }; onClose: () => void }) {
+export function TaskModal({ project, members, phases, others, task, from, head, onClose }: { head?: ReactNode; project: Pick<Project, 'id' | 'start' | 'end'>; members: Member[]; phases: string[]; others: TaskChoice[]; task?: Task & { description?: string | null }; from?: { eventId: number; decision: string }; onClose: () => void }) {
     const writesDescription = !task || task.description !== undefined;
-    const form = useForm<{ phase: string; title: string; assignee_id: string; start_date: string; due_date: string; depends_on: number[]; description?: string; event_id?: number; decision?: string }>({
+    const form = useForm<{ phase: string; title: string; assignee_id: string; start_date: string; due_date: string; hours: string; priority: Priority; depends_on: number[]; description?: string; event_id?: number; decision?: string }>({
         phase: task?.phase ?? '',
         title: task?.title ?? from?.decision ?? '',
         assignee_id: String(task?.assigneeId ?? ''),
         start_date: task?.start ?? '',
         due_date: task?.due ?? '',
+        hours: String(task?.hours ?? ''),
+        priority: task?.priority ?? 'normal',
         depends_on: task?.dependsOn ?? [],
         ...(from && { event_id: from.eventId, decision: from.decision }),
         ...(writesDescription && { description: task?.description ?? '' }),
@@ -40,6 +43,7 @@ export function TaskModal({ project, members, phases, others, task, from, onClos
                     else form.post(url, options);
                 }}
             >
+                {head}
                 <Field label="Judul tugas" error={errors.title}>
                     {(p) => <input {...p} required maxLength={255} value={data.title} onChange={(e) => setData('title', e.target.value)} />}
                 </Field>
@@ -94,6 +98,20 @@ export function TaskModal({ project, members, phases, others, task, from, onClos
                     </Field>
                     <Field label="Tenggat" error={errors.due_date} hint={finished ? 'Tetap, karena tugasnya sudah selesai.' : undefined}>
                         {(p) => <input {...p} type="date" required disabled={finished} min={data.start_date || project.start} max={project.end} value={data.due_date} onChange={(e) => setData('due_date', e.target.value)} />}
+                    </Field>
+                    <Field label="Perkiraan jam kerja (opsional)" error={errors.hours} hint="Dibagi rata ke hari kerjanya, untuk menghitung beban tim.">
+                        {(p) => <input {...p} type="number" inputMode="numeric" min={1} max={2000} value={data.hours} onChange={(e) => setData('hours', e.target.value)} />}
+                    </Field>
+                    <Field label="Prioritas" error={errors.priority}>
+                        {(p) => (
+                            <select {...p} value={data.priority} onChange={(e) => setData('priority', e.target.value as Priority)}>
+                                {Object.entries(priorities).map(([id, label]) => (
+                                    <option key={id} value={id}>
+                                        {label}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
                     </Field>
                 </div>
                 {choices.length > 0 && (

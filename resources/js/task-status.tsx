@@ -6,9 +6,9 @@ import type { Task, TaskStatus } from './types';
 import { Badge, badgeTones, Button, Field, FormActions, Modal, taskStates } from './ui';
 
 /** Tugas yang masih menunggu tugas lain belum bisa dimulai atau diselesaikan. */
-const waits = (task: Task, status: TaskStatus) => task.waitingFor.length > 0 && status !== task.status && (status === 'berjalan' || status === 'selesai');
+export const waits = (task: Task, status: TaskStatus) => task.waitingFor.length > 0 && status !== task.status && (status === 'berjalan' || status === 'selesai');
 
-const NEXT: Partial<Record<TaskStatus, [TaskStatus, string]>> = { belum: ['berjalan', 'Mulai'], berjalan: ['selesai', 'Selesaikan'], terhambat: ['berjalan', 'Lanjutkan'] };
+export const NEXT: Partial<Record<TaskStatus, [TaskStatus, string]>> = { belum: ['berjalan', 'Mulai'], berjalan: ['selesai', 'Selesaikan'], terhambat: ['berjalan', 'Lanjutkan'] };
 
 /** Status yang bisa diubah di tempat. "Terhambat" meminta alasan lebih dulu. quick: ditambah satu tombol untuk langkah berikutnya. */
 export function TaskStatusControl({ task, quick }: { task: Task; quick?: boolean }) {
@@ -78,7 +78,7 @@ export function TaskStatusPicker({ task }: { task: Task }) {
 }
 
 /** after: pesan kesalahan dan dialog, ditaruh setelah kendalinya. */
-function useStatusChange(task: Task) {
+export function useStatusChange(task: Task) {
     const [asking, setAsking] = useState<'blocked' | 'back' | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();

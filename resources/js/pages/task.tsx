@@ -1,11 +1,11 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
 import { ArrowLeft, CheckCircle2, FileText, FileUp, History, Pencil, Plus, Trash2, Unlink, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { DocumentModal } from '../document-modal';
 import { DOCUMENTS, FileDrop, fileIcon } from '../files';
 import { date, dateTime, daysBetween, dueIn, fileSize, shortDate } from '../format';
-import { DocumentItem, GRID, isLate, meetingUrl, NavPill, RIGHT, sectionUrl, taskUrl, WIDE, WIDE_RIGHT, type Document } from '../project-parts';
+import { DocumentItem, GRID, isLate, meetingUrl, NavPill, priorities, RIGHT, sectionUrl, taskUrl, WIDE, WIDE_RIGHT, type Document } from '../project-parts';
 import { TaskModal } from '../task-modal';
 import { CheckButtons, TaskStatusPicker } from '../task-status';
 import type { Delay, Member, SharedProps, Task, TaskChoice, TaskStatus } from '../types';
@@ -13,11 +13,14 @@ import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, Figure, PageH
 
 type Evidence = { id: number; name: string; mime: string; size: number; note: string | null; user: string; at: string; canDelete: boolean };
 type Log = { id: number; type: 'status' | 'catatan' | 'bukti' | 'hapus' | 'ubah' | 'kembali' | 'terima'; status: TaskStatus | null; body: string | null; user: string; at: string };
+type Item = { id: number; text: string; done: boolean };
 type FullTask = Task & { description: string | null; meeting: { id: number; title: string } | null };
 type Linked = { id: number; title: string; done: boolean };
 type Props = {
     task: FullTask;
     project: { id: number; name: string; unit: string; manager: string; start: string; end: string; team: Member[] };
+    items: Item[];
+    canEditItems: boolean;
     files: Evidence[];
     logs: Log[];
     documents: Document[];
@@ -34,7 +37,7 @@ type Props = {
 };
 
 /** Satu tugas: /tugas/7. Grid dan urutannya sama dengan halaman proyek. */
-export default function TaskPage({ task, project, files, logs, documents, available, kinds, phaseTasks, phases, before, after, forecast, others, canManage }: Props) {
+export default function TaskPage({ task, project, items, canEditItems, files, logs, documents, available, kinds, phaseTasks, phases, before, after, forecast, others, canManage }: Props) {
     const { today } = usePage<SharedProps>().props;
     const [modal, setModal] = useState<'edit' | 'document' | null>(null);
     const close = () => setModal(null);
@@ -77,6 +80,7 @@ export default function TaskPage({ task, project, files, logs, documents, availa
                 <EvidenceCard url={url} files={files} canUpload={task.canUpdate} />
                 <TimeCard task={task} today={today} delay={forecast} />
                 <AssigneeCard task={task} project={project} />
+                <ChecklistCard url={url} items={items} canEdit={canEditItems} />
                 <DetailCard task={task} project={project} before={before} after={after} />
                 <Card
                     title="Dokumen terkait"
@@ -145,6 +149,55 @@ function StatusCard({ task, hasEvidence }: { task: FullTask; hasEvidence: boolea
     );
 }
 
+/** Langkah kecil di dalam tugas. Tidak mengubah status tugasnya. */
+function ChecklistCard({ url, items, canEdit }: { url: string; items: Item[]; canEdit: boolean }) {
+    const form = useForm({ text: '' });
+    const done = items.filter((i) => i.done).length;
+    if (!items.length && !canEdit) return null;
+    return (
+        <Card title="Checklist" note={items.length > 0 && `${done} dari ${items.length} langkah selesai`} className={WIDE}>
+            {items.length > 0 && (
+                <>
+                    <Progress value={Math.round((done / items.length) * 100)} label="Langkah selesai" className="mb-3" />
+                    <ul>
+                        {items.map((i) => (
+                            <li key={i.id} className="flex items-center gap-2 border-t border-border-faint first:border-t-0">
+                                <label className={clsx('flex min-w-0 flex-1 items-center gap-2.5 py-2.5', canEdit && 'cursor-pointer')}>
+                                    <input type="checkbox" className="checkbox" disabled={!canEdit} checked={i.done} onChange={(e) => router.patch(`${url}/ceklis/${i.id}`, { done: e.target.checked }, { preserveScroll: true })} />
+                                    <span className={clsx('min-w-0 break-words', i.done && 'text-caption-foreground line-through')}>{i.text}</span>
+                                </label>
+                                {canEdit && (
+                                    <Button variant="ghost" icon aria-label={`Hapus langkah ${i.text}`} onClick={() => router.delete(`${url}/ceklis/${i.id}`, { preserveScroll: true })}>
+                                        <X />
+                                    </Button>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
+            {canEdit && (
+                <form
+                    className="mt-3 flex items-start gap-2"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        form.post(`${url}/ceklis`, { preserveScroll: true, onSuccess: () => form.reset() });
+                    }}
+                >
+                    <div className="min-w-0 flex-1">
+                        <Field label="Langkah baru" error={form.errors.text}>
+                            {(p) => <input {...p} required maxLength={255} value={form.data.text} onChange={(e) => form.setData('text', e.target.value)} />}
+                        </Field>
+                    </div>
+                    <Button type="submit" disabled={form.processing} className="mt-5.5 min-h-10.5!">
+                        <Plus /> Tambah
+                    </Button>
+                </form>
+            )}
+        </Card>
+    );
+}
+
 function TimeCard({ task, today, delay }: { task: Task; today: string; delay: Delay | null }) {
     const done = task.status === 'selesai';
     const late = isLate(task, today);
@@ -209,6 +262,8 @@ function DetailCard({ task, project, before, after }: { task: FullTask; project:
         ['Unit pengguna', project.unit],
         ['Tahap', task.phase],
         ['Manajer proyek', project.manager],
+        ['Prioritas', priorities[task.priority]],
+        ['Perkiraan', task.hours ? `${task.hours} jam kerja` : 'Belum diperkirakan'],
     ];
     if (before.length) rows.push(['Menunggu', links(before)]);
     if (after.length) rows.push(['Ditunggu oleh', links(after)]);

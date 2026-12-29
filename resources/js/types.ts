@@ -3,6 +3,9 @@ export type Account = { email: string; name: string; role: string; unit: string 
 export type SharedProps = {
     demo: boolean;
     today: string;
+    workspace: string;
+    weekStart: number;
+    running: Running[];
     /** Berubah setiap kali ada data yang disimpan. Lihat usePulse di layout. */
     pulse: string | null;
     message: string | null;
@@ -36,9 +39,12 @@ export type Step = { title: string; phase: string; due: string; state: StepState
 
 export type Condition = 'terlambat' | 'berisiko' | 'sesuai';
 
+export type Running = { id: number; name: string; color: number; tasks: number; done: number; late: number; end: string };
+
 export type Project = {
     id: number;
     name: string;
+    color: number;
     unit: string;
     sector: string;
     manager: string;
@@ -67,6 +73,14 @@ export type Project = {
 };
 
 export type Unit = { id: number; name: string };
+
+export type Priority = 'tinggi' | 'normal' | 'rendah';
+/** load: jam per tanggal. from dan to: batas tanggal proyeknya. */
+/** from dan to: batas menggeser jadwalnya. */
+export type DatedTask = Task & { from: string; to: string };
+export type LoadTask = DatedTask & { load: Record<string, number> };
+/** Beban satu orang. booked: jam per hari kerja, sejajar dengan days. hidden: tugas di proyek yang tidak boleh dilihat. */
+export type Load = { id: number; name: string; role: string; weekly: number; booked: number[]; open: number; hidden: number; unestimated: number; tasks: LoadTask[] };
 
 export type TaskStatus = 'belum' | 'berjalan' | 'terhambat' | 'selesai';
 
@@ -99,6 +113,15 @@ export type Task = {
     waitingFor: string[];
     /** Alasan manajer mengembalikan tugas ini, sampai selesai lagi. */
     returned: string | null;
+    /** Perkiraan jam kerja seluruh tugas, null bila belum diperkirakan. */
+    hours: number | null;
+    priority: Priority;
+    /** Jumlah checklist, yang sudah dicentang, dan catatan. null bila halamannya tidak memuatnya. */
+    items: number | null;
+    itemsDone: number | null;
+    notes: number | null;
+    /** Jadwalnya boleh digeser pengguna ini. */
+    canSchedule: boolean;
     canUpdate: boolean;
     /** Hasilnya sudah diterima manajer. */
     checked: boolean;

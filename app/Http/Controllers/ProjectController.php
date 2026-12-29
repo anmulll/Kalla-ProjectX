@@ -20,6 +20,7 @@ use App\Support\Curve;
 use App\Support\Forecast;
 use App\Support\Github;
 use App\Support\Present;
+use App\Support\Workload;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -52,6 +53,9 @@ class ProjectController extends Controller
                 'meeting' => $meetings->get($p->id)?->starts_at->format('Y-m-d H:i'),
                 'waiting' => $p->waiting_count,
                 'openFeedback' => $p->open_feedback_count,
+                // Linimasa kecil di kartu.
+                'bars' => $p->tasks->sortBy('start_date')->values()->map(fn (Task $t) => ['start' => $t->start_date->toDateString(), 'due' => $t->due_date->toDateString(), 'state' => $t->step()]),
+                'canAddTask' => $user->can('manage', $p),
             ]),
             'managers' => self::managersOf($user),
             'units' => self::units(),
@@ -73,10 +77,11 @@ class ProjectController extends Controller
 
         $answers = $user->can('answerFeedback', $project);
 
-        $tasks = $project->tasks->load(['assignee', 'dependencies'])->loadMax(Task::news(), 'created_at')->each(fn (Task $t) => $t->setRelation('project', $project));
+        $tasks = $project->tasks->load(['assignee', 'dependencies'])->loadCount(Task::cardCounts())->loadMax(Task::news(), 'created_at')->each(fn (Task $t) => $t->setRelation('project', $project));
 
         $logs = $project->logs()->with('user')->latest()->latest('id');
         $logCount = (clone $logs)->count();
+        $week = Workload::days(5);
 
         return Inertia::render($section ? 'project-section' : 'project', [
             'section' => $section,
@@ -84,7 +89,10 @@ class ProjectController extends Controller
                 'initialEnd' => $project->initial_end_date->toDateString()],
             'startProblem' => $project->status === ProjectStatus::Persiapan ? $project->startingProblem() : null,
             'closing' => $user->can('run', $project) ? $project->closing() : null,
-            'tasks' => $tasks->map(fn (Task $t) => Present::task($t, $user)),
+            'tasks' => $tasks->map(fn (Task $t) => Present::task($t, $user) + ['from' => $project->start_date->toDateString(), 'to' => $project->end_date->toDateString()]),
+            // Jam tiap orang di proyek ini, lima hari kerja ke depan. Wakil unit tidak melihatnya.
+            'hours' => $section === null && $user->role !== Role::Pengguna ? (object) $tasks->groupBy('assignee_id')
+                ->map(fn ($own) => round($own->sum(fn (Task $t) => array_sum(Workload::spread($t, $week))), 1))->all() : null,
             'documents' => $project->documents->sortByDesc('id')->values()->map(Present::document(...)),
             'feedback' => $project->feedback->sortByDesc('id')->values()->map(fn ($f) => [
                 'id' => $f->id, 'body' => $f->body, 'author' => $f->author->name,

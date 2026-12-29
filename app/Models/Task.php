@@ -19,6 +19,8 @@ class Task extends Model
     /** Jumlah tugas aktif dalam seminggu yang dianggap kelebihan beban. */
     public const OVERLOAD = 5;
 
+    public const PRIORITIES = ['tinggi' => 'Tinggi', 'normal' => 'Normal', 'rendah' => 'Rendah'];
+
     public const MESSAGES = [
         'start_date.after_or_equal' => 'Tanggal mulai tidak boleh sebelum proyek dimulai.',
         'due_date.before_or_equal' => 'Tenggat melewati tenggat proyek. Ajukan perubahan jadwal lebih dulu.',
@@ -51,6 +53,8 @@ class Task extends Model
             'assignee_id' => ['required', $project->memberRule()],
             'start_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$project->start_date->toDateString()],
             'due_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date', 'before_or_equal:'.$project->end_date->toDateString()],
+            'hours' => 'nullable|integer|between:1,2000',
+            'priority' => ['sometimes', 'required', Rule::in(array_keys(self::PRIORITIES))],
         ];
     }
 
@@ -91,6 +95,18 @@ class Task extends Model
     public function logs(): HasMany
     {
         return $this->hasMany(TaskLog::class);
+    }
+
+    /** Checklist. */
+    public function items(): HasMany
+    {
+        return $this->hasMany(TaskItem::class);
+    }
+
+    /** Jumlah checklist dan catatan yang tampil di kartu tugas. Dipakai lewat withCount atau loadCount. */
+    public static function cardCounts(): array
+    {
+        return ['items', 'items as items_done' => fn (Builder $q) => $q->where('done', true), 'logs as notes_count' => fn (Builder $q) => $q->where('type', 'catatan')];
     }
 
     public function documents(): BelongsToMany

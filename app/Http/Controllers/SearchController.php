@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\Present;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -21,12 +22,15 @@ class SearchController extends Controller
     /** Hasil yang ditampilkan per bagian. */
     private const SHOWN = 10;
 
-    public function __invoke(Request $request): Response
+    /** JSON untuk kotak perintah (Ctrl+K), halaman untuk yang lain. */
+    public function __invoke(Request $request): Response|JsonResponse
     {
         $q = is_string($request->query('q')) ? Str::limit(trim($request->query('q')), 100, '') : '';
         $words = array_slice(preg_split('/\s+/u', $q, -1, PREG_SPLIT_NO_EMPTY), 0, 6);
 
-        return Inertia::render('search', ['q' => $q, 'groups' => mb_strlen($q) < 2 ? null : $this->find($words, $request->user())]);
+        $groups = mb_strlen($q) < 2 ? null : $this->find($words, $request->user());
+
+        return $request->wantsJson() ? response()->json(['groups' => $groups]) : Inertia::render('search', ['q' => $q, 'groups' => $groups]);
     }
 
     /** @return list<array{id: string, label: string, total: int, items: mixed}> */

@@ -1,53 +1,83 @@
 import { Head, Link, usePage, useRemember } from '@inertiajs/react';
 import clsx from 'clsx';
-import { CheckCircle2, ChevronDown, ListChecks, Search, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Columns3, List, ListChecks, Search, Table2, TriangleAlert } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Columns, type Column } from '../facets';
 import { dayNumber, daysBetween, dueIn, fromDayNumber, longDate, shortDate, shortMonth, weekEnd } from '../format';
 import { heldBy } from '../flow';
-import { isLate, TaskLink, TaskNote } from '../project-parts';
+import { NewTaskButton } from '../new-task';
+import { isLate, TaskLink, TaskMarks, TaskNote } from '../project-parts';
+import { TaskBoard } from '../task-board';
 import { CheckButtons, TaskStatusControl } from '../task-status';
+import { TaskTable } from '../task-table';
 import type { Person, SharedProps, Task } from '../types';
-import { Avatar, Badge, Card, Empty, PageHeader, Pill, taskStates } from '../ui';
+import { Avatar, Badge, buttonClass, Card, Empty, PageHeader, Pill, taskStates } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 type Worker = Person & { unit: string | null; sector: string | null; active: number; hidden: number; tasks: Task[] };
 /** at: tanggal selesainya. */
 type Finished = Task & { at: string };
 /** proof: jumlah buktinya. */
-type Unchecked = Finished & { proof: number };
+export type Unchecked = Finished & { proof: number };
 
 /** Tim sekecil ini langsung terbuka semua. */
 const SMALL_TEAM = 4;
 
-export default function Tasks({ people: all, finished, unchecked, overload }: { people: Worker[]; finished: Finished[]; unchecked: Unchecked[]; overload: number }) {
+const VIEWS = [
+    ['papan', 'Papan', Columns3],
+    ['daftar', 'Daftar', List],
+    ['tabel', 'Tabel', Table2],
+] as const;
+
+export default function Tasks({ people: all, finished, unchecked, done, overload }: { people: Worker[]; finished: Finished[]; unchecked: Unchecked[]; done: Finished[]; overload: number }) {
     const { user, today } = usePage<SharedProps>().props;
     const me = all.find((p) => p.id === user!.id);
     const team = all.filter((p) => p !== me);
     const works = !!me || finished.length > 0 || user!.role === 'anggota' || user!.role === 'manajer';
     const mine = me?.tasks ?? [];
     const late = mine.filter((t) => isLate(t, today)).length;
+    // Tautan ke satu orang (/tugas#orang-5) hanya ada di tampilan daftar.
+    const [view, setView] = useState(() => (window.location.hash ? 'daftar' : (localStorage.getItem('tampilan-tugas') ?? 'papan')));
+    const pick = (id: string) => {
+        localStorage.setItem('tampilan-tugas', id);
+        setView(id);
+    };
+    const switcher = (
+        <div role="group" aria-label="Tampilan tugas" className="flex gap-1">
+            {VIEWS.map(([id, label, Icon]) => (
+                <button key={id} type="button" aria-pressed={view === id} className={buttonClass({ variant: view === id ? 'outline' : 'ghost' })} onClick={() => pick(id)}>
+                    <Icon aria-hidden /> {label}
+                </button>
+            ))}
+        </div>
+    );
     const problems = team.length > 0 && <Problems tasks={team.flatMap((p) => p.tasks)} all={all.flatMap((p) => p.tasks)} today={today} />;
 
     return (
         <>
             <Head title="Tugas" />
-            <PageHeader title="Tugas">{works ? (mine.length ? `${mine.length} tugas Anda belum selesai${late ? `, ${late} lewat tenggat` : ''}` : 'Tidak ada tugas Anda yang belum selesai') : `${team.length} orang memegang tugas yang belum selesai`}</PageHeader>
-            <div className="space-y-4">
-                {/* Anggota mulai dari tugasnya sendiri, yang lain dari masalah di tim. */}
-                {user!.role !== 'anggota' && problems}
-                {works && <MyTasks id={user!.id} tasks={mine} finished={finished} active={me?.active ?? 0} overload={overload} today={today} />}
-                {user!.role === 'anggota' && problems}
-                {unchecked.length > 0 && <UncheckedTasks tasks={unchecked} />}
-                <DueCard tasks={all.flatMap((p) => p.tasks)} names={team.length > 0} today={today} />
-                {(team.length > 0 || !works) && <Team people={team} overload={overload} today={today} />}
-            </div>
+            <PageHeader title="Tugas" actions={<>{switcher}{/* Di layar lebar tombol ini sudah ada di bilah atas. */}{user!.role === 'manajer' && <span className="lg:hidden"><NewTaskButton /></span>}</>}>{works ? (mine.length ? `${mine.length} tugas Anda belum selesai${late ? `, ${late} lewat tenggat` : ''}` : 'Tidak ada tugas Anda yang belum selesai') : `${team.length} orang memegang tugas yang belum selesai`}</PageHeader>
+            {view === 'papan' ? (
+                <TaskBoard tasks={all.flatMap((p) => p.tasks)} done={done} />
+            ) : view === 'tabel' ? (
+                <TaskTable tasks={[...all.flatMap((p) => p.tasks), ...done]} />
+            ) : (
+                <div className="space-y-4">
+                    {/* Anggota mulai dari tugasnya sendiri, yang lain dari masalah di tim. */}
+                    {user!.role !== 'anggota' && problems}
+                    {works && <MyTasks id={user!.id} tasks={mine} finished={finished} active={me?.active ?? 0} overload={overload} today={today} />}
+                    {user!.role === 'anggota' && problems}
+                    {unchecked.length > 0 && <UncheckedTasks tasks={unchecked} />}
+                    <DueCard tasks={all.flatMap((p) => p.tasks)} names={team.length > 0} today={today} />
+                    {(team.length > 0 || !works) && <Team people={team} overload={overload} today={today} />}
+                </div>
+            )}
         </>
     );
 }
 
 /** Tugas tim yang lewat tenggat, terhambat, atau telat dimulai, beserta penyebab dan akibatnya. Yang menahan paling banyak tugas lebih dulu. */
-function Problems({ tasks, all, today }: { tasks: Task[]; all: Task[]; today: string }) {
+export function Problems({ tasks, all, today }: { tasks: Task[]; all: Task[]; today: string }) {
     const list = tasks
         .filter((t) => isLate(t, today) || t.status === 'terhambat' || t.startOverdue)
         .map((task) => ({ task, held: heldBy(all, task.id).length }))
@@ -128,7 +158,7 @@ function DueCard({ tasks, names, today }: { tasks: Task[]; names: boolean; today
     );
 }
 
-function MyTasks({ id, tasks, finished, active, overload, today }: { id: number; tasks: Task[]; finished: Finished[]; active: number; overload: number; today: string }) {
+export function MyTasks({ id, tasks, finished, active, overload, today }: { id: number; tasks: Task[]; finished: Finished[]; active: number; overload: number; today: string }) {
     const sunday = weekEnd(today);
     // Setiap tugas masuk satu kelompok saja, yang pertama cocok.
     const groupOf = (t: Task) => (isLate(t, today) ? 'late' : t.status === 'belum' && t.waitingFor.length ? 'waiting' : t.status !== 'belum' || t.start <= sunday ? 'week' : 'next');
@@ -171,7 +201,7 @@ function MyTasks({ id, tasks, finished, active, overload, today }: { id: number;
 }
 
 /** Hasil tim yang menunggu keputusan manajer. Proyek baru bisa diserahterimakan setelah daftar ini kosong. */
-function UncheckedTasks({ tasks }: { tasks: Unchecked[] }) {
+export function UncheckedTasks({ tasks }: { tasks: Unchecked[] }) {
     return (
         <Card title="Belum diperiksa" note={`${tasks.length} tugas selesai menunggu Anda`} flush>
             <ul>
@@ -202,7 +232,7 @@ function UncheckedTasks({ tasks }: { tasks: Unchecked[] }) {
 
 function Group({ label, count, danger, children }: { label: string; count: number; danger?: boolean; children: ReactNode }) {
     return (
-        <section aria-label={label}>
+        <section aria-label={label} className="@container">
             <h3 className={clsx('flex items-baseline gap-2 border-t border-border-faint bg-secondary px-5 py-2 text-xs font-semibold sm:px-6', danger ? 'text-destructive-text' : 'text-secondary-foreground')}>
                 {label} <span className="font-medium tabular-nums">{count}</span>
             </h3>
@@ -214,15 +244,16 @@ function Group({ label, count, danger, children }: { label: string; count: numbe
 function TaskRow({ task, today, doneAt, quick }: { task: Task; today: string; doneAt?: string; quick?: boolean }) {
     const late = isLate(task, today);
     return (
-        <li className={clsx('grid gap-x-5 gap-y-2 border-t border-border-faint px-5 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-6', quick ? 'xl:grid-cols-[minmax(0,1fr)_9rem_16.5rem]' : 'xl:grid-cols-[minmax(0,1fr)_9rem_9.5rem]')}>
+        <li className={clsx('grid gap-x-5 gap-y-2 border-t border-border-faint px-5 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-6', quick ? '@2xl:grid-cols-[minmax(0,1fr)_9rem_16.5rem]' : '@2xl:grid-cols-[minmax(0,1fr)_9rem_9.5rem]')}>
             <div className="min-w-0">
                 <TaskLink task={task} />
                 <Link href={`/proyek/${task.projectId}`} className="block w-fit text-xs text-primary-text underline-offset-4 hover:underline">
                     {task.project}
                 </Link>
                 <TaskNote task={task} />
+                <TaskMarks task={task} className="mt-1" />
             </div>
-            <p className={clsx('text-xs tabular-nums sm:text-right xl:text-left', late ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>
+            <p className={clsx('text-xs tabular-nums sm:text-right @2xl:text-left', late ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>
                 {doneAt ? (
                     `Selesai ${shortDate(doneAt)}`
                 ) : (
@@ -235,7 +266,7 @@ function TaskRow({ task, today, doneAt, quick }: { task: Task; today: string; do
                     </>
                 )}
             </p>
-            <div className="sm:col-span-2 xl:col-span-1">
+            <div className="sm:col-span-2 @2xl:col-span-1">
                 <TaskStatusControl task={task} quick={quick} />
             </div>
         </li>
@@ -382,7 +413,7 @@ function PersonRow({ person: p, first, overload, today, open, onToggle }: { pers
                 )}
             </h3>
             {list.length > 0 && (
-                <ul className="sm:pl-11">
+                <ul className="@container sm:pl-11">
                     {list.map((t) => (
                         <TaskRow key={t.id} task={t} today={today} />
                     ))}

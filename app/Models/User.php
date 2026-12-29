@@ -25,7 +25,7 @@ class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'role' => Role::class, 'manages_accounts' => 'boolean', 'must_change_password' => 'boolean', 'disabled_at' => 'datetime'];
+        return ['password' => 'hashed', 'role' => Role::class, 'manages_accounts' => 'boolean', 'must_change_password' => 'boolean', 'disabled_at' => 'datetime', 'muted_alerts' => 'array'];
     }
 
     public function unit(): BelongsTo

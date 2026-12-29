@@ -28,7 +28,7 @@ export type Bar = {
 };
 
 /** Garis tepi dan dasar batang. */
-const barTones: Record<Tone, string> = {
+export const barTones: Record<Tone, string> = {
     neutral: 'border-caption-foreground/60 bg-muted',
     success: 'border-primary-soft-border bg-primary-soft',
     info: 'border-info/45 bg-info-soft',

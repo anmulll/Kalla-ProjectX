@@ -182,6 +182,12 @@ class Project extends Model
             ->whereRaw('feedback.author_id <> (SELECT p.manager_id FROM projects p WHERE p.id = feedback.project_id)');
     }
 
+    /** Warna penanda proyek, 1 sampai 5 (token chart KALLA). */
+    public function colour(): int
+    {
+        return $this->color ?: $this->id % 5 + 1;
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): void
     {
         match ($user->role) {

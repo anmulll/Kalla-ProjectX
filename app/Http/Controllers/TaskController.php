@@ -13,6 +13,7 @@ use App\Models\TaskLog;
 use App\Models\User;
 use App\Support\Forecast;
 use App\Support\Present;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -30,7 +31,7 @@ class TaskController extends Controller
     {
         $user = $request->user();
         $tasks = Task::open()->whereHas('project', fn ($q) => $q->visibleTo($user))
-            ->with(['project', 'assignee', 'dependencies'])->withMax(Task::news(), 'created_at')->orderBy('due_date')->get()->groupBy('assignee_id');
+            ->with(['project', 'assignee', 'dependencies'])->withCount(Task::cardCounts())->withMax(Task::news(), 'created_at')->orderBy('due_date')->get()->groupBy('assignee_id');
 
         $people = User::with('unit')->whereKey($tasks->keys())
             ->withCount(['tasks as open_count' => fn ($q) => $q->open(), 'tasks as active_count' => fn ($q) => $q->activeThisWeek()])
@@ -39,20 +40,27 @@ class TaskController extends Controller
             ->sortByDesc(fn (User $p) => [$p->id === $user->id, $p->active_count])->values();
 
         // Yang baru diselesaikan sendiri tetap terlihat seminggu, supaya mudah dibuka lagi.
+        $lately = fn ($q) => $q->where('status', TaskStatus::Selesai)->where('created_at', '>=', today()->subDays(6));
         $finished = $user->tasks()->where('status', TaskStatus::Selesai)
             ->whereHas('project', fn ($q) => $q->visibleTo($user)->where('status', ProjectStatus::Berjalan))
-            ->whereHas('logs', fn ($q) => $q->where('status', TaskStatus::Selesai)->where('created_at', '>=', today()->subDays(6)))
-            ->with(['project', 'assignee', 'dependencies'])->get();
+            ->whereHas('logs', $lately)
+            ->with(['project', 'assignee', 'dependencies'])->withCount(Task::cardCounts())->get();
         // Hasil tim yang masih harus diterima atau dikembalikan oleh pengguna ini, yang paling lama menunggu lebih dulu.
         $unchecked = Task::where('status', TaskStatus::Selesai)->whereNull('checked_at')
             ->whereHas('project', fn ($q) => $q->where('manager_id', $user->id)->where('status', ProjectStatus::Berjalan))
-            ->with(['project', 'assignee', 'dependencies'])->withCount('files')->get();
-        $at = TaskLog::finishDates([...$finished->modelKeys(), ...$unchecked->modelKeys()]);
+            ->with(['project', 'assignee', 'dependencies'])->withCount(Task::cardCounts())->withCount('files')->get();
+        // Kolom Selesai di papan: yang selesai seminggu terakhir, ditambah yang masih harus diperiksa pengguna ini.
+        $done = Task::where('status', TaskStatus::Selesai)
+            ->whereHas('project', fn ($q) => $q->visibleTo($user)->where('status', ProjectStatus::Berjalan))
+            ->where(fn ($q) => $q->whereHas('logs', $lately)->orWhereKey($unchecked->modelKeys()))
+            ->with(['project', 'assignee', 'dependencies'])->withCount(Task::cardCounts())->get();
+        $at = TaskLog::finishDates([...$done->modelKeys(), ...$finished->modelKeys(), ...$unchecked->modelKeys()]);
         $finishedOn = fn (Task $t) => substr($at[$t->id] ?? $t->updated_at, 0, 10);
 
         return Inertia::render('tasks', [
             'finished' => $finished->map(fn (Task $t) => Present::task($t, $user) + ['at' => $finishedOn($t)])->sortByDesc('at')->values(),
             'unchecked' => $unchecked->map(fn (Task $t) => Present::task($t, $user) + ['at' => $finishedOn($t), 'proof' => $t->files_count])->sortBy('at')->values(),
+            'done' => $done->map(fn (Task $t) => Present::task($t, $user) + ['at' => $finishedOn($t)])->sortByDesc('at')->values(),
             'overload' => Task::OVERLOAD,
             'people' => $people->map(fn (User $p) => Present::person($p) + [
                 'unit' => $p->unit?->name,
@@ -75,7 +83,9 @@ class TaskController extends Controller
         $tasks = $project->tasks()->with(['assignee', 'dependencies'])->orderBy('start_date')->orderBy('id')->get();
 
         return Inertia::render('task', [
-            'task' => Present::task($task->loadMax(Task::news(), 'created_at'), $user) + ['description' => $task->description, 'meeting' => $task->event?->only('id', 'title')],
+            'task' => Present::task($task->loadCount(Task::cardCounts())->loadMax(Task::news(), 'created_at'), $user) + ['description' => $task->description, 'meeting' => $task->event?->only('id', 'title')],
+            'items' => $task->items()->orderBy('id')->get(['id', 'text', 'done']),
+            'canEditItems' => $user->can('editItems', $task),
             'project' => [
                 'id' => $project->id, 'name' => $project->name, 'unit' => $project->unit->name, 'manager' => $project->manager->name,
                 'start' => $project->start_date->toDateString(), 'end' => $project->end_date->toDateString(), 'team' => Present::team($project),
@@ -126,12 +136,41 @@ class TaskController extends Controller
         return back()->with('message', 'Tugas ditambahkan.');
     }
 
+    /** Untuk formulir Tugas baru yang dibuka dari halaman mana pun. */
+    public function choices(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        return response()->json(Project::where('manager_id', $user->id)->with(['members', 'tasks' => fn ($q) => $q->orderBy('start_date')->orderBy('id')])->orderBy('name')->get()
+            ->filter(fn (Project $p) => $user->can('manage', $p) && ! $p->isDraft())
+            ->map(fn (Project $p) => [
+                'id' => $p->id, 'name' => $p->name, 'start' => $p->start_date->toDateString(), 'end' => $p->end_date->toDateString(),
+                'team' => Present::team($p), 'phases' => $p->tasks->pluck('phase')->unique()->values(), 'others' => $p->tasks->map(Present::taskChoice(...)),
+            ])->values());
+    }
+
     public function update(Request $request, Task $task): RedirectResponse
     {
+        Gate::authorize('manage', $task->project);
+        $this->change($request, $task, $this->validated($request, $task->project, $task));
+
+        return back()->with('message', 'Tugas diperbarui.');
+    }
+
+    /** Jadwal yang digeser di linimasa. Aturannya sama dengan formulir. */
+    public function reschedule(Request $request, Task $task): RedirectResponse
+    {
+        Gate::authorize('manage', $task->project);
+        $old = ['start_date' => $task->start_date->toDateString(), 'due_date' => $task->due_date->toDateString()];
+        $this->change($request, $task, $request->validate(Arr::only(Task::rules($task->project), ['start_date', 'due_date']), Task::MESSAGES));
+
+        return back()->with('message', 'Jadwal tugas digeser.')->with('undo', ['url' => $task->url().'/jadwal', 'data' => $old]);
+    }
+
+    private function change(Request $request, Task $task, array $data): void
+    {
         $project = $task->project;
-        Gate::authorize('manage', $project);
         $assignee = $task->assignee;
-        $data = $this->validated($request, $project, $task);
         // Riwayat tugas yang sudah selesai tidak boleh berubah.
         if ($task->status === TaskStatus::Selesai && $data['due_date'] !== $task->due_date->toDateString()) {
             throw ValidationException::withMessages(['due_date' => 'Tenggat tugas yang sudah selesai tidak bisa diubah.']);
@@ -150,6 +189,8 @@ class TaskController extends Controller
             $task->isDirty('assignee_id') ? "Penanggung jawab $assignee->name menjadi ".User::find($task->assignee_id)->name : null,
             $task->isDirty('start_date') ? "Mulai {$date($task->getOriginal('start_date'))} menjadi {$date($task->start_date)}" : null,
             $task->isDirty('due_date') ? "Tenggat {$date($task->getOriginal('due_date'))} menjadi {$date($task->due_date)}" : null,
+            $task->isDirty('hours') ? 'Perkiraan '.($task->hours ? "$task->hours jam" : 'dikosongkan') : null,
+            $task->isDirty('priority') ? 'Prioritas '.Task::PRIORITIES[$task->priority] : null,
             $relinked ? ($before ? 'Menunggu '.Task::whereKey($before)->orderBy('due_date')->pluck('title')->implode(', ') : 'Tidak lagi menunggu tugas lain') : null,
         ]);
         DB::transaction(function () use ($project, $task, $assignee, $changes, $before, $request, $preparing) {
@@ -173,8 +214,6 @@ class TaskController extends Controller
                 Notice::send([$task->assignee_id], $request->user(), 'tugas', "Tugas diubah: $task->title", implode("\n", $changes), $task->url(), $project);
             }
         });
-
-        return back()->with('message', 'Tugas diperbarui.');
     }
 
     public function destroy(Request $request, Task $task): RedirectResponse

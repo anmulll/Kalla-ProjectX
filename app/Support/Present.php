@@ -13,6 +13,7 @@ use App\Models\Project;
 use App\Models\ProjectLog;
 use App\Models\Risk;
 use App\Models\Task;
+use App\Models\TaskLog;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
@@ -62,6 +63,7 @@ class Present
         return [
             'id' => $project->id,
             'name' => $project->name,
+            'color' => $project->colour(),
             'unit' => $project->unit->name,
             'sector' => $project->unit->sector,
             'manager' => $project->manager->name,
@@ -121,6 +123,13 @@ class Present
             'returned' => $task->status === TaskStatus::Selesai ? null : $task->returned_reason,
             'dependsOn' => $task->dependencies->modelKeys(),
             'waitingFor' => $task->waitingFor(),
+            'hours' => $task->hours,
+            'priority' => $task->priority ?? 'normal',
+            // null bila tidak dimuat, lihat Task::cardCounts().
+            'items' => $task->items_count,
+            'itemsDone' => $task->items_done,
+            'notes' => $task->notes_count,
+            'canSchedule' => $task->status !== TaskStatus::Selesai && $viewer->can('manage', $task->project),
             'canUpdate' => $viewer->can('updateStatus', $task),
             'checked' => (bool) $task->checked_at,
             'canCheck' => $viewer->can('check', $task),
@@ -171,6 +180,17 @@ class Present
             'id' => $risk->id, 'title' => $risk->title, 'likelihood' => $risk->likelihood, 'impact' => $risk->impact, 'level' => $risk->level(),
             'mitigation' => $risk->mitigation, 'status' => $risk->status, 'ownerId' => $risk->owner_id, 'owner' => $risk->owner->name,
         ];
+    }
+
+    /** Delapan kejadian terbaru di tugas-tugas ini. Perubahan beruntun yang sama cukup ditulis sekali. */
+    public static function activity(array $taskIds): Collection
+    {
+        return TaskLog::whereIn('task_id', $taskIds)->with(['user', 'task.project'])->latest()->latest('id')->limit(60)->get()
+            ->unique(fn (TaskLog $l) => "$l->user_id|$l->task_id|$l->type|{$l->status?->value}")->take(8)->values()->map(fn (TaskLog $l) => [
+                'id' => $l->id, 'user' => $l->user->name, 'type' => $l->type, 'status' => $l->status?->value,
+                'taskId' => $l->task_id, 'task' => $l->task->title, 'project' => $l->task->project->name,
+                'ago' => $l->created_at->locale('id')->diffForHumans(),
+            ]);
     }
 
     /** Butuh Project::withProgress() pada relasi project. */

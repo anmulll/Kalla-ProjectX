@@ -51,6 +51,22 @@ class TaskFlowTest extends TestCase
         ];
     }
 
+    public function test_the_board_lists_recently_finished_work(): void
+    {
+        $this->move($this->member, 'selesai');
+        $stranger = $this->user(Role::Pengguna, $this->unit('Unit Lain'));
+        $done = fn (User $by, int $count) => $this->actingAs($by)->get('/tugas')->assertInertia(fn (Page $p) => $p->has('done', $count));
+
+        $done($this->manager, 1);
+        $done($this->member, 1);
+        $done($stranger, 0);
+
+        // Seminggu kemudian hanya yang masih harus diperiksa manajer.
+        $this->travel(8)->days();
+        $done($this->member, 0);
+        $done($this->manager, 1);
+    }
+
     public function test_the_manager_hears_about_finished_work(): void
     {
         $this->move($this->member, 'selesai');

@@ -19,7 +19,7 @@ export default function ErrorPage({ status }: { status: number }) {
                 <h1 className="mt-8 text-xl font-semibold tracking-tight">{title}</h1>
                 <p className="mt-1 mb-6 text-caption-foreground">{body}</p>
                 <LinkButton href="/" variant="primary">
-                    Ke Ringkasan
+                    Ke halaman awal
                 </LinkButton>
             </div>
         </main>

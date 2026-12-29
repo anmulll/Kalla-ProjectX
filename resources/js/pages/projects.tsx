@@ -2,16 +2,17 @@ import { Head, Link, usePage, useRemember } from '@inertiajs/react';
 import clsx from 'clsx';
 import { Banknote, CalendarClock, FileSpreadsheet, FolderKanban, LayoutGrid, ListChecks, Plus, Rows3, Search, SearchX, Users, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { date, daysBetween, dueIn, rupiahShort, time } from '../format';
+import { date, dayNumber, daysBetween, dueIn, rupiahShort, time } from '../format';
+import { NewTask } from '../new-task';
 import { sectionUrl, TaskLink } from '../project-parts';
 import { ProposeModal } from '../propose-modal';
 import { TaskStatusControl } from '../task-status';
-import type { Person, Project, SharedProps, Task, Unit } from '../types';
-import { AvatarStack, Badge, Button, buttonClass, Card, Empty, PageHeader, Pill, projectState, StepBar, StepLegend, teamLabel } from '../ui';
+import type { Person, Project, SharedProps, StepState, Task, Unit } from '../types';
+import { AvatarStack, Badge, Button, buttonClass, Card, Dot, Empty, PageHeader, Pill, projectState, StepBar, StepLegend, stepStates, teamLabel } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 /** next: tiga tugas terbuka dengan tenggat terdekat. waiting: pengajuan yang menunggu keputusan. openFeedback: feedback yang belum dijawab manajer. */
-type Listed = Project & { description: string | null; next: Task[]; meeting: string | null; waiting: number; openFeedback: number };
+type Listed = Project & { description: string | null; next: Task[]; meeting: string | null; waiting: number; openFeedback: number; bars: { start: string; due: string; state: StepState }[]; canAddTask: boolean };
 
 const CONDITIONS: Record<string, [string, (p: Project) => boolean]> = {
     '': ['Semua', () => true],
@@ -42,6 +43,7 @@ export default function Projects({ projects, managers, units }: { projects: List
     const words = search.trim().toLowerCase();
     const found = projects.filter((p) => filter.matches(p) && [p.name, p.unit, p.manager].some((text) => text.toLowerCase().includes(words)));
     const shown = found.filter(CONDITIONS[condition][1]);
+    const running = projects.filter((p) => p.status === 'berjalan');
 
     return (
         <>
@@ -65,7 +67,7 @@ export default function Projects({ projects, managers, units }: { projects: List
                     </>
                 }
             >
-                Status, manajer, dan tenggat setiap proyek
+                {running.length} berjalan, {running.filter((p) => p.condition === 'sesuai').length} sesuai jadwal, {running.filter((p) => p.steps.some((t) => t.state === 'terlambat')).length} ada tugas terlambat
             </PageHeader>
 
             <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -209,23 +211,25 @@ function ProjectCard({ project: p, today, brief }: { project: Listed; today: str
     const late = running && p.end < today;
     // Menjelaskan status Berisiko yang bukan karena hambatan.
     const pending = [p.condition === 'berisiko' && p.forecastEnd && `perkiraan lewat ${daysBetween(p.end, p.forecastEnd)} hari`, p.blocked && `${p.blocked} hambatan`, p.waiting && `${p.waiting} pengajuan`, p.openFeedback && `${p.openFeedback} feedback`].filter(Boolean).join(', ');
+    const [adding, setAdding] = useState(false);
     return (
         <li className={clsx('grid grid-rows-subgrid gap-y-0 rounded-xl border bg-card p-5 text-card-foreground transition-colors hover:border-border-strong', brief ? 'row-span-4' : 'row-span-5')}>
-            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                <div className="min-w-0">
-                    <h2 className="font-semibold">
-                        <Link href={`/proyek/${p.id}`} className="underline-offset-4 hover:underline">
-                            {p.name}
-                        </Link>
-                    </h2>
-                    <p className="text-xs text-caption-foreground">
-                        {p.unit}, {p.manager}
+            <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="inline-flex items-center gap-1.5 rounded-full border bg-secondary px-2.5 py-0.5 text-xs font-medium">
+                        <Dot color={p.color} /> {p.unit}
                     </p>
+                    <div className="flex flex-wrap gap-1.5">
+                        {running && <Badge tone="info">Berjalan</Badge>}
+                        {(!running || p.condition !== 'sesuai') && <Badge tone={state.tone}>{p.condition === 'terlambat' ? 'Terlambat' : state.label}</Badge>}
+                    </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                    {running && <Badge tone="info">Berjalan</Badge>}
-                    {(!running || p.condition !== 'sesuai') && <Badge tone={state.tone}>{p.condition === 'terlambat' ? 'Terlambat' : state.label}</Badge>}
-                </div>
+                <h2 className="mt-3 font-semibold">
+                    <Link href={`/proyek/${p.id}`} className="underline-offset-4 hover:underline">
+                        {p.name}
+                    </Link>
+                </h2>
+                <p className="text-xs text-caption-foreground">Manajer: {p.manager}</p>
             </div>
 
             <p className="mt-3 text-secondary-foreground">{p.description}</p>
@@ -240,6 +244,7 @@ function ProjectCard({ project: p, today, brief }: { project: Listed; today: str
                 </div>
                 <StepBar steps={p.steps} plan={planOf(p)} label="Tugas selesai" className="h-2!" />
                 <StepLegend steps={p.steps} className="mt-2.5" />
+                {!brief && p.bars.length > 0 && <MiniPlan project={p} today={today} />}
             </div>
 
             {!brief && (
@@ -263,11 +268,18 @@ function ProjectCard({ project: p, today, brief }: { project: Listed; today: str
                     ) : (
                         <p className="py-3 text-xs text-caption-foreground">{p.tasks ? 'Semua tugas sudah selesai.' : 'Belum ada tugas.'}</p>
                     )}
-                    {p.tasks > 0 && (
-                        <Link href={sectionUrl(p.id, 'tugas')} className="inline-block rounded-md py-2.5 text-xs font-medium text-primary-text underline-offset-4 hover:underline">
-                            Lihat semua {p.tasks} tugas
-                        </Link>
-                    )}
+                    <div className="flex items-center justify-between gap-3">
+                        {p.tasks > 0 && (
+                            <Link href={sectionUrl(p.id, 'tugas')} className="inline-block rounded-md py-2.5 text-xs font-medium text-primary-text underline-offset-4 hover:underline">
+                                Lihat semua {p.tasks} tugas
+                            </Link>
+                        )}
+                        {p.canAddTask && (
+                            <Button icon variant="ghost" className="ml-auto" aria-label={`Tambah tugas di ${p.name}`} title="Tambah tugas" onClick={() => setAdding(true)}>
+                                <Plus />
+                            </Button>
+                        )}
+                    </div>
                 </div>
             )}
 
@@ -289,7 +301,25 @@ function ProjectCard({ project: p, today, brief }: { project: Listed; today: str
                     {pending || 'Tidak ada yang tertunda'}
                 </Info>
             </dl>
+            {adding && <NewTask initial={p.id} onClose={() => setAdding(false)} />}
         </li>
+    );
+}
+
+/** Letak tiap tugas di sepanjang proyek, dengan garis hari ini. Rinciannya sudah ada di daftar dan keterangan warna kartu. */
+function MiniPlan({ project: p, today }: { project: Listed; today: string }) {
+    const start = dayNumber(p.start);
+    const length = dayNumber(p.end) + 1 - start;
+    const at = (day: number) => Math.min(100, Math.max(0, ((day - start) / length) * 100));
+    return (
+        <div aria-hidden className="relative mt-3 space-y-0.5 rounded-lg bg-secondary px-1.5 py-2">
+            {p.bars.map((b, i) => (
+                <span key={i} className="relative block h-1">
+                    <span className={clsx('absolute inset-y-0 rounded-full', stepStates[b.state].fill)} style={{ left: `${at(dayNumber(b.start))}%`, right: `${100 - at(dayNumber(b.due) + 1)}%` }} />
+                </span>
+            ))}
+            <span className="absolute inset-y-1 w-px bg-accent" style={{ left: `${at(dayNumber(today))}%` }} />
+        </div>
     );
 }
 

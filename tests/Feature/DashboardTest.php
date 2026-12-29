@@ -16,7 +16,7 @@ class DashboardTest extends TestCase
 {
     private function open(User $user, callable $check): void
     {
-        $this->actingAs($user)->get('/')->assertOk()->assertInertia($check);
+        $this->actingAs($user)->get('/ringkasan')->assertOk()->assertInertia($check);
     }
 
     public function test_plan_counts_tasks_due_until_today(): void
