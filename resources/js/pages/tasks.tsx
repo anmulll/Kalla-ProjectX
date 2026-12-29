@@ -386,7 +386,7 @@ function PersonRow({ person: p, first, overload, today, open, onToggle }: { pers
             <span className="flex shrink-0 items-center gap-3 text-sm font-normal tabular-nums">
                 <span aria-hidden className="flex gap-[3px] max-sm:hidden">
                     {Array.from({ length: overload }, (_, i) => (
-                        <span key={i} className={clsx('size-3.5 rounded-[4px]', i >= p.active ? 'bg-track' : full ? 'bg-destructive' : 'bg-primary')} />
+                        <span key={i} className={clsx('size-3.5 rounded-[4px]', i >= p.active ? 'bg-track' : full ? 'glow-danger' : 'glow-brand')} />
                     ))}
                 </span>
                 <span className="text-right sm:w-16">{p.active} aktif</span>

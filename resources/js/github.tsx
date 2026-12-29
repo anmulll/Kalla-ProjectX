@@ -137,7 +137,7 @@ function Activity({ data, today }: { data: Exclude<GithubActivity, { error: stri
                                     <span className="font-semibold tabular-nums">{a.count}</span>
                                 </p>
                                 <span aria-hidden className="mt-1 block h-1.5 rounded-full bg-muted">
-                                    <span className="block h-full rounded-full bg-primary" style={{ width: `${(a.count / top) * 100}%` }} />
+                                    <span className="block h-full rounded-full glow-brand" style={{ width: `${(a.count / top) * 100}%` }} />
                                 </span>
                             </li>
                         ))}

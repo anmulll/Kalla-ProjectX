@@ -208,7 +208,7 @@ function TimeCard({ task, today, delay }: { task: Task; today: string; delay: De
     return (
         <Figure label={done ? 'Lama tugas' : late ? 'Lewat tenggat' : 'Sisa waktu'} value={`${done ? length : Math.abs(left)} hari`} className="md:col-span-3 xl:col-span-1">
             <div className="grow text-xs text-caption-foreground tabular-nums">
-                {!done && <Progress value={passed} tone={late ? 'danger' : 'info'} label="Waktu terpakai" className="mb-3" />}
+                {!done && <Progress value={passed} tone={late ? 'danger' : 'success'} label="Waktu terpakai" className="mb-3" />}
                 <p className="text-secondary-foreground">Mulai {date(task.start)}</p>
                 <p className={clsx('mt-1', late ? 'font-semibold text-destructive-text' : 'text-secondary-foreground')}>Tenggat {date(task.due)}</p>
                 {task.due > task.plannedDue && (

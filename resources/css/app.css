@@ -93,7 +93,7 @@
         radial-gradient(circle at 95% 95%, color-mix(in srgb, var(--gold-500) 22%, transparent), transparent 55%);
 }
 
-/* Chart Bar dari KALLA: hijau bila mencapai target, emas bila belum. Yang dipilih menyala. */
+/* Chart Bar dari KALLA, dipakai semua grafik batang. Brand: jumlah biasa. Accent: yang perlu perhatian, emas untuk belum tercapai atau terhambat, merah untuk terlambat atau melebihi batas. Pattern: yang belum terjadi. */
 @utility bar-active {
     border-color: color-mix(in srgb, var(--color-primary-vivid) 50%, transparent);
     background-image: linear-gradient(#00b85c, var(--green-600) 55%, color-mix(in srgb, var(--green-600) 12%, transparent));
@@ -106,20 +106,60 @@
 }
 
 @utility bar-gold {
-    border-color: var(--gold-400);
+    border-color: transparent;
     background-image: linear-gradient(var(--gold-300), var(--gold-500) 55%, color-mix(in srgb, var(--gold-500) 8%, transparent));
     box-shadow: var(--shadow-glow-gold-bar);
 }
 
 @utility bar-gold-idle {
-    border-color: var(--color-accent-border);
+    border-color: transparent;
     background-image: linear-gradient(color-mix(in srgb, var(--gold-500) 55%, transparent), color-mix(in srgb, var(--gold-500) 6%, transparent));
+}
+
+/* Accent yang diwarnai merah. */
+@utility bar-danger {
+    border-color: transparent;
+    background-image: linear-gradient(color-mix(in srgb, var(--color-destructive) 70%, white), var(--color-destructive) 55%, color-mix(in srgb, var(--color-destructive) 12%, transparent));
 }
 
 /* Chart Bar "Pattern" dari KALLA: tepi putus untuk yang belum terjadi. */
 @utility bar-pattern {
     border: 1px dashed var(--color-primary-icon);
     background-color: var(--color-primary-soft);
+}
+
+/* Batang mendatar dan petak bergaya Chart Bar: pangkalnya pudar, ujungnya penuh dan berpendar.
+   Warnanya menurut kondisi, sama di seluruh aplikasi: hijau selesai atau wajar, biru sedang berjalan,
+   emas terhambat atau belum tercapai, merah terlambat atau melebihi batas. Yang belum dimulai tetap abu tanpa pendar. */
+@utility glow-fill {
+    background-image: linear-gradient(90deg, color-mix(in srgb, var(--core) 45%, transparent), var(--core) 55%, var(--tip));
+    box-shadow: 0 0 8px color-mix(in srgb, var(--core) 45%, transparent);
+}
+@utility glow-brand {
+    --core: var(--green-600);
+    --tip: #00c964;
+    @apply glow-fill;
+}
+@utility glow-info {
+    --core: var(--color-chart-3);
+    --tip: color-mix(in srgb, var(--color-chart-3) 70%, white);
+    @apply glow-fill;
+}
+@utility glow-gold {
+    --core: var(--gold-500);
+    --tip: var(--gold-300);
+    @apply glow-fill;
+}
+@utility glow-danger {
+    --core: var(--color-destructive);
+    --tip: color-mix(in srgb, var(--color-destructive) 65%, white);
+    @apply glow-fill;
+}
+
+/* Batang loading di puncak halaman. Pendar ujungnya sudah dari Inertia. */
+html #nprogress .bar {
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--green-600) 40%, #00c964);
 }
 
 /* Jejak di belakang unit yang belum sampai target. */
@@ -152,7 +192,7 @@
     height: 20px;
     appearance: none;
     border-radius: 9999px;
-    background: linear-gradient(to right, var(--color-primary) var(--fill), var(--color-input) 0) center / 100% 4px no-repeat;
+    background: linear-gradient(to right, color-mix(in srgb, var(--color-primary) 45%, transparent), #00c964 var(--fill), var(--color-input) 0) center / 100% 4px no-repeat;
     cursor: pointer;
 
     &::-webkit-slider-thumb {

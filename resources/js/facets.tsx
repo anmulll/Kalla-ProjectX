@@ -29,7 +29,7 @@ export function Facets<T extends string>({ label, items, value, onChange }: { la
                             <span className="font-semibold tabular-nums">{count}</span>
                         </span>
                         <span aria-hidden className="mt-1.5 hidden h-1 rounded-full bg-track xl:block">
-                            <span className={clsx('block h-full grow-in rounded-full transition-[width] duration-300', on ? 'bg-primary-icon' : 'bg-chart-1')} style={{ width: `${(count / max) * 100}%` }} />
+                            <span className={clsx('block h-full grow-in rounded-full transition-[width] duration-300', 'glow-brand', !on && 'opacity-70')} style={{ width: `${(count / max) * 100}%` }} />
                         </span>
                     </button>
                 );
@@ -61,7 +61,7 @@ export function Columns({ label, items, value, onChange, skipEmpty }: { label: s
                     >
                         <span className="flex h-28 items-end justify-center border-b border-border-strong px-[14%]">
                             <span
-                                className={clsx('relative block w-full max-w-[34px] rise-in rounded-t-xl transition-[height] duration-300', c.value ? ['border border-b-0', on ? 'bar-active' : 'bar-idle group-hover/tip:bar-active'] : 'bg-track')}
+                                className={clsx('relative block w-full max-w-[34px] rise-in rounded-t-lg transition-[height] duration-300', c.value ? ['border border-b-0', on ? 'bar-active' : 'bar-idle group-hover/tip:bar-active'] : 'bg-track')}
                                 style={{ height: c.value ? `${Math.max(6, (c.value / max) * 100)}%` : '3px' }}
                             >
                                 {on && c.value > 0 && <BarValue>{c.shown}</BarValue>}

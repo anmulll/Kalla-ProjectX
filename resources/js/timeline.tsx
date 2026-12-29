@@ -30,10 +30,10 @@ export type Bar = {
 /** Garis tepi dan dasar batang. */
 export const barTones: Record<Tone, string> = {
     neutral: 'border-caption-foreground/60 bg-muted',
-    success: 'border-primary-soft-border bg-primary-soft',
-    info: 'border-info/45 bg-info-soft',
-    warning: 'border-accent/50 bg-warning-soft',
-    danger: 'border-destructive-hover/55 bg-destructive-soft',
+    success: 'border-primary-soft-border bg-linear-to-r from-primary/10 to-primary/45 shadow-[0_0_10px_-2px] shadow-primary/45',
+    info: 'border-info/45 bg-linear-to-r from-info/10 to-info/40 shadow-[0_0_10px_-2px] shadow-info/45',
+    warning: 'border-accent/50 bg-linear-to-r from-accent/10 to-accent/40 shadow-[0_0_10px_-2px] shadow-accent/45',
+    danger: 'border-destructive-hover/55 bg-linear-to-r from-destructive/10 to-destructive/45 shadow-[0_0_10px_-2px] shadow-destructive/45',
 };
 
 /** Lebar satu hari dalam piksel. 0 = seluruh rentang dimuat selebar kartu. */
@@ -286,7 +286,7 @@ function BarRow({ bar, row, at, today, lines, percent, stuck, roomy }: { bar: Ba
             <div className={clsx('relative flex min-h-11 items-center', roomy ? 'fit:min-h-[clamp(2.5rem,5.4vh,4rem)]' : 'fit:min-h-[clamp(2.125rem,4vh,2.75rem)]')}>
                 <span aria-hidden>{lines}</span>
                 <span aria-hidden className={clsx('absolute h-7 min-w-2 border fit:h-6', !bar.steps && 'overflow-hidden', barTones[bar.tone], bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%` }}>
-                    {bar.steps ? <Steps steps={bar.steps} axis={{ left, width, openEnd: bar.lateSince === bar.end }} /> : bar.fill && <span className={clsx('block h-full', stepStates[bar.fill].fill)} />}
+                    {bar.steps ? <Steps steps={bar.steps} axis={{ left, width, openEnd: bar.lateSince === bar.end }} /> : bar.fill && <span className={clsx('block h-full', stepStates[bar.fill].bar)} />}
                 </span>
                 {bar.lateSince && (
                     <span

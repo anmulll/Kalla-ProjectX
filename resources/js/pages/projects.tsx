@@ -315,7 +315,7 @@ function MiniPlan({ project: p, today }: { project: Listed; today: string }) {
         <div aria-hidden className="relative mt-3 space-y-0.5 rounded-lg bg-secondary px-1.5 py-2">
             {p.bars.map((b, i) => (
                 <span key={i} className="relative block h-1">
-                    <span className={clsx('absolute inset-y-0 rounded-full', stepStates[b.state].fill)} style={{ left: `${at(dayNumber(b.start))}%`, right: `${100 - at(dayNumber(b.due) + 1)}%` }} />
+                    <span className={clsx('absolute inset-y-0 rounded-full', stepStates[b.state].bar)} style={{ left: `${at(dayNumber(b.start))}%`, right: `${100 - at(dayNumber(b.due) + 1)}%` }} />
                 </span>
             ))}
             <span className="absolute inset-y-1 w-px bg-accent" style={{ left: `${at(dayNumber(today))}%` }} />

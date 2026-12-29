@@ -136,16 +136,16 @@ function Rows({ items }: { items: Approval[] }) {
 
 /** Batang waktu atau uang pada satu skala, supaya sebelum dan sesudahnya bisa dibandingkan. */
 function Scale({ label, value, from = 0, to, extra, tone = 'info' }: { label: string; value: string; from?: number; to: number; extra?: number; tone?: 'info' | 'neutral' | 'danger' }) {
-    const fill = { info: 'bg-chart-3', neutral: 'bg-muted-foreground', danger: 'bg-destructive-hover' }[tone];
+    const fill = { info: 'glow-brand', neutral: 'bg-muted-foreground', danger: 'glow-danger' }[tone];
     return (
         <li>
             <p className="flex justify-between gap-3 text-xs">
                 <span className="min-w-0 truncate text-secondary-foreground">{label}</span>
                 <span className="shrink-0 text-caption-foreground tabular-nums">{value}</span>
             </p>
-            <span aria-hidden className="relative mt-1.5 block h-2 overflow-hidden rounded-full bg-track">
+            <span aria-hidden className="relative mt-1.5 block h-2 rounded-full bg-track">
                 <span className={clsx('absolute inset-y-0 grow-in rounded-full', fill)} style={{ left: `${from}%`, width: `${Math.max(1, to - from)}%` }} />
-                {extra !== undefined && extra > to && <span className="absolute inset-y-0 grow-in rounded-r-full bg-accent" style={{ left: `${to}%`, width: `${extra - to}%` }} />}
+                {extra !== undefined && extra > to && <span className="absolute inset-y-0 grow-in rounded-r-full glow-gold" style={{ left: `${to}%`, width: `${extra - to}%` }} />}
             </span>
         </li>
     );

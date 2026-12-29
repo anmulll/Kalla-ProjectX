@@ -333,7 +333,7 @@ function BudgetCard({ project }: { project: Project }) {
     const left = project.budget - project.spent;
     return (
         <Figure label="Anggaran terpakai" value={`${value}%`}>
-            <Progress value={value} tone={project.overBudget ? 'danger' : 'info'} label="Anggaran terpakai" className="h-2.5!" />
+            <Progress value={value} tone={project.overBudget ? 'danger' : 'success'} label="Anggaran terpakai" className="h-2.5!" />
             <p className={clsx('text-sm tabular-nums', left < 0 ? 'font-semibold text-destructive-text' : 'text-secondary-foreground')}>
                 {left < 0 ? `Lebih ${rupiahShort(-left)}` : `Sisa ${rupiahShort(left)}`} dari {rupiahShort(project.budget)}
             </p>
@@ -348,7 +348,7 @@ function ScheduleCard({ project, initialEnd, today }: { project: Project; initia
     const passed = Math.min(100, Math.max(0, Math.floor((daysBetween(project.start, today) / length) * 100)));
     return (
         <Figure label={!running ? 'Lama proyek' : left < 0 ? 'Lewat tenggat' : 'Sisa waktu'} value={`${running ? Math.abs(left) : length} hari`}>
-            {running && <Progress value={passed} tone={left < 0 ? 'danger' : 'info'} label="Waktu terpakai" className="h-2.5!" />}
+            {running && <Progress value={passed} tone={left < 0 ? 'danger' : 'success'} label="Waktu terpakai" className="h-2.5!" />}
             <p className="text-sm text-secondary-foreground tabular-nums">
                 {running ? `Tenggat ${date(project.end)}` : `${date(project.start)} – ${date(project.end)}`}
                 {project.end > initialEnd && `, mundur ${daysBetween(initialEnd, project.end)} hari dari rencana awal`}

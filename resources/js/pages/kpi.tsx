@@ -1,7 +1,7 @@
 import { Head, Link, usePage, useRemember } from '@inertiajs/react';
 import clsx from 'clsx';
 import { CheckCircle2, FolderKanban, RotateCcw, TriangleAlert, X } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { monthName, rupiahShort, shortMonth, thousands } from '../format';
 import { Board, FULL, ROW, Screen, WIDE, WIDE_RIGHT } from '../project-parts';
@@ -242,13 +242,22 @@ function Verdict({ met, days }: { met: boolean | null; days: boolean }) {
 function Gauge({ value, target, met, className, children }: { value: number; target: number; met: boolean | null; className?: string; children: ReactNode }) {
     const shown = useGrown() ? Math.min(1, value) : 0;
     const arc = { d: 'M12 64A52 52 0 0 1 116 64', pathLength: 100, fill: 'none', strokeWidth: 10, strokeLinecap: 'round' as const };
+    // Sama seperti batang: pudar di pangkal, penuh dan berpendar di ujung nilainya.
+    const id = useId();
+    const [core, tip] = met === false ? ['var(--gold-500)', 'var(--gold-300)'] : ['var(--green-600)', '#00c964'];
     return (
         <div className={clsx('relative', className)}>
             <svg viewBox="0 0 128 72" aria-hidden className="block w-full">
                 <path {...arc} className="stroke-track" />
+                <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="12" y1="0" x2={64 - 52 * Math.cos(Math.PI * shown)} y2="0">
+                    <stop offset="0" stopColor={core} stopOpacity="0.45" />
+                    <stop offset="1" stopColor={tip} />
+                </linearGradient>
                 <path
                     {...arc}
-                    className={clsx('transition-[stroke-dasharray] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]', met === false ? 'stroke-accent' : 'stroke-primary-icon')}
+                    stroke={`url(#${id})`}
+                    style={{ filter: `drop-shadow(0 0 4px color-mix(in srgb, ${core} 55%, transparent))` }}
+                    className="transition-[stroke-dasharray] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
                     strokeDasharray={`${shown * 100} 200`}
                     opacity={value ? 1 : 0}
                 />
@@ -471,7 +480,7 @@ function Trend({ months, projects, target, note, month, onMonth }: TrendProps) {
                                 className="relative flex h-full items-end justify-center rounded-md"
                             >
                                 <span
-                                    className={clsx('relative w-3/5 max-w-[34px] rounded-t-xl border border-b-0 transition-[height] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]', low ? (on ? 'bar-gold' : 'bar-gold-idle') : on ? 'bar-active' : 'bar-idle', m.value === null && 'hidden')}
+                                    className={clsx('relative w-3/5 max-w-[34px] rounded-t-lg border border-b-0 transition-[height] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]', low ? (on ? 'bar-gold' : 'bar-gold-idle') : on ? 'bar-active' : 'bar-idle', m.value === null && 'hidden')}
                                     style={{ height: grown ? `${m.value}%` : 0 }}
                                 >
                                     {on && <BarValue>{m.value}%</BarValue>}
@@ -670,7 +679,7 @@ function Cell({ row, id, target }: { row: Row; id: Key; target: number }) {
             </span>
             {id !== 'approval_days' && (
                 <span aria-hidden className="relative h-1.5 max-w-24 grow rounded-full bg-track max-lg:hidden">
-                    <span className={clsx('block h-full rounded-full transition-[width] duration-300', met ? 'bg-primary-icon' : 'bg-accent')} style={{ width: `${Math.min(100, amount)}%` }} />
+                    <span className={clsx('block h-full rounded-full transition-[width] duration-300', met ? 'glow-brand' : 'glow-gold')} style={{ width: `${Math.min(100, amount)}%` }} />
                     <span className="absolute -inset-y-[3px] w-0.5 -translate-x-1/2 rounded-full bg-foreground" style={{ left: `${target}%` }} />
                 </span>
             )}

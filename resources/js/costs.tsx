@@ -33,7 +33,7 @@ export function CostList({ project, budget }: { project: Project; budget: Projec
                                     {plan ? `${rupiahShort(used)} dari ${rupiahShort(plan)}${over ? `, lebih ${rupiahShort(used - plan)}` : ''}` : `${rupiahShort(used)}, belum ada rencana`}
                                 </p>
                             </div>
-                            {plan > 0 && <Progress value={Math.round((used / plan) * 100)} tone={over ? 'danger' : 'info'} label={`${c} terpakai`} className="mt-1.5" />}
+                            {plan > 0 && <Progress value={Math.round((used / plan) * 100)} tone={over ? 'danger' : 'success'} label={`${c} terpakai`} className="mt-1.5" />}
                         </li>
                     );
                 })}

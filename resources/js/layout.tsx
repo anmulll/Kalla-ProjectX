@@ -239,7 +239,7 @@ function RunningProjects({ onNavigate }: { onNavigate?: () => void }) {
             </nav>
             {next && (
                 <Link href={`/proyek/${next.id}`} onClick={onNavigate} className="flex items-center gap-3 rounded-xl border bg-card p-3 hover:bg-secondary">
-                    <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums" style={{ background: `radial-gradient(closest-side, var(--color-card) 76%, transparent 77%), conic-gradient(var(--color-primary) ${part}%, var(--color-track) 0)` }}>
+                    <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums" style={{ background: `radial-gradient(closest-side, var(--color-card) 76%, transparent 77%), conic-gradient(color-mix(in srgb, var(--color-primary) 45%, transparent), #00c964 ${part}%, var(--color-track) 0)`, filter: 'drop-shadow(0 0 4px color-mix(in srgb, var(--color-primary) 45%, transparent))' }}>
                         {part}%
                     </span>
                     <span className="min-w-0">

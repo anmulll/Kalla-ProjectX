@@ -15,10 +15,10 @@ type Worker = { id: number; name: string; unit: string | null; active: number; p
 type Waiting = Pick<Approval, 'type' | 'unit' | 'sector' | 'budget' | 'canDecide'>;
 type Props = { projects: Project[]; weeks: string[]; tasks: DueTask[]; overload: number; people: Worker[]; events: CalendarEvent[]; waiting: Waiting[] };
 
-const CONDITIONS: Record<Condition, { label: string; full: string; fill: string; dot: string; icon?: LucideIcon }> = {
-    sesuai: { label: 'Sesuai', full: 'Sesuai jadwal', fill: 'bg-primary text-primary-foreground', dot: 'bg-primary-icon' },
-    berisiko: { label: 'Berisiko', full: 'Berisiko', fill: 'bg-accent text-accent-foreground', dot: 'bg-accent', icon: TriangleAlert },
-    terlambat: { label: 'Terlambat', full: 'Terlambat', fill: 'bg-destructive text-primary-foreground', dot: 'bg-destructive-hover', icon: Clock },
+const CONDITIONS: Record<Condition, { label: string; full: string; fill: string; bar: string; dot: string; icon?: LucideIcon }> = {
+    sesuai: { label: 'Sesuai', full: 'Sesuai jadwal', fill: 'bg-primary text-primary-foreground', bar: 'glow-brand', dot: 'bg-primary-icon' },
+    berisiko: { label: 'Berisiko', full: 'Berisiko', fill: 'bg-accent text-accent-foreground', bar: 'glow-gold', dot: 'bg-accent', icon: TriangleAlert },
+    terlambat: { label: 'Terlambat', full: 'Terlambat', fill: 'bg-destructive text-primary-foreground', bar: 'glow-danger', dot: 'bg-destructive-hover', icon: Clock },
 };
 
 const sum = <T,>(items: T[], value: (item: T) => number) => items.reduce((total, item) => total + value(item), 0);
@@ -131,7 +131,7 @@ function ConditionCard({ projects, value, onChange }: { projects: Project[]; val
         <Figure label="Proyek berjalan" value={projects.length} className="col-span-2 md:col-span-6 xl:col-span-1">
             <div className="flex grow flex-col justify-between gap-4">
                 <div aria-hidden className="flex h-2.5 gap-[3px]">
-                    {counts.map(([id, n]) => n > 0 && <span key={id} className={clsx('rounded-sm transition-opacity', CONDITIONS[id].fill, value && value !== id && 'opacity-30')} style={{ flexGrow: n }} />)}
+                    {counts.map(([id, n]) => n > 0 && <span key={id} className={clsx('rounded-sm transition-opacity', CONDITIONS[id].bar, value && value !== id && 'opacity-30')} style={{ flexGrow: n }} />)}
                 </div>
                 <div role="group" aria-label="Saring menurut kondisi" className="flex flex-wrap gap-2 fit:gap-1">
                     {counts.map(([id, n]) => (
@@ -172,7 +172,7 @@ function BudgetCard({ projects, query }: { projects: Project[]; query: string })
     return (
         <Figure label="Anggaran terpakai" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
             <div className="grow text-xs text-caption-foreground tabular-nums">
-                <Progress value={value} tone={spent > budget ? 'danger' : 'info'} label="Anggaran terpakai" className="mb-3" />
+                <Progress value={value} tone={spent > budget ? 'danger' : 'success'} label="Anggaran terpakai" className="mb-3" />
                 <p className="text-sm text-balance text-secondary-foreground">
                     {rupiahShort(spent)} dari {rupiahShort(budget)}
                 </p>
@@ -320,7 +320,7 @@ function Breakdown({ projects, filter, by, className }: { projects: Project[]; f
                                 <StepBar steps={r.projects.flatMap((p) => p.steps)} plan={plan} max={8} label={`Tugas selesai ${r.name}`} className="flex-1" />
                             </Share>
                             <Share value={used} over={spent > budget}>
-                                <Progress value={used} tone={spent > budget ? 'danger' : 'info'} label={`Anggaran terpakai ${r.name}`} className="flex-1" />
+                                <Progress value={used} tone={spent > budget ? 'danger' : 'success'} label={`Anggaran terpakai ${r.name}`} className="flex-1" />
                             </Share>
                             <ChevronRight aria-hidden className="size-3.5 text-caption-foreground" />
                         </li>
@@ -369,11 +369,12 @@ function Block({ project: p }: { project: Project }) {
 
 type Due = 'selesai' | 'lewat' | 'akan' | 'terhambat';
 /** Urutannya sama dengan susunan batang dari bawah ke atas. */
-const DUE: Record<Due, { label: string; fill: string; icon: LucideIcon; tone: string }> = {
-    selesai: { label: 'Selesai', fill: 'bg-primary', icon: CheckCircle2, tone: 'text-primary-icon' },
-    lewat: { label: 'Lewat tenggat', fill: 'bg-destructive', icon: Clock, tone: 'text-destructive-text' },
-    akan: { label: 'Akan datang', fill: 'bar-pattern', icon: Circle, tone: 'text-caption-foreground' },
-    terhambat: { label: 'Terhambat', fill: 'bg-accent', icon: TriangleAlert, tone: 'text-accent-text' },
+/** fill: kotak di keterangan. bar: potongan batangnya. */
+const DUE: Record<Due, { label: string; fill: string; bar: string; icon: LucideIcon; tone: string }> = {
+    selesai: { label: 'Selesai', fill: 'bg-primary', bar: 'border bar-active shadow-none!', icon: CheckCircle2, tone: 'text-primary-icon' },
+    lewat: { label: 'Lewat tenggat', fill: 'bg-destructive', bar: 'bar-danger', icon: Clock, tone: 'text-destructive-text' },
+    akan: { label: 'Akan datang', fill: 'bar-pattern', bar: 'bar-pattern', icon: Circle, tone: 'text-caption-foreground' },
+    terhambat: { label: 'Terhambat', fill: 'bg-accent', bar: 'bar-gold shadow-none!', icon: TriangleAlert, tone: 'text-accent-text' },
 };
 const LIST_ORDER: Due[] = ['terhambat', 'lewat', 'akan', 'selesai'];
 const LISTED = 5;
@@ -445,9 +446,9 @@ function WeekChart({ weeks, tasks, projects, today }: { weeks: string[]; tasks: 
                             className="group/tip relative rounded-md"
                         >
                             <span className="flex h-40 items-end justify-center px-[12%] fit:h-[clamp(9rem,36vh,20rem)]">
-                                <span className={clsx('relative flex w-full max-w-[34px] flex-col-reverse gap-0.5 rounded-t-xl transition-[height] duration-300 group-hover/tip:brightness-110', on && 'shadow-glow-bar')} style={{ height: `${(w.items.length / max) * 100}%` }}>
+                                <span className={clsx('relative flex w-full max-w-[34px] flex-col-reverse gap-0.5 rounded-t-lg transition-[height] duration-300 group-hover/tip:brightness-110', on && 'shadow-glow-bar')} style={{ height: `${(w.items.length / max) * 100}%` }}>
                                     {w.parts.map(([id, n], part) => (
-                                        <span key={id} className={clsx('min-h-0 basis-0 rounded-xs', part === w.parts.length - 1 && 'rounded-t-xl', DUE[id].fill)} style={{ flexGrow: n }} />
+                                        <span key={id} className={clsx('min-h-0 basis-0 rounded-xs', part === w.parts.length - 1 && 'rounded-t-lg', DUE[id].bar)} style={{ flexGrow: n }} />
                                     ))}
                                     {on && <BarValue>{w.items.length} tugas</BarValue>}
                                     <Tip title={w.range} className={clsx(i < 2 && 'translate-x-[-20%]! [&>:last-child]:left-[20%]', i > 7 && 'translate-x-[-80%]! [&>:last-child]:left-[80%]')}>
@@ -625,7 +626,7 @@ function AttentionRow({ project: p, tasks, today, open, onToggle }: { project: P
                         <StepBar steps={p.steps} plan={percent(p.planned, p.tasks)} label="Tugas selesai" />
                     </Fact>
                     <Fact label="Anggaran" value={`${spent}%`} note={`${rupiahShort(p.spent)} dari ${rupiahShort(p.budget)}`}>
-                        <Progress value={spent} tone={p.overBudget ? 'danger' : 'info'} label={`Anggaran terpakai ${p.name}`} />
+                        <Progress value={spent} tone={p.overBudget ? 'danger' : 'success'} label={`Anggaran terpakai ${p.name}`} />
                     </Fact>
                     <Fact label="Selesai proyek" value={date(p.end)} note={left < 0 ? `lewat ${-left} hari` : left ? `${left} hari lagi` : 'hari ini'} />
                 </dl>
@@ -704,7 +705,7 @@ function Workload({ people, overload, query, className }: { people: Worker[]; ov
                                 </span>
                                 <span aria-hidden className="flex gap-[3px]">
                                     {Array.from({ length: overload }, (_, i) => (
-                                        <span key={i} className={clsx('size-3.5 rounded-[4px]', i >= p.active ? 'bg-track' : full ? 'bg-destructive' : 'bg-primary')} />
+                                        <span key={i} className={clsx('size-3.5 rounded-[4px]', i >= p.active ? 'bg-track' : full ? 'glow-danger' : 'glow-brand')} />
                                     ))}
                                 </span>
                                 <span className={clsx('w-6 text-right text-xs font-semibold tabular-nums', full && 'text-destructive-text')}>

@@ -34,9 +34,9 @@ export function WeekCard({ people, days, title = 'Lima hari kerja ke depan', cla
             </p>
             <div className="relative mt-4 h-28 min-h-28 grow border-b border-border-strong">
                 <ul className="flex h-full items-end">
-                    {shown.map(({ day, value }) => (
+                    {shown.map(({ day, value }, i) => (
                         <li key={day} className="group/tip relative flex h-full flex-1 items-end justify-center">
-                            <span aria-hidden className={clsx('block w-full max-w-[34px] rise-in rounded-t-xl', value > limit ? 'bg-destructive' : value ? 'bg-primary' : 'bg-track')} style={{ height: value ? `${Math.max(4, (value / max) * 100)}%` : '3px' }} />
+                            <span aria-hidden className={clsx('block w-full max-w-[34px] rise-in rounded-t-lg', value ? ['border border-b-0', value > limit ? 'bar-danger' : i === 0 ? 'bar-active' : 'bar-idle group-hover/tip:bar-active'] : 'bg-track')} style={{ height: value ? `${Math.max(4, (value / max) * 100)}%` : '3px' }} />
                             <Tip title={longDate(day)} className="left-1/2">
                                 <span>
                                     {hours(value)} dari {hours(limit)}
@@ -76,10 +76,10 @@ export function WeekCard({ people, days, title = 'Lima hari kerja ke depan', cla
 /** Warna petak menurut bagian jam kerja yang terpakai. Angkanya selalu tertulis di petak. */
 const LEVELS = [
     { upTo: 0, label: 'Kosong', fill: 'bg-track text-caption-foreground' },
-    { upTo: 0.5, label: 'Sampai 50%', fill: 'bg-primary/20 text-foreground' },
-    { upTo: 0.85, label: 'Sampai 85%', fill: 'bg-primary/45 text-foreground' },
-    { upTo: 1, label: 'Penuh', fill: 'bg-primary text-primary-foreground' },
-    { upTo: Infinity, label: 'Melebihi jam kerja', fill: 'bg-destructive text-primary-foreground' },
+    { upTo: 0.5, label: 'Sampai 50%', fill: 'bg-linear-to-b from-primary/30 to-primary/10 text-foreground' },
+    { upTo: 0.85, label: 'Sampai 85%', fill: 'bg-linear-to-b from-primary/60 to-primary/30 text-foreground' },
+    { upTo: 1, label: 'Penuh', fill: 'bg-linear-to-b from-primary to-primary/85 text-primary-foreground shadow-[0_0_10px_-2px] shadow-primary/70' },
+    { upTo: Infinity, label: 'Melebihi jam kerja', fill: 'bg-linear-to-b from-destructive to-destructive/85 text-primary-foreground shadow-[0_0_10px_-2px] shadow-destructive/70' },
 ];
 const level = (part: number) => LEVELS.find((l) => part <= l.upTo)!;
 

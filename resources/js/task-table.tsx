@@ -133,7 +133,7 @@ export function TaskTable({ tasks }: { tasks: Task[] }) {
                                             </td>
                                             <td className="w-32">
                                                 <span aria-hidden title={`${shortDate(t.start)} – ${shortDate(t.due)}`} className="relative block h-2 w-28 rounded-full bg-track">
-                                                    <span className={clsx('absolute inset-y-0 min-w-1 rounded-full', stepStates[t.state].fill)} style={{ left: `${at(dayNumber(t.start))}%`, right: `${100 - at(dayNumber(t.due) + 1)}%` }} />
+                                                    <span className={clsx('absolute inset-y-0 min-w-1 rounded-full', stepStates[t.state].bar)} style={{ left: `${at(dayNumber(t.start))}%`, right: `${100 - at(dayNumber(t.due) + 1)}%` }} />
                                                     <span className="absolute -inset-y-1 w-px bg-accent" style={{ left: `${at(dayNumber(today))}%` }} />
                                                 </span>
                                                 <span className="sr-only">Mulai {date(t.start)}</span>

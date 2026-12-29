@@ -125,7 +125,7 @@ export function PageHeader({ title, scope, children, actions }: { title: string;
     );
 }
 
-const progressTones = { success: 'bg-primary-icon', info: 'bg-chart-3', danger: 'bg-destructive-hover' };
+const progressTones = { success: 'glow-brand', danger: 'glow-danger' };
 
 /** Batang utuh untuk uang dan waktu. Untuk tugas, pakai StepBar. */
 export function Progress({ value, label, tone = 'success', className }: { value: number; label: string; tone?: keyof typeof progressTones; className?: string }) {
@@ -140,12 +140,13 @@ export function Progress({ value, label, tone = 'success', className }: { value:
 /** Potongan kosong. Token track terlalu samar di mode gelap bila potongannya harus bisa dihitung. */
 const emptyStep = 'bg-track dark:bg-muted-foreground/30';
 
-export const stepStates: Record<StepState, { label: string; fill: string; text?: string }> = {
-    selesai: { label: 'selesai', fill: 'bg-primary' },
-    terlambat: { label: 'terlambat', fill: 'bg-destructive', text: 'font-semibold text-destructive-text' },
-    terhambat: { label: 'terhambat', fill: 'bg-accent', text: 'font-semibold text-accent-text' },
-    berjalan: { label: 'berjalan', fill: 'bg-chart-3' },
-    belum: { label: 'belum mulai', fill: emptyStep },
+/** fill: titik di keterangan. bar: potongan batangnya. */
+export const stepStates: Record<StepState, { label: string; fill: string; bar: string; text?: string }> = {
+    selesai: { label: 'selesai', fill: 'bg-primary', bar: 'glow-brand' },
+    terlambat: { label: 'terlambat', fill: 'bg-destructive', bar: 'glow-danger', text: 'font-semibold text-destructive-text' },
+    terhambat: { label: 'terhambat', fill: 'bg-accent', bar: 'glow-gold', text: 'font-semibold text-accent-text' },
+    berjalan: { label: 'berjalan', fill: 'bg-chart-3', bar: 'glow-info' },
+    belum: { label: 'belum mulai', fill: emptyStep, bar: emptyStep },
 };
 
 const groupSteps = (steps: Step[]) => (Object.keys(stepStates) as StepState[]).map((state) => steps.filter((s) => s.state === state)).filter((list) => list.length);
@@ -169,7 +170,7 @@ export function Steps({ steps, max = 12, axis }: { steps: Step[]; max?: number; 
                 return (
                     <span key={i} data-step className="group/step relative min-w-0 basis-0 before:absolute before:-inset-x-px before:-inset-y-1.5" style={{ flexGrow: list.length }}>
                         <span
-                            className={clsx('block h-full rounded-xs group-hover/step:brightness-125', stepStates[state].fill, axis && i === 0 && 'rounded-l-full', axis && !axis.openEnd && i === parts.length - 1 && 'rounded-r-full')}
+                            className={clsx('block h-full rounded-xs group-hover/step:brightness-125', stepStates[state].bar, i === 0 && 'rounded-l-full', !axis?.openEnd && i === parts.length - 1 && 'rounded-r-full')}
                         />
                         <Tip step title={list.length > 1 ? `${list.length} tugas ${stepStates[state].label}` : title} at={axis ? (axis.left + axis.width * middle) / 100 : middle}>
                             {list.length > 1 ? (

@@ -128,6 +128,23 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
                 >
                     {showToday && <span aria-hidden className="absolute inset-y-0 w-px bg-accent" style={{ left: `${x(current.date)}%` }} />}
                     <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+                        {/* Pendar garis: garis yang sama, lebih tebal dan samar, di bawahnya. */}
+                        {SERIES.map(
+                            (s) =>
+                                !('dash' in s) && (
+                                    <polyline
+                                        key={`pendar-${s.key}`}
+                                        points={points.flatMap((p) => (p[s.key] === null ? [] : `${x(p.date)},${y(p[s.key]!)}`)).join(' ')}
+                                        fill="none"
+                                        strokeWidth="8"
+                                        strokeOpacity="0.18"
+                                        strokeLinejoin="round"
+                                        strokeLinecap="round"
+                                        vectorEffect="non-scaling-stroke"
+                                        className={s.stroke}
+                                    />
+                                ),
+                        )}
                         {SERIES.map((s) => (
                             <polyline
                                 key={s.key}
