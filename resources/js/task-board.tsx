@@ -1,12 +1,12 @@
 import { Link, usePage, useRemember } from '@inertiajs/react';
 import clsx from 'clsx';
 import { ArrowRightLeft } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { daysBetween, shortDate } from './format';
 import { isLate, TaskLink, TaskMarks, TaskNote } from './project-parts';
 import { CheckButtons, NEXT, useStatusChange, waits } from './task-status';
 import type { SharedProps, Task, TaskStatus } from './types';
-import { Avatar, Badge, Button, buttonClass, Pill, taskStates } from './ui';
+import { Avatar, Badge, Button, buttonClass, morph, Pill, taskStates } from './ui';
 
 /** at: tanggal selesainya. */
 type BoardTask = Task & { at?: string };
@@ -41,7 +41,7 @@ export function TaskBoard({ tasks, done }: { tasks: Task[]; done: (Task & { at: 
     return (
         <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
-                <select aria-label="Saring proyek" className="control w-full! sm:w-64!" value={project} onChange={(e) => setProject(Number(e.target.value))}>
+                <select aria-label="Saring proyek" className="control w-full! sm:w-64!" value={project} onChange={(e) => morph(() => setProject(Number(e.target.value)))}>
                     <option value={0}>Semua proyek</option>
                     {projects.map(([id, name]) => (
                         <option key={id} value={id}>
@@ -49,7 +49,7 @@ export function TaskBoard({ tasks, done }: { tasks: Task[]; done: (Task & { at: 
                         </option>
                     ))}
                 </select>
-                <select aria-label="Saring orang" className="control w-full! sm:w-56!" value={person} onChange={(e) => setPerson(Number(e.target.value))}>
+                <select aria-label="Saring orang" className="control w-full! sm:w-56!" value={person} onChange={(e) => morph(() => setPerson(Number(e.target.value)))}>
                     <option value={0}>Semua orang</option>
                     {people.map(([id, name]) => (
                         <option key={id} value={id}>
@@ -57,10 +57,10 @@ export function TaskBoard({ tasks, done }: { tasks: Task[]; done: (Task & { at: 
                         </option>
                     ))}
                 </select>
-                <Pill on={lateOnly} count={late.length} disabled={!late.length && !lateOnly} onClick={() => setLateOnly(!lateOnly)}>
+                <Pill on={lateOnly} count={late.length} disabled={!late.length && !lateOnly} onClick={() => morph(() => setLateOnly(!lateOnly))}>
                     Lewat tenggat
                 </Pill>
-                <Pill on={urgentOnly} count={urgent.length} disabled={!urgent.length && !urgentOnly} onClick={() => setUrgentOnly(!urgentOnly)}>
+                <Pill on={urgentOnly} count={urgent.length} disabled={!urgent.length && !urgentOnly} onClick={() => morph(() => setUrgentOnly(!urgentOnly))}>
                     Prioritas tinggi
                 </Pill>
             </div>
@@ -138,7 +138,8 @@ function BoardCard({ task: t, onDrag }: { task: BoardTask; onDrag: (on: boolean)
                 onDrag(true);
             }}
             onDragEnd={() => onDrag(false)}
-            className={clsx('space-y-2 rounded-lg border bg-card p-3', t.canUpdate && 'cursor-grab active:cursor-grabbing')}
+            style={{ viewTransitionName: `tugas-${t.id}`, viewTransitionClass: 'geser' } as CSSProperties}
+            className={clsx('space-y-2 rounded-lg border bg-card p-3 transition hover:border-border-strong hover:shadow-card', t.canUpdate && 'cursor-grab active:cursor-grabbing')}
         >
             <div>
                 <Link href={`/proyek/${t.projectId}`} className="block truncate text-xs text-primary-text underline-offset-4 hover:underline">

@@ -2,11 +2,10 @@ import { Head, Link, usePage, useRemember } from '@inertiajs/react';
 import clsx from 'clsx';
 import { CheckCircle2, FolderKanban, RotateCcw, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
-import { flushSync } from 'react-dom';
 import { monthName, rupiahShort, shortMonth, thousands } from '../format';
 import { Board, FULL, ROW, Screen, WIDE, WIDE_RIGHT } from '../project-parts';
 import type { Project, SharedProps } from '../types';
-import { Badge, BarValue, Button, Card, Empty, PageHeader, projectState, Tip } from '../ui';
+import { Badge, BarValue, Button, Card, Empty, morph, PageHeader, projectState, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 type Measured = Pick<Project, 'id' | 'name' | 'unit' | 'sector' | 'status' | 'condition' | 'daysLate' | 'done' | 'planned' | 'budget' | 'spent' | 'overBudget'> & { due: number[]; onTime: number[] };
@@ -49,12 +48,6 @@ function measure(projects: Measured[], decisions: Decision[], targets: Targets):
     };
 }
 const gap = (scores: Scores) => sum(KEYS, (k) => scores[k].gap);
-
-/** Unit berpindah ke tempat barunya, bukan hilang lalu muncul. Browser yang belum mendukung langsung menampilkan hasilnya. */
-function morph(change: () => void) {
-    if (!('startViewTransition' in document) || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
-    document.startViewTransition(() => flushSync(change));
-}
 
 /** false hanya sesaat setelah halaman dibuka, supaya gauge dan batang tumbuh dari nol. */
 function useGrown() {

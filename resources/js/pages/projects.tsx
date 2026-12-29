@@ -1,14 +1,14 @@
 import { Head, Link, usePage, useRemember } from '@inertiajs/react';
 import clsx from 'clsx';
 import { Banknote, CalendarClock, FileSpreadsheet, FolderKanban, LayoutGrid, ListChecks, Plus, Rows3, Search, SearchX, Users, type LucideIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { date, dayNumber, daysBetween, dueIn, rupiahShort, time } from '../format';
 import { NewTask } from '../new-task';
 import { sectionUrl, TaskLink } from '../project-parts';
 import { ProposeModal } from '../propose-modal';
 import { TaskStatusControl } from '../task-status';
 import type { Person, Project, SharedProps, StepState, Task, Unit } from '../types';
-import { AvatarStack, Badge, Button, buttonClass, Card, Dot, Empty, PageHeader, Pill, projectState, StepBar, StepLegend, stepStates, teamLabel } from '../ui';
+import { AvatarStack, Badge, Button, buttonClass, Card, Dot, Empty, morph, PageHeader, Pill, projectState, StepBar, StepLegend, stepStates, teamLabel } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 /** next: tiga tugas terbuka dengan tenggat terdekat. waiting: pengajuan yang menunggu keputusan. openFeedback: feedback yang belum dijawab manajer. */
@@ -80,7 +80,7 @@ export default function Projects({ projects, managers, units }: { projects: List
                     {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((id) => {
                         const [label, Icon] = VIEWS[id];
                         return (
-                            <Button key={id} variant="ghost" aria-pressed={view === id} onClick={() => setView(id)} className={clsx(view === id && 'bg-primary-soft! text-primary-text!')}>
+                            <Button key={id} variant="ghost" aria-pressed={view === id} onClick={() => morph(() => setView(id))} className={clsx(view === id && 'bg-primary-soft! text-primary-text!')}>
                                 <Icon /> {label}
                             </Button>
                         );
@@ -91,7 +91,7 @@ export default function Projects({ projects, managers, units }: { projects: List
                 {Object.entries(CONDITIONS).map(([id, [label, match]]) => {
                     const count = found.filter(match).length;
                     return (
-                        <Pill key={id} on={condition === id} count={count} disabled={!count && condition !== id} onClick={() => setCondition(id)}>
+                        <Pill key={id} on={condition === id} count={count} disabled={!count && condition !== id} onClick={() => morph(() => setCondition(id))}>
                             {label}
                         </Pill>
                     );
@@ -213,7 +213,7 @@ function ProjectCard({ project: p, today, brief }: { project: Listed; today: str
     const pending = [p.condition === 'berisiko' && p.forecastEnd && `perkiraan lewat ${daysBetween(p.end, p.forecastEnd)} hari`, p.blocked && `${p.blocked} hambatan`, p.waiting && `${p.waiting} pengajuan`, p.openFeedback && `${p.openFeedback} feedback`].filter(Boolean).join(', ');
     const [adding, setAdding] = useState(false);
     return (
-        <li className={clsx('grid grid-rows-subgrid gap-y-0 rounded-xl border bg-card p-5 text-card-foreground transition-colors hover:border-border-strong', brief ? 'row-span-4' : 'row-span-5')}>
+        <li style={{ viewTransitionName: `proyek-${p.id}`, viewTransitionClass: 'geser' } as CSSProperties} className={clsx('grid grid-rows-subgrid gap-y-0 relative rounded-xl border bg-card p-5 text-card-foreground transition hover:z-10 hover:border-border-strong hover:shadow-card has-focus-visible:z-10', brief ? 'row-span-4' : 'row-span-5')}>
             <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="inline-flex items-center gap-1.5 rounded-full border bg-secondary px-2.5 py-0.5 text-xs font-medium">
@@ -315,7 +315,7 @@ function MiniPlan({ project: p, today }: { project: Listed; today: string }) {
         <div aria-hidden className="relative mt-3 space-y-0.5 rounded-lg bg-secondary px-1.5 py-2">
             {p.bars.map((b, i) => (
                 <span key={i} className="relative block h-1">
-                    <span className={clsx('absolute inset-y-0 rounded-full', stepStates[b.state].bar)} style={{ left: `${at(dayNumber(b.start))}%`, right: `${100 - at(dayNumber(b.due) + 1)}%` }} />
+                    <span className={clsx('absolute inset-y-0 rounded-full', 'grow-in', stepStates[b.state].bar)} style={{ left: `${at(dayNumber(b.start))}%`, right: `${100 - at(dayNumber(b.due) + 1)}%` }} />
                 </span>
             ))}
             <span className="absolute inset-y-1 w-px bg-accent" style={{ left: `${at(dayNumber(today))}%` }} />

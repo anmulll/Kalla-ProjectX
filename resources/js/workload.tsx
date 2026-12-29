@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { date, dayNumber, longDate, shortDate } from './format';
 import { TaskLink } from './project-parts';
 import type { Load, LoadTask } from './types';
-import { Avatar, Card, Tip } from './ui';
+import { Avatar, Card, CountUp, Tip } from './ui';
 
 const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
 export const hours = (n: number) => `${number.format(n)} jam`;
@@ -29,7 +29,7 @@ export function WeekCard({ people, days, title = 'Lima hari kerja ke depan', cla
         <section aria-label={title} className={clsx('flex flex-col rounded-xl border bg-card p-4 sm:p-5', className)}>
             <h2 className="text-sm font-medium text-caption-foreground">{title}</h2>
             <p className="mt-1 text-metric font-bold tracking-tight tabular-nums">
-                {number.format(booked)}
+                <CountUp value={number.format(booked)} />
                 <span className="text-base font-medium text-caption-foreground"> dari {hours(capacity)}</span>
             </p>
             <div className="relative mt-4 h-28 min-h-28 grow border-b border-border-strong">

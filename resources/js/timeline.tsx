@@ -285,7 +285,7 @@ function BarRow({ bar, row, at, today, lines, percent, stuck, roomy }: { bar: Ba
             </div>
             <div className={clsx('relative flex min-h-11 items-center', roomy ? 'fit:min-h-[clamp(2.5rem,5.4vh,4rem)]' : 'fit:min-h-[clamp(2.125rem,4vh,2.75rem)]')}>
                 <span aria-hidden>{lines}</span>
-                <span aria-hidden className={clsx('absolute h-7 min-w-2 border fit:h-6', !bar.steps && 'overflow-hidden', barTones[bar.tone], bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%` }}>
+                <span aria-hidden className={clsx('absolute h-7 min-w-2 reveal-x border fit:h-6', !bar.steps && 'overflow-hidden', barTones[bar.tone], bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%` }}>
                     {bar.steps ? <Steps steps={bar.steps} axis={{ left, width, openEnd: bar.lateSince === bar.end }} /> : bar.fill && <span className={clsx('block h-full', stepStates[bar.fill].bar)} />}
                 </span>
                 {bar.lateSince && (

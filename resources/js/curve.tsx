@@ -127,7 +127,7 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
                     onBlur={() => setAt(null)}
                 >
                     {showToday && <span aria-hidden className="absolute inset-y-0 w-px bg-accent" style={{ left: `${x(current.date)}%` }} />}
-                    <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+                    <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full reveal-x overflow-visible">
                         {/* Pendar garis: garis yang sama, lebih tebal dan samar, di bawahnya. */}
                         {SERIES.map(
                             (s) =>

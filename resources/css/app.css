@@ -179,6 +179,78 @@ html #nprogress .bar {
         transform: scaleY(0);
     }
 }
+/* Gerak. Semuanya hanya masuk dari keadaan awal, jadi bila animasinya tidak jalan isinya tetap terlihat.
+   Aturan prefers-reduced-motion di akhir berkas mematikannya.
+   enter memakai transform supaya tidak menimpa translate yang dipakai untuk memusatkan. */
+@keyframes enter {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+}
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes slide-in {
+    from {
+        transform: translateX(-100%);
+    }
+}
+/* Disingkap dari kiri. Batasnya dilonggarkan supaya pendarnya tidak terpotong. */
+@keyframes reveal-x {
+    from {
+        clip-path: inset(-12px 100% -12px -12px);
+    }
+    to {
+        clip-path: inset(-12px);
+    }
+}
+/* Sisa waktu tombol Urungkan. */
+@keyframes drain {
+    to {
+        scale: 0 1;
+    }
+}
+@utility enter {
+    animation: enter 250ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+@utility fade-in {
+    animation: fade-in 150ms ease-out backwards;
+}
+@utility reveal-x {
+    animation: reveal-x 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+@layer base {
+    /* Isi halaman masuk berurutan saat berpindah halaman atau tampilan. */
+    #isi > * {
+        animation: enter 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    #isi > :nth-child(2) {
+        animation-delay: 50ms;
+    }
+    #isi > :nth-child(3) {
+        animation-delay: 100ms;
+    }
+    #isi > :nth-child(n + 4) {
+        animation-delay: 150ms;
+    }
+    dialog[open] {
+        animation: enter 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    dialog[open]::backdrop {
+        animation: fade-in 220ms ease-out;
+    }
+}
+
+/* Kartu yang berpindah kolom atau tersaring meluncur ke tempat barunya. */
+::view-transition-group(.geser) {
+    animation-duration: 400ms;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 @utility grow-in {
     transform-origin: left;
     animation: grow-in 700ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -455,6 +527,12 @@ html #nprogress .bar {
     ::before,
     ::after {
         transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-delay: 0ms !important;
+    }
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
         animation-duration: 0.01ms !important;
     }
 }

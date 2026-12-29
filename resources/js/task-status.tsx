@@ -89,7 +89,7 @@ export function useStatusChange(task: Task) {
         if (status === 'terhambat') return setAsking('blocked');
         // Pekerjaan orang lain yang sudah selesai dikembalikan dengan alasan, bukan sekadar diganti statusnya.
         if (task.canSendBack) return setAsking('back');
-        router.patch(url, { status }, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onError: (errors) => setError(Object.values(errors)[0]) });
+        router.patch(url, { status }, { viewTransition: true, preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onError: (errors) => setError(Object.values(errors)[0]) });
     };
     const after = (
         <>

@@ -189,7 +189,7 @@ export function Schedule({ projects, tasks, today, weeks: asked, weekStart = 1, 
                                                             onPointerDown={(e) => begin(e, t, 'move')}
                                                             // Klik dari mouse sudah ditangani saat tombolnya dilepas. Sentuhan dan keyboard tetap lewat tautan.
                                                             onClickCapture={(e) => t.canSchedule && e.detail > 0 && !e.ctrlKey && !e.metaKey && (e.nativeEvent as globalThis.PointerEvent).pointerType !== 'touch' && (e.preventDefault(), e.stopPropagation())}
-                                                            className={clsx('group/tip absolute top-0.5 h-7 rounded-full border text-xs hover:z-10', barTones[b.late ? 'danger' : taskStates[t.status].tone], t.canSchedule && 'cursor-grab select-none active:cursor-grabbing', drag?.id === t.id && 'z-10 shadow-card')}
+                                                            className={clsx('group/tip absolute top-0.5 h-7 reveal-x rounded-full border text-xs hover:z-10', barTones[b.late ? 'danger' : taskStates[t.status].tone], t.canSchedule && 'cursor-grab select-none active:cursor-grabbing', drag?.id === t.id && 'z-10 shadow-card')}
                                                             style={{ left: `${x}%`, width: `${y - x}%` }}
                                                         >
                                                             {b.late && y > solid && <span aria-hidden className="late-hatch absolute inset-y-0 right-0 rounded-r-full" style={{ width: `${((y - solid) / (y - x)) * 100}%` }} />}

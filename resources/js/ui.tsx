@@ -1,12 +1,13 @@
 import { Link, router } from '@inertiajs/react';
 import clsx from 'clsx';
 import { X, type LucideIcon } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { date, initials, thousands } from './format';
 import type { Member, Project, Step, StepState, TaskStatus } from './types';
 
 const buttonBase =
-    'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-sm transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0';
+    'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-sm transition active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0';
 const buttonVariants = {
     primary: 'border-transparent bg-primary font-semibold text-primary-foreground shadow-glow-action hover:bg-primary-hover',
     outline: 'border-border-green bg-card font-medium text-foreground hover:bg-muted-hover',
@@ -97,13 +98,40 @@ export const BarValue = ({ children }: { children: ReactNode }) => (
     </span>
 );
 
+/** Yang berubah berpindah ke tempat barunya, bukan hilang lalu muncul. Browser yang belum mendukung langsung menampilkan hasilnya. */
+export function morph(change: () => void) {
+    if (!('startViewTransition' in document) || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+    document.startViewTransition(() => flushSync(change));
+}
+
+/** Angka utama berhitung dari nilai sebelumnya (nol saat halaman dibuka). Teks sesudah angkanya dibiarkan; yang tidak diawali bilangan bulat tampil apa adanya. */
+export function CountUp({ value }: { value: number | string }) {
+    const [, digits, rest] = String(value).match(/^(\d+)(?![.,]?\d)(.*)$/) ?? [];
+    const target = Number(digits ?? 0);
+    const [shown, setShown] = useState(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? target : 0));
+    const last = useRef(shown);
+    useEffect(() => {
+        const begin = last.current;
+        const start = performance.now();
+        const tick = (now: number) => {
+            const part = Math.min(1, Math.max(0, (now - start) / 600));
+            last.current = Math.round(begin + (target - begin) * (1 - (1 - part) ** 3));
+            setShown(last.current);
+            if (part < 1) frame = requestAnimationFrame(tick);
+        };
+        let frame = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(frame);
+    }, [target]);
+    return digits === undefined ? <>{value}</> : <>{shown + rest}</>;
+}
+
 /** Kartu satu angka utama. */
 export function Figure({ label, value, children, className }: { label: string; value: ReactNode; children: ReactNode; className?: string }) {
     return (
         <section aria-label={label} className={clsx('flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 sm:p-5 fit:justify-start fit:gap-3 fit:px-5 fit:py-3.5', className)}>
             <div>
                 <h2 className="text-sm font-medium text-caption-foreground">{label}</h2>
-                <p className="mt-1 text-metric font-bold tracking-tight tabular-nums fit:mt-0">{value}</p>
+                <p className="mt-1 text-metric font-bold tracking-tight tabular-nums fit:mt-0">{typeof value === 'string' || typeof value === 'number' ? <CountUp value={value} /> : value}</p>
             </div>
             {children}
         </section>
@@ -242,7 +270,7 @@ export function Pill({ on, dot, count, children, ...props }: { on: boolean; dot?
             type="button"
             aria-pressed={on}
             className={clsx(
-                'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 fit:min-h-8 fit:px-2.5 text-xs font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50',
+                'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 fit:min-h-8 fit:px-2.5 text-xs font-medium whitespace-nowrap transition active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50',
                 on ? 'border-primary-soft-border bg-primary-soft text-primary-text' : 'border-border-control bg-secondary text-secondary-foreground hover:bg-muted-hover hover:text-foreground',
             )}
             {...props}
@@ -266,7 +294,7 @@ export function Tip({ title, children, className, style, step, at = 0.5 }: { tit
             data-tip={style ? undefined : ''}
             style={step ? { translate: `${-at * 100}% 0` } : style}
             className={clsx(
-                'pointer-events-none absolute bottom-full z-20 mb-1.5 hidden w-max max-w-64 -translate-x-1/2 flex-col rounded-md bg-inverse px-3 py-2 text-left text-xs font-normal text-inverse-muted shadow-card',
+                'pointer-events-none absolute bottom-full z-20 mb-1.5 hidden fade-in w-max max-w-64 -translate-x-1/2 flex-col rounded-md bg-inverse px-3 py-2 text-left text-xs font-normal text-inverse-muted shadow-card',
                 step ? 'left-1/2 mb-2.5! group-hover/step:flex max-sm:max-w-40' : 'group-hover/tip:flex group-focus-visible/tip:flex',
                 className,
             )}

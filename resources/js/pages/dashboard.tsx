@@ -7,7 +7,7 @@ import { date, dayNumber, daysBetween, fromDayNumber, longDate, rupiahShort, sho
 import { Timeline, type Bar } from '../timeline';
 import { Board, FULL, LEFT, RIGHT, ROW, Screen, taskUrl, WIDE, WIDE_RIGHT } from '../project-parts';
 import type { Approval, CalendarEvent, Condition, Project, SharedProps, Task } from '../types';
-import { Avatar, Badge, BarValue, Button, buttonClass, Card, Empty, Figure, LinkButton, PageHeader, Pill, Progress, projectState, StepBar, StepLegend, stepStates, Tip } from '../ui';
+import { Avatar, Badge, BarValue, Button, buttonClass, Card, CountUp, Empty, Figure, LinkButton, PageHeader, Pill, Progress, projectState, StepBar, StepLegend, stepStates, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 type DueTask = Pick<Task, 'id' | 'projectId' | 'title' | 'assigneeId' | 'assignee' | 'due' | 'status' | 'reason'>;
@@ -415,7 +415,9 @@ function WeekChart({ weeks, tasks, projects, today }: { weeks: string[]; tasks: 
             }
         >
             <p aria-live="polite" className="flex flex-wrap items-baseline gap-x-2.5">
-                <span className="text-metric-sm font-bold tracking-tight tabular-nums">{week.items.length} tugas</span>
+                <span className="text-metric-sm font-bold tracking-tight tabular-nums">
+                    <CountUp value={`${week.items.length} tugas`} />
+                </span>
                 <span className="text-xs text-caption-foreground">
                     jatuh tempo {when}
                     {busiest && ', terpadat'}
@@ -619,7 +621,7 @@ function AttentionRow({ project: p, tasks, today, open, onToggle }: { project: P
                     <ChevronDown aria-hidden className={clsx('col-start-2 row-span-3 row-start-1 size-4 text-caption-foreground transition-transform md:col-start-4 md:row-span-1', open && 'rotate-180')} />
                 </button>
             </h3>
-            <div id={panel} hidden={!open} className="mb-3 rounded-lg border border-border-faint bg-background p-4 fit:mb-2">
+            <div id={panel} hidden={!open} className="enter mb-3 rounded-lg border border-border-faint bg-background p-4 fit:mb-2">
                 <p className="mb-3 max-w-[70ch]">{reason ?? (cause ? 'Penanggung jawab belum mencatat alasannya.' : p.condition === 'berisiko' ? (p.forecastEnd ? `Tugas ini membuat proyek diperkirakan selesai ${daysBetween(p.end, p.forecastEnd)} hari lewat tenggat.` : 'Tambahkan tugas supaya kemajuannya terlihat.') : p.overBudget ? 'Realisasi sudah melewati anggaran yang disetujui.' : 'Semua tugas selesai, tetapi proyek belum ditutup.')}</p>
                 <dl className="grid gap-4 text-xs text-caption-foreground sm:grid-cols-3">
                     <Fact label="Tugas selesai" value={`${p.done} dari ${p.tasks}`} note={p.planned === p.done ? 'sesuai rencana hari ini' : `rencana hari ini ${p.planned}`}>

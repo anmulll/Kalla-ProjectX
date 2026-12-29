@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { dayNumber, daysBetween, shortDate, shortMonth } from './format';
 import { isLate, taskUrl } from './project-parts';
 import type { Load, DatedTask, Project, Task } from './types';
-import { Avatar, Badge, Card, Dot, Empty, LinkButton, Progress, StepBar, StepLegend, taskStates } from './ui';
+import { Avatar, Badge, Card, CountUp, Dot, Empty, LinkButton, Progress, StepBar, StepLegend, taskStates } from './ui';
 import { dayName, hours, week } from './workload';
 
 export type Activity = { id: number; user: string; type: string; status: Task['status'] | null; taskId: number; task: string; project: string; ago: string };
@@ -47,7 +47,9 @@ export function OpenTasks({ tasks, today, colour, className }: { tasks: DatedTas
                 )}
             </div>
             <div className="flex gap-4">
-                <p className="text-metric font-bold tracking-tight tabular-nums">{open.length}</p>
+                <p className="text-metric font-bold tracking-tight tabular-nums">
+                    <CountUp value={open.length} />
+                </p>
                 <ul className="min-w-0 flex-1 space-y-1.5">
                     {open.slice(0, 3).map((t) => (
                         <li key={t.id}>
@@ -76,7 +78,7 @@ export function ProjectsOnTrack({ projects, className }: { projects: Project[]; 
         <section aria-label="Proyek sesuai jadwal" className={clsx(PANEL, className)}>
             <Head title="Proyek sesuai jadwal" href="/proyek" label="Buka semua proyek" />
             <p className="-mt-3 text-metric font-bold tracking-tight tabular-nums">
-                {projects.filter((p) => p.condition === 'sesuai').length}
+                <CountUp value={projects.filter((p) => p.condition === 'sesuai').length} />
                 <span className="text-base font-medium text-caption-foreground">/{projects.length}</span>
             </p>
             <ul className="space-y-2">

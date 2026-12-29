@@ -103,7 +103,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     const [path] = url.split('?');
     const [password, setPassword] = useState(false);
     return (
-        <div className="flex h-full flex-col gap-6 overflow-y-auto p-5">
+        <div className="relative flex h-full flex-col gap-6 overflow-y-auto p-5">
             <nav aria-label="Menu utama" className="space-y-1.5">
                 {pagesFor(user).map(([href, label, Icon]) => {
                     const active = isActive(href, path);
@@ -186,7 +186,7 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
         ref.current!.showModal();
     }, []);
     return (
-        <dialog ref={ref} aria-label="Menu" onClose={onClose} onClick={(e) => e.target === e.currentTarget && onClose()} className="m-0 h-dvh max-h-none w-72 border-r bg-sidebar p-0">
+        <dialog ref={ref} aria-label="Menu" onClose={onClose} onClick={(e) => e.target === e.currentTarget && onClose()} className="open:animate-[slide-in_260ms_cubic-bezier(0.16,1,0.3,1)] m-0 h-dvh max-h-none w-72 border-r bg-sidebar p-0">
             <div className="flex h-full flex-col">
                 <div className="flex items-center justify-between px-5 pt-4">
                     <Brand />
@@ -267,10 +267,10 @@ function Notifications({ unread }: { unread: number }) {
 
 function Toast() {
     const { props, url } = usePage<SharedProps>();
-    const [shown, setShown] = useState<{ text: string; undo: SharedProps['undo']; proof: string | null } | null>(null);
+    const [shown, setShown] = useState<{ at: number; text: string; undo: SharedProps['undo']; proof: string | null } | null>(null);
     // props baru di setiap kunjungan, jadi pesan yang sama dua kali tetap muncul dua kali.
     useEffect(() => {
-        if (props.message) setShown({ text: props.message, undo: props.undo, proof: props.proof });
+        if (props.message) setShown({ at: Date.now(), text: props.message, undo: props.undo, proof: props.proof });
     }, [props]);
     useEffect(() => {
         if (!shown) return;
@@ -280,7 +280,8 @@ function Toast() {
     return (
         <div role="status" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-end lg:bottom-6">
             {shown && (
-                <p className="flex items-center gap-2.5 rounded-xl border border-primary-soft-border bg-popover px-4 py-3 text-sm font-medium shadow-overlay">
+                <p key={shown.at} className="relative flex enter items-center gap-2.5 rounded-xl border border-primary-soft-border bg-popover px-4 py-3 text-sm font-medium shadow-overlay">
+                    {shown.undo && <span aria-hidden className="absolute inset-x-4 bottom-0 h-0.5 origin-left rounded-full bg-primary motion-reduce:hidden" style={{ animation: 'drain 8s linear forwards' }} />}
                     <span aria-hidden className="size-2 shrink-0 rounded-full bg-primary" />
                     {shown.text}
                     {/* Di halaman tugasnya sendiri kotak unggahnya sudah ada. */}

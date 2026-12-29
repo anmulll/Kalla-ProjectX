@@ -210,7 +210,7 @@ function PhaseTasks({ name, project, tasks, delays, today, canManage, onEdit, al
                 )}
             </h3>
             {expanded && (
-                <ul>
+                <ul className="enter">
                     {[...open, ...tasks.filter((t) => t.status === 'selesai')].map((t) => {
                         const late = isLate(t, today);
                         return (
