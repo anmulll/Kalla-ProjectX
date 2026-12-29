@@ -198,6 +198,11 @@ html #nprogress .bar {
         transform: translateX(-100%);
     }
 }
+@keyframes slide-right {
+    from {
+        transform: translateX(100%);
+    }
+}
 /* Disingkap dari kiri. Batasnya dilonggarkan supaya pendarnya tidak terpotong. */
 @keyframes reveal-x {
     from {

@@ -1,7 +1,8 @@
 import { Link } from '@inertiajs/react';
 import clsx from 'clsx';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { date, dayNumber, daysBetween, fromDayNumber, longDate, monthName, shortDate, shortMonth } from './format';
+import { useTaskDrawer } from './task-drawer';
 import type { Step, StepState } from './types';
 import { Button, Steps, stepStates, Tip, type Tone } from './ui';
 
@@ -47,6 +48,66 @@ const zooms = [
 const weekday = (n: number) => (n + 3) % 7;
 const weekdayName = new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', weekday: 'short' });
 
+/** Garis atau pita berulang tiap `period` hari mulai hari `first`, sebagai latar supaya tidak membuat ribuan elemen. size 0 = garis 1px. */
+export function stripes(from: number, span: number, first: number, period: number, size: number, color: string) {
+    const length = from + span - first;
+    return (
+        <span
+            className="absolute inset-y-0 right-0"
+            style={{ left: `${((first - from) / span) * 100}%`, backgroundImage: `repeating-linear-gradient(90deg, ${color} 0 ${size ? `${(size / length) * 100}%` : '1px'}, transparent 0 ${(period / length) * 100}%)` }}
+        />
+    );
+}
+
+/** Geser dengan mouse dan perbesar dengan Ctrl + roda (atau cubit di touchpad). Roda biasa tetap menggulir. Hasilnya dipasang pada wadah yang bisa digulir. */
+export function usePan(scroller: RefObject<HTMLDivElement | null>, enabled: boolean, zoom: (direction: 1 | -1, x: number) => void) {
+    const dragged = useRef(false);
+    const turned = useRef(0);
+    // Tanpa daftar ketergantungan: wadahnya bisa baru muncul, dan zoom memakai skala terbaru.
+    useEffect(() => {
+        const el = scroller.current;
+        if (!el) return;
+        const wheel = (e: WheelEvent) => {
+            if (!e.ctrlKey) return;
+            e.preventDefault();
+            turned.current += e.deltaY;
+            if (Math.abs(turned.current) < 40) return;
+            zoom(turned.current < 0 ? 1 : -1, e.clientX);
+            turned.current = 0;
+        };
+        el.addEventListener('wheel', wheel, { passive: false });
+        return () => el.removeEventListener('wheel', wheel);
+    });
+    return {
+        onPointerDown: (down: PointerEvent) => {
+            dragged.current = false;
+            if (!enabled || down.button !== 0 || down.pointerType !== 'mouse') return;
+            const el = scroller.current!;
+            const start = { x: down.clientX, y: down.clientY, left: el.scrollLeft, top: el.scrollTop };
+            const move = (e: globalThis.PointerEvent) => {
+                if (Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) > 5) dragged.current = true;
+                if (!dragged.current) return;
+                el.scrollLeft = start.left - (e.clientX - start.x);
+                el.scrollTop = start.top - (e.clientY - start.y);
+            };
+            const up = () => {
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', up);
+            };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', up);
+        },
+        onDragStart: (e: DragEvent) => e.preventDefault(),
+        onClickCapture: (e: MouseEvent) => {
+            // Lepas setelah menyeret bukan klik.
+            if (!dragged.current) return;
+            dragged.current = false;
+            e.preventDefault();
+            e.stopPropagation();
+        },
+    };
+}
+
 /** Linimasa KALLA: kapsul di atas sumbu waktu yang sama, dengan garis emas untuk hari ini. Bisa diperbesar sampai per hari dan digeser. */
 export function Timeline({ groups, today, deadline, percent }: { groups: { name?: string; note?: string; bars: Bar[] }[]; today: string; deadline?: string; percent?: boolean }) {
     const bars = groups.flatMap((g) => g.bars);
@@ -63,7 +124,6 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
     const track = useRef<HTMLDivElement>(null);
     /** Hari yang harus tetap di posisi x layar yang sama setelah skalanya berubah. */
     const anchor = useRef<{ day: number; x: number } | null>(null);
-    const dragged = useRef(false);
 
     const dayAt = (x: number) => {
         const r = track.current!.getBoundingClientRect();
@@ -90,42 +150,8 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
         anchor.current = null;
     }, [zoom]);
 
-    // Ctrl + roda (atau cubit di touchpad) memperbesar. Roda biasa tetap menggulir halaman.
-    const wheel = useRef<(e: WheelEvent) => void>(() => {});
-    const turned = useRef(0);
-    wheel.current = (e) => {
-        if (!e.ctrlKey) return;
-        e.preventDefault();
-        turned.current += e.deltaY;
-        if (Math.abs(turned.current) < 40) return;
-        zoomTo(zoom - Math.sign(turned.current), e.clientX);
-        turned.current = 0;
-    };
-    useEffect(() => {
-        const el = scroller.current!;
-        const on = (e: WheelEvent) => wheel.current(e);
-        el.addEventListener('wheel', on, { passive: false });
-        return () => el.removeEventListener('wheel', on);
-    }, []);
-
-    const drag = (down: PointerEvent) => {
-        dragged.current = false;
-        if (!px || down.button !== 0 || down.pointerType !== 'mouse') return;
-        const el = scroller.current!;
-        const start = { x: down.clientX, y: down.clientY, left: el.scrollLeft, top: el.scrollTop };
-        const move = (e: globalThis.PointerEvent) => {
-            if (Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) > 5) dragged.current = true;
-            if (!dragged.current) return;
-            el.scrollLeft = start.left - (e.clientX - start.x);
-            el.scrollTop = start.top - (e.clientY - start.y);
-        };
-        const up = () => {
-            window.removeEventListener('pointermove', move);
-            window.removeEventListener('pointerup', up);
-        };
-        window.addEventListener('pointermove', move);
-        window.addEventListener('pointerup', up);
-    };
+    const pan = usePan(scroller, px > 0, (direction, x) => zoomTo(zoom + direction, x));
+    const [openTask, drawer] = useTaskDrawer();
     const hover = (e: PointerEvent) => {
         const r = track.current!.getBoundingClientRect();
         setCursor(e.clientX >= r.left && e.clientX <= r.right ? Math.floor(dayAt(e.clientX)) : null);
@@ -142,13 +168,7 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
     }
     const every = px ? 1 : Math.ceil(months.length / 9);
     const days = px ? Array.from({ length: span }, (_, i) => from + i).filter((n) => px > 5 || weekday(n) === 0) : [];
-    /** Garis tiap minggu atau hari dan arsir akhir pekan, sebagai latar berulang supaya tidak membuat ribuan elemen. */
-    const repeat = (first: number, period: number, size: number, color: string) => (
-        <span
-            className="absolute inset-y-0 right-0"
-            style={{ left: `${((first - from) / span) * 100}%`, backgroundImage: `repeating-linear-gradient(90deg, ${color} 0 ${size ? `${(size / (from + span - first)) * 100}%` : '1px'}, transparent 0 ${(period / (from + span - first)) * 100}%)` }}
-        />
-    );
+    const repeat = (first: number, period: number, size: number, color: string) => stripes(from, span, first, period, size, color);
     const monthStart = `${fromDayNumber(from).slice(0, 7)}-01`;
 
     const lines = (
@@ -165,7 +185,7 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
     );
     const row = clsx('grid', px ? 'grid-cols-[var(--track)] md:grid-cols-[13rem_var(--track)]' : 'md:grid-cols-[minmax(13rem,17rem)_minmax(0,1fr)] md:gap-x-5 fit:grid-cols-[14rem_minmax(0,1fr)] fit:gap-x-3');
     /** Kolom nama tetap terlihat saat sumbunya digeser. */
-    const stuck = px ? 'sticky left-0 z-[5] bg-card md:pr-5' : '';
+    const stuck = px ? 'sticky -left-px z-[5] bg-card md:pr-5' : '';
 
     return (
         <div>
@@ -196,17 +216,9 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
                 role={px ? 'region' : undefined}
                 aria-label={px ? 'Linimasa, bisa digeser' : undefined}
                 className={clsx(px && 'max-h-[70vh] fit:max-h-none cursor-grab overflow-auto overscroll-x-contain select-none active:cursor-grabbing')}
-                onPointerDown={drag}
+                {...pan}
                 onPointerMove={hover}
                 onPointerLeave={() => setCursor(null)}
-                onDragStart={(e) => e.preventDefault()}
-                onClickCapture={(e) => {
-                    // Lepas setelah menyeret bukan klik ke proyek.
-                    if (dragged.current) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                    }
-                }}
             >
             <div className={clsx(px && 'w-max min-w-full')} style={px ? ({ '--track': `minmax(${span * px}px, 1fr)`, '--tip': cursor === null ? undefined : `${at(fromDayNumber(cursor))}%` } as CSSProperties) : undefined}>
             <div className={clsx(row, 'sticky top-0 z-10 bg-card')} aria-hidden>
@@ -258,7 +270,7 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
                     )}
                     <ul>
                         {group.bars.map((bar) => (
-                            <BarRow roomy={bars.length < 4} key={bar.id} bar={bar} row={row} at={at} today={today} lines={lines} percent={percent} stuck={stuck} />
+                            <BarRow onOpen={openTask} roomy={bars.length < 4} key={bar.id} bar={bar} row={row} at={at} today={today} lines={lines} percent={percent} stuck={stuck} />
                         ))}
                     </ul>
                 </section>
@@ -270,11 +282,12 @@ export function Timeline({ groups, today, deadline, percent }: { groups: { name?
                     <span aria-hidden className="h-4 border-l border-dashed border-foreground/50" /> Tenggat proyek {date(deadline)}
                 </p>
             )}
+            {drawer}
         </div>
     );
 }
 
-function BarRow({ bar, row, at, today, lines, percent, stuck, roomy }: { bar: Bar; row: string; at: (d: string) => number; today: string; lines: ReactNode; percent?: boolean; stuck: string; roomy: boolean }) {
+function BarRow({ bar, row, at, today, lines, percent, stuck, roomy, onOpen }: { onOpen: (e: MouseEvent, href: string) => void; bar: Bar; row: string; at: (d: string) => number; today: string; lines: ReactNode; percent?: boolean; stuck: string; roomy: boolean }) {
     const left = at(bar.start);
     const width = at(bar.end) - left;
     const body = (
@@ -317,7 +330,7 @@ function BarRow({ bar, row, at, today, lines, percent, stuck, roomy }: { bar: Ba
     return (
         <li className="border-t border-border-faint first:border-t-0">
             {bar.href ? (
-                <Link href={bar.href} className={clsx(row, 'group group/tip rounded-md hover:bg-secondary')}>
+                <Link href={bar.href} onClick={(e) => /^\/tugas\/\d+$/.test(bar.href!) && onOpen(e, bar.href!)} className={clsx(row, 'group group/tip rounded-md hover:bg-secondary')}>
                     {body}
                 </Link>
             ) : (

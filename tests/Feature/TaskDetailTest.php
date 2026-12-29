@@ -34,6 +34,14 @@ class TaskDetailTest extends TestCase
         $this->url = "/tugas/{$this->task->id}";
     }
 
+    public function test_the_side_panel_gets_the_task_as_json(): void
+    {
+        $this->actingAs($this->project->manager)->getJson($this->url)->assertOk()
+            ->assertJsonPath('task.title', $this->task->title)
+            ->assertJsonStructure(['items', 'logs', 'files', 'canEditItems', 'canManage', 'project' => ['name', 'team']]);
+        $this->actingAs($this->user(Role::Anggota))->getJson($this->url)->assertForbidden();
+    }
+
     private function upload(User $by, ?UploadedFile $file = null): TaskFile
     {
         $this->actingAs($by)->post("$this->url/bukti", ['files' => [$file ?? UploadedFile::fake()->image('Foto.jpg')]])->assertSessionHasNoErrors();

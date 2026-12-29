@@ -72,7 +72,8 @@ class TaskController extends Controller
         ]);
     }
 
-    public function show(Request $request, Task $task): Response
+    /** Halaman satu tugas. Permintaan JSON (panel samping di linimasa) mendapat data yang sama. */
+    public function show(Request $request, Task $task): Response|JsonResponse
     {
         $project = $task->project;
         Gate::authorize('view', $project);
@@ -82,7 +83,7 @@ class TaskController extends Controller
         $project->load(['unit', 'manager', 'members']);
         $tasks = $project->tasks()->with(['assignee', 'dependencies'])->orderBy('start_date')->orderBy('id')->get();
 
-        return Inertia::render('task', [
+        $data = [
             'task' => Present::task($task->loadCount(Task::cardCounts())->loadMax(Task::news(), 'created_at'), $user) + ['description' => $task->description, 'meeting' => $task->event?->only('id', 'title')],
             'items' => $task->items()->orderBy('id')->get(['id', 'text', 'done']),
             'canEditItems' => $user->can('editItems', $task),
@@ -111,7 +112,9 @@ class TaskController extends Controller
             'others' => $manage ? $tasks->except($task->id)->values()->map(Present::taskChoice(...)) : [],
             'phases' => $manage ? $tasks->pluck('phase')->unique()->values() : [],
             'canManage' => $manage,
-        ]);
+        ];
+
+        return $request->wantsJson() ? response()->json($data) : Inertia::render('task', $data);
     }
 
     public function store(Request $request, Project $project): RedirectResponse
