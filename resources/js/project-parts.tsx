@@ -91,7 +91,14 @@ export const Board = ({ children }: { children: ReactNode }) => (
 export function Screen({ title, next, children }: { title?: string; next?: string; children: ReactNode }) {
     const box = useRef<HTMLDivElement>(null);
     return (
-        <div ref={box} className="contents fit:flex fit:h-[calc(100dvh/var(--skala))] fit:snap-start fit:snap-always fit:flex-col fit:gap-3 fit:overflow-hidden fit:px-5 fit:py-3">
+        <div
+            ref={box}
+            className={clsx(
+                'contents fit:flex fit:snap-start fit:snap-always fit:flex-col fit:gap-3 fit:overflow-hidden fit:px-5 fit:py-3',
+                // Layar pertama berbagi jendela dengan bilah atas (3.125rem): tingginya dikurangi itu dan titik tempelnya di puncak halaman.
+                title ? 'fit:h-[calc(100dvh/var(--skala))]' : 'fit:h-[calc((100dvh-3.125rem)/var(--skala))] fit:scroll-mt-[calc(3.125rem/var(--skala))]',
+            )}
+        >
             {title && <h2 className="hidden text-lg font-semibold tracking-tight fit:block">{title}</h2>}
             {children}
             {next && (

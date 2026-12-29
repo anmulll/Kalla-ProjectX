@@ -82,6 +82,18 @@ export function Schedule({ projects, tasks, today, weeks: asked, weekStart = 1, 
         scrollTo(a.day, a.x ?? edge());
         anchor.current = null;
     }, [visible, asked]);
+    /** Bagian sumbu yang sudah terlewat di kiri, dalam persen. Dipakai judul batang supaya mulai dari tepi yang terlihat, tanpa render ulang. */
+    const markLeft = () => {
+        const [box, axis] = [scroller.current, track.current];
+        if (box && axis?.offsetWidth) box.style.setProperty('--seen', String((box.scrollLeft / axis.offsetWidth) * 100));
+    };
+    // Lebar sumbu juga berubah saat diperbesar atau jendelanya diubah, tanpa ada yang digulir.
+    useLayoutEffect(() => {
+        if (!track.current) return;
+        const watcher = new ResizeObserver(markLeft);
+        watcher.observe(track.current);
+        return () => watcher.disconnect();
+    });
     const zoom = (direction: 1 | -1, x?: number) => {
         const next = Math.min(span, Math.max(7, visible * (direction > 0 ? 1 / 1.5 : 1.5)));
         if (next === visible) return;
@@ -201,7 +213,7 @@ export function Schedule({ projects, tasks, today, weeks: asked, weekStart = 1, 
                 </div>
             )}
             {rows.length ? (
-                <div ref={scroller} {...pan} tabIndex={0} role="region" aria-label={`${title}, bisa digeser`} className="@container max-h-[70dvh] cursor-grab overflow-auto overscroll-x-contain select-none active:cursor-grabbing">
+                <div ref={scroller} {...pan} onScroll={markLeft} tabIndex={0} role="region" aria-label={`${title}, bisa digeser`} className="@container max-h-[70dvh] cursor-grab overflow-auto overscroll-x-contain select-none active:cursor-grabbing">
                     {/* Di ponsel kolom namanya lebih sempit supaya batangnya kelihatan. */}
                     <div className="[--label:8rem] md:[--label:13rem]" style={{ width: `calc(var(--label) + max(100cqw - var(--label), 43rem) * ${span / visible})` }}>
                         <div className={clsx(row, 'sticky top-0 z-20 border-b bg-card')} aria-hidden>
@@ -280,7 +292,7 @@ export function Schedule({ projects, tasks, today, weeks: asked, weekStart = 1, 
                                                             style={{ left: `${x}%`, width: `${y - x}%` }}
                                                         >
                                                             {b.late && y > solid && <span aria-hidden className="late-hatch absolute inset-y-0 right-0 rounded-r-full" style={{ width: `${((y - solid) / (y - x)) * 100}%` }} />}
-                                                            <span className="relative flex h-full items-center gap-1.5 overflow-hidden rounded-full pr-2.5 pl-0.5 *:shrink-0">
+                                                            <span className="absolute inset-y-0 right-0 flex items-center gap-1.5 overflow-hidden rounded-full pr-2.5 pl-0.5 *:shrink-0" style={{ left: `max(0%, calc((var(--seen, 0) - ${x}) * ${100 / (y - x)}%))` }}>
                                                                 <span aria-hidden className="*:size-5.5! *:text-xs!">
                                                                     <Avatar name={t.assignee} />
                                                                 </span>

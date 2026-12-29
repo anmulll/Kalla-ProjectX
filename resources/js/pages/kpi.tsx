@@ -171,7 +171,7 @@ function Gauges({ scores, targets, trial, lens, onPick, projects, decisions, wai
     };
     return (
         <div
-            className="col-span-2 grid grid-cols-2 gap-4 md:col-span-6 xl:col-span-4 fit:min-h-0 fit:flex-1 fit:gap-3 transition-[grid-template-columns] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] xl:grid-cols-(--cols)"
+            className="col-span-2 grid grid-cols-2 gap-4 md:col-span-6 xl:col-span-4 fit:flex-1 fit:gap-3 transition-[grid-template-columns] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] xl:grid-cols-(--cols)"
             // Kartu yang dipilih melebar.
             style={{ '--cols': KEYS.map((k) => `minmax(0,${k === lens ? 2 : 1}fr)`).join(' ') } as CSSProperties}
         >

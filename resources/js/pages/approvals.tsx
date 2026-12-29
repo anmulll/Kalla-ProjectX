@@ -16,7 +16,7 @@ const STATES: Record<Approval['status'], [Tone, string]> = { menunggu: ['info', 
 
 type Running = { id: number; name: string; start: string; end: string; budget: number };
 
-export default function Approvals({ approvals: all, running }: { approvals: Approval[]; running: Running[] }) {
+export default function Approvals({ approvals: all, ongoing: running }: { approvals: Approval[]; ongoing: Running[] }) {
     const [state, setState] = useState<Approval['status'] | null>(null);
     const filter = useUnitFilter(all);
     const approvals = all.filter(filter.matches);

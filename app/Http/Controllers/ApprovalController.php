@@ -21,8 +21,8 @@ class ApprovalController extends Controller
         $user = $request->user();
 
         return Inertia::render('approvals', [
-            // Pembanding untuk yang memutuskan proyek baru.
-            'running' => Project::visibleTo($user)->where('status', ProjectStatus::Berjalan)->orderBy('end_date')->get()
+            // Pembanding untuk yang memutuskan proyek baru. Jangan dinamai 'running': itu data menu samping.
+            'ongoing' => Project::visibleTo($user)->where('status', ProjectStatus::Berjalan)->orderBy('end_date')->get()
                 ->map(fn (Project $p) => ['id' => $p->id, 'name' => $p->name, 'start' => $p->start_date->toDateString(), 'end' => $p->end_date->toDateString(), 'budget' => $p->budget]),
             'approvals' => Approval::whereIn('project_id', Project::visibleTo($user)->select('id'))
                 ->with(['project' => fn ($q) => $q->withProgress()->with('unit'), 'requester', 'decider'])->latest('id')->get()
