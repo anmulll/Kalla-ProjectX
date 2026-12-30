@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use Carbon\CarbonImmutable;
 use DOMDocument;
 use DOMXPath;
 use ZipArchive;
@@ -15,79 +14,226 @@ class Prd
 {
     public const COLUMNS = ['Tahap', 'Tugas', 'Uraian', 'Peran', 'Hari'];
 
-    private const MONTHS = ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
+    /** Isian proyek yang dibaca, dengan nama yang sama seperti di halaman draft. */
+    public const TITLES = ['description' => 'Deskripsi', 'start_date' => 'Tanggal mulai', 'end_date' => 'Deadline', 'budget' => 'Budget'];
 
-    /** @return array{name: ?string, description: ?string, start_date: ?string, end_date: ?string, budget: ?int, tasks: list<array{phase: string, title: string, description: ?string, days: int}>} */
+    /** Nama lain yang lazim dipakai. Nomor urut, tanda kurung, dan kata "proyek" di belakang diabaikan. */
+    private const LABELS = [
+        'name' => ['nama', 'project name'],
+        'description' => ['ringkasan', 'deskripsi', 'summary', 'description'],
+        'start_date' => ['tanggal mulai', 'mulai', 'start date', 'start'],
+        'end_date' => ['tanggal selesai', 'tanggal akhir', 'tanggal target', 'target selesai', 'selesai', 'deadline', 'end date'],
+        'budget' => ['anggaran', 'budget', 'biaya', 'estimasi biaya'],
+    ];
+
+    private const HEADERS = [
+        'tahap' => ['tahap', 'tahapan', 'fase', 'phase'],
+        'tugas' => ['tugas', 'task', 'nama tugas', 'nama task', 'aktivitas', 'kegiatan', 'pekerjaan'],
+        'uraian' => ['uraian', 'deskripsi', 'keterangan', 'detail', 'description'],
+        'peran' => ['peran', 'role', 'pic'],
+        'hari' => ['hari', 'durasi', 'estimasi', 'lama', 'duration'],
+    ];
+
+    /** Semua ejaan per bulan. Tiga huruf pertamanya sudah cukup. */
+    private const MONTHS = ['januari january', 'februari february', 'maret march', 'april', 'mei may', 'juni june', 'juli july', 'agustus august agt ags', 'september', 'oktober october', 'november nopember', 'desember december'];
+
+    /**
+     * notes berisi yang perlu diketahui pengunggah: isian yang ada tetapi tidak dikenali, dan nilai bawaan yang dipakai.
+     *
+     * @return array{name: ?string, description: ?string, start_date: ?string, end_date: ?string, budget: ?int, tasks: list<array{phase: string, title: string, description: ?string, days: int}>, notes: array<string, string>}
+     */
     public static function read(string $path): array
     {
-        $lines = self::docx($path);
-        $found = ['name' => null, 'description' => null, 'start_date' => null, 'end_date' => null, 'budget' => null, 'tasks' => []];
-        $labels = ['nama proyek' => 'name', 'ringkasan' => 'description', 'tanggal mulai' => 'start_date', 'tanggal selesai' => 'end_date', 'anggaran' => 'budget'];
-        $header = null;
+        $found = ['name' => null, 'description' => null, 'start_date' => null, 'end_date' => null, 'budget' => null, 'tasks' => [], 'notes' => []];
+        $unread = [];
+        $header = $pending = null;
         $phase = 'Umum';
+        $defaults = 0;
 
-        foreach ($lines as $line) {
+        foreach (self::docx($path) as $line) {
             $line = trim($line);
             if (str_contains($line, '|')) {
+                $pending = null;
                 $cells = array_map('trim', explode('|', trim($line, '|')));
-                // Isian proyek boleh juga berupa tabel dua kolom.
-                if ($header === null && isset($cells[1], $labels[$label = mb_strtolower(rtrim($cells[0], ': '))])) {
-                    $line = "$label: $cells[1]";
-                } elseif ($header === null) {
-                    $names = array_map('mb_strtolower', $cells);
-                    $header = in_array('tahap', $names, true) && in_array('tugas', $names, true) ? $names : null;
-
-                    continue;
-                }
-                if ($header !== null) {
-                    $row = array_combine($header, array_slice(array_pad($cells, count($header), ''), 0, count($header)));
-                    // Sel tahap yang digabung hanya terisi di baris pertamanya.
-                    $phase = $row['tahap'] === '' ? $phase : mb_substr($row['tahap'], 0, 60);
-                    if ($row['tugas'] === '' || trim($row['tugas'], '-: ') === '' || count($found['tasks']) >= 100) {
-                        continue;
+                if ($header === null) {
+                    $names = array_map(self::column(...), $cells);
+                    if (in_array('tugas', $names, true) && array_intersect(['tahap', 'hari'], $names)) {
+                        $header = $names;
+                    } elseif (isset($cells[1]) && $key = self::label($cells[0])) {
+                        // Isian proyek boleh juga berupa tabel dua kolom.
+                        self::put($found, $unread, $key, $cells[1]);
                     }
-                    $role = $row['peran'] ?? '';
-                    $found['tasks'][] = [
-                        'phase' => $phase,
-                        'title' => mb_substr($row['tugas'], 0, 255),
-                        'description' => mb_substr(trim(($row['uraian'] ?? '').($role === '' ? '' : "\n\nPeran: $role")), 0, 2000) ?: null,
-                        'days' => min(365, max(1, (int) ($row['hari'] ?? 0) ?: 5)),
-                    ];
 
                     continue;
                 }
+                $row = [];
+                foreach ($header as $i => $column) {
+                    $row[$column] ??= $cells[$i] ?? '';
+                }
+                // Sel tahap yang digabung hanya terisi di baris pertamanya.
+                $phase = ($row['tahap'] ?? '') === '' ? $phase : mb_substr(self::oneLine($row['tahap']), 0, 60);
+                $title = self::oneLine($row['tugas']);
+                if (trim($title, '-: ') === '' || count($found['tasks']) >= 100) {
+                    continue;
+                }
+                $role = self::oneLine($row['peran'] ?? '');
+                $days = self::days($row['hari'] ?? '');
+                $defaults += $days === null ? 1 : 0;
+                $found['tasks'][] = [
+                    'phase' => $phase,
+                    'title' => mb_substr($title, 0, 255),
+                    'description' => mb_substr(trim(($row['uraian'] ?? '').($role === '' ? '' : "\n\nPeran: $role")), 0, 2000) ?: null,
+                    'days' => $days ?? 5,
+                ];
+
+                continue;
             }
             $header = null;
             [$label, $value] = array_map('trim', array_pad(explode(':', $line, 2), 2, ''));
-            $key = $labels[mb_strtolower(ltrim($label, '#* '))] ?? null;
-            if ($key === null || $value === '') {
-                continue;
+            if ($key = self::label($label)) {
+                $pending = $value === '' ? $key : null;
+                self::put($found, $unread, $key, $value);
+            } elseif ($line !== '' && $pending) {
+                // Judul "Ringkasan" lalu isinya di baris bawah. Deskripsi harus berupa kalimat, supaya judul berikutnya tidak terambil.
+                if ($pending !== 'description' || preg_match('/[.!?]$/', $line)) {
+                    $ignored = [];
+                    self::put($found, $ignored, $pending, $line);
+                }
+                $pending = null;
             }
-            $found[$key] = match ($key) {
-                'start_date', 'end_date' => self::date($value),
-                // Hanya angka bulat rupiah. "1,2 M" lebih baik ditandai kosong daripada ditebak.
-                'budget' => preg_match('/^(Rp\.?\s*)?\d{1,3}([.\s]?\d{3})*(,-)?$/iu', $value) ? (int) preg_replace('/\D/', '', $value) : null,
-                'name' => mb_substr($value, 0, 255),
-                default => mb_substr($value, 0, 2000),
-            };
+        }
+
+        foreach ($unread as $key => $text) {
+            if ($found[$key] === null) {
+                $found['notes'][$key] = self::TITLES[$key].' "'.mb_substr($text, 0, 60).'" tidak dikenali.';
+            }
+        }
+        if ($found['start_date'] && $found['end_date'] && $found['end_date'] <= $found['start_date']) {
+            $found['end_date'] = null;
+            $found['notes']['end_date'] = 'Deadline tidak setelah tanggal mulai, jadi tidak dipakai.';
+        }
+        if ($defaults) {
+            $found['notes']['days'] = "$defaults task tanpa durasi yang terbaca, dipakai 5 hari.";
         }
 
         return $found;
     }
 
+    /** Yang dibaca dan yang tidak, untuk ditampilkan di halaman draft. @return array{read: list<string>, problems: list<string>} */
+    public static function report(array $found): array
+    {
+        $read = $missing = [];
+        foreach (self::TITLES as $key => $title) {
+            if ($found[$key] !== null) {
+                $read[] = $title;
+            } elseif (! isset($found['notes'][$key])) {
+                $missing[] = "$title tidak ditemukan.";
+            }
+        }
+        if ($found['tasks']) {
+            $read[] = count($found['tasks']).' task';
+        } else {
+            $missing[] = 'Tabel task tidak ditemukan. Butuh kolom Tugas, ditambah Tahap atau Hari.';
+        }
+
+        return ['read' => $read, 'problems' => [...array_values($found['notes']), ...$missing]];
+    }
+
+    private static function oneLine(string $text): string
+    {
+        return trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+    }
+
+    /** "1. Anggaran proyek (Rp)" menjadi "anggaran". */
+    private static function plain(string $text): string
+    {
+        return preg_replace(['/\([^)]*\)/', '/^[^\pL]+|[^\pL]+$/u', '/ (proyek|project)$/u'], '', mb_strtolower(self::oneLine($text))) ?? '';
+    }
+
+    private static function label(string $text): ?string
+    {
+        $text = self::plain($text);
+
+        return array_find_key(self::LABELS, fn (array $names) => in_array($text, $names, true));
+    }
+
+    private static function column(string $text): string
+    {
+        $text = self::plain($text);
+
+        return array_find_key(self::HEADERS, fn (array $names) => in_array($text, $names, true)) ?? '';
+    }
+
+    /** Isian pertama yang terbaca dipakai. Yang ada isinya tetapi tidak dikenali dicatat di $unread. */
+    private static function put(array &$found, array &$unread, string $key, string $value): void
+    {
+        $one = self::oneLine($value);
+        if ($one === '' || $found[$key] !== null) {
+            return;
+        }
+        $found[$key] = match ($key) {
+            'start_date', 'end_date' => self::date($one),
+            'budget' => self::money($one),
+            'name' => mb_substr($one, 0, 255),
+            default => mb_substr(trim($value), 0, 2000),
+        };
+        if ($found[$key] === null) {
+            $unread[$key] = $one;
+        }
+    }
+
+    /** Rupiah bulat, atau dengan juta/miliar. Yang bisa dibaca dua cara ("1,2 M", "1,500") dikosongkan daripada ditebak. */
+    private static function money(string $value): ?int
+    {
+        $value = preg_replace('/^(rp|idr)\.?\s*|(\s*rupiah)?[\s.;]*$/iu', '', $value);
+        if (preg_match('/^(\d+|\d{1,3}(?:([. ])\d{3})(?:\2\d{3})*|\d{1,3}(?:,\d{3}){2,})(,-|,00|\.-)?$/', $value, $m)) {
+            return (int) preg_replace('/\D/', '', $m[1]);
+        }
+        if (preg_match('/^(\d+(?:[.,]\d{1,2})?)\s*(ribu|rb|juta|jt|miliar|milyar)$/i', $value, $m)) {
+            $unit = ['ribu' => 1e3, 'rb' => 1e3, 'juta' => 1e6, 'jt' => 1e6, 'miliar' => 1e9, 'milyar' => 1e9];
+
+            return (int) round((float) str_replace(',', '.', $m[1]) * $unit[strtolower($m[2])]);
+        }
+
+        return null;
+    }
+
     private static function date(string $value): ?string
     {
-        if (preg_match('/^(\d{1,2})\s+([a-z]+)\s+(\d{4})$/i', $value, $m) && ($month = array_search(mb_strtolower($m[2]), self::MONTHS, true)) !== false) {
-            $value = sprintf('%d-%02d-%02d', $m[3], $month + 1, $m[1]);
-        }
-        if (! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) || ! checkdate((int) $m[2], (int) $m[3], (int) $m[1]) || $m[1] < 2000 || $m[1] >= 2100) {
+        // Nama hari di depan dan titik atau keterangan dalam kurung di belakang dibuang.
+        $value = preg_replace(['/^\pL+\s*,\s*/u', '/\s*\([^)]*\)|[\s.;]+$/u'], '', $value);
+        if (preg_match('~^(\d{4})-(\d{1,2})-(\d{1,2})$~', $value, $m)) {
+            [, $year, $month, $day] = $m;
+        } elseif (preg_match('~^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$~', $value, $m)) {
+            [, $day, $month, $year] = $m;
+        } elseif (preg_match('~^(\d{1,2})[\s-]+([a-z]{3,})\.?[\s-]+(\d{4})$~i', $value, $m)) {
+            [, $day, $word, $year] = $m;
+            $word = strtolower($word);
+            $index = array_find_key(self::MONTHS, fn (string $names) => array_any(explode(' ', $names), fn (string $name) => str_starts_with($name, $word)));
+            $month = $index === null ? 0 : $index + 1;
+        } else {
             return null;
         }
 
-        return CarbonImmutable::parse($value)->toDateString();
+        return checkdate((int) $month, (int) $day, (int) $year) && $year >= 2000 && $year < 2100 ? sprintf('%04d-%02d-%02d', $year, $month, $day) : null;
     }
 
-    /** Paragraf menjadi baris, baris tabel menjadi "sel | sel". @return list<string> */
+    /** "2 minggu" menjadi 14 hari. Rentang "3-5" diambil yang terbesar. null bila tidak ada angkanya. */
+    private static function days(string $value): ?int
+    {
+        if (! preg_match('/^\s*(?:\d+\s*(?:-|–|s\/d)\s*)?(\d+)\s*([a-z]*)/iu', $value, $m)) {
+            return null;
+        }
+        $unit = match (strtolower(substr($m[2], 0, 3))) {
+            'min', 'mgg', 'wee' => 7,
+            'bul', 'bln', 'mon' => 30,
+            default => 1,
+        };
+
+        return min(365, max(1, (int) $m[1] * $unit));
+    }
+
+    /** Paragraf menjadi baris (Shift+Enter memisahkan baris), baris tabel menjadi "sel | sel". @return list<string> */
     private static function docx(string $path): array
     {
         $zip = new ZipArchive;
@@ -104,17 +250,23 @@ class Prd
         }
         $xpath = new DOMXPath($doc);
         $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
-        $text = fn ($node) => implode('', array_map(fn ($t) => $t->textContent, iterator_to_array($xpath->query('.//w:t', $node))));
+        $text = fn ($node) => implode('', array_map(fn ($part) => match ($part->localName) {
+            't' => $part->textContent,
+            'tab' => ' ',
+            default => "\n",
+        }, iterator_to_array($xpath->query('.//w:r/w:t | .//w:r/w:tab | .//w:r/w:br | .//w:r/w:cr', $node))));
+        $cell = fn ($node) => str_replace('|', '/', implode("\n", array_filter(array_map($text, iterator_to_array($xpath->query('.//w:p', $node))))));
 
         $lines = [];
-        foreach ($xpath->query('//w:body/w:p | //w:body/w:tbl') as $block) {
+        // Termasuk isi yang dibungkus content control Word.
+        foreach ($xpath->query('//w:body//w:p[not(ancestor::w:p) and not(ancestor::w:tbl)] | //w:body//w:tbl[not(ancestor::w:p) and not(ancestor::w:tbl)]') as $block) {
             if ($block->localName === 'p') {
-                $lines[] = $text($block);
+                array_push($lines, ...explode("\n", $text($block)));
 
                 continue;
             }
-            foreach ($xpath->query('./w:tr', $block) as $row) {
-                $lines[] = '| '.implode(' | ', array_map(fn ($cell) => str_replace('|', '/', $text($cell)), iterator_to_array($xpath->query('./w:tc', $row)))).' |';
+            foreach ($xpath->query('./w:tr | ./w:sdt/w:sdtContent/w:tr', $block) as $row) {
+                $lines[] = '| '.implode(' | ', array_map($cell, iterator_to_array($xpath->query('./w:tc | ./w:sdt/w:sdtContent/w:tc', $row)))).' |';
             }
             $lines[] = '';
         }
@@ -150,7 +302,7 @@ class Prd
         return [
             '# Product Requirements Document (PRD)',
             'Isi baris "Label: isi" dan tabel tugas di bawah. Label dan judul kolom jangan diubah.',
-            'Nama proyek: ',
+            'Contoh penulisan: tanggal 12 Januari 2027, anggaran Rp 150.000.000 atau 150 juta, Hari 5 atau 2 minggu.',
             'Ringkasan: ',
             'Tanggal mulai: ',
             'Tanggal selesai: ',

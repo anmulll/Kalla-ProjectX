@@ -1,5 +1,5 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { Check, Circle, Download, FileText, Trash2, Users, X } from 'lucide-react';
+import { Check, Circle, Download, FileText, Trash2, TriangleAlert, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { DOCUMENTS, FileDrop } from '../files';
 import { date } from '../format';
@@ -13,6 +13,8 @@ type Props = {
     team: Member[];
     candidates: Person[];
     documents: Document[];
+    /** null bila belum ada PRD Word. */
+    prdReport: { read: string[]; problems: string[] } | null;
     tasks: DraftTask[];
     units: Unit[];
     canEdit: boolean;
@@ -30,7 +32,7 @@ const FILES = [
     ['Arsitektur', 'Boleh menyusul sebelum project in progress.', DOCUMENTS],
 ] as const;
 
-export default function ProjectDraft({ project, team, candidates, documents, tasks, units, canEdit, canDelete, managers, returned }: Props) {
+export default function ProjectDraft({ project, team, candidates, documents, prdReport, tasks, units, canEdit, canDelete, managers, returned }: Props) {
     // Isian yang sedang diketik, ikut dikirim saat mengajukan.
     const details = useRef<Fields>(null);
     const [replacement, setReplacement] = useState<File | null>(null);
@@ -100,6 +102,22 @@ export default function ProjectDraft({ project, team, candidates, documents, tas
                                                 <DocumentItem key={d.id} document={d} />
                                             ))}
                                         </ul>
+                                    )}
+                                    {kind === 'PRD' && prdReport && (
+                                        <div role="status" className="mb-2 rounded-lg bg-secondary px-3 py-2 text-xs">
+                                            <p className="font-medium">Hasil baca PRD</p>
+                                            <p className="text-secondary-foreground">Terbaca: {prdReport.read.join(', ') || 'tidak ada'}.</p>
+                                            {prdReport.problems.length > 0 && (
+                                                <ul className="mt-1 text-secondary-foreground">
+                                                    {prdReport.problems.map((problem) => (
+                                                        <li key={problem} className="flex gap-1.5">
+                                                            <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning-soft-foreground" />
+                                                            <span className="min-w-0 break-words">{problem}</span>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            )}
+                                        </div>
                                     )}
                                     {canEdit && (
                                         <FileDrop

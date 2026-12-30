@@ -15,6 +15,8 @@ use App\Support\Prd;
 use App\Support\Present;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -44,6 +46,7 @@ class DraftController extends Controller
             'team' => Present::team($project),
             'candidates' => $edit ? User::active()->whereIn('role', [Role::Manajer, Role::Anggota])->whereNotIn('id', $project->members->modelKeys())->orderBy('name')->get()->map(Present::person(...)) : [],
             'documents' => $project->documents->sortByDesc('id')->values()->map(Present::document(...)),
+            'prdReport' => self::prdReport($project),
             'tasks' => $project->tasks()->orderBy('start_date')->orderBy('id')->get()->map(fn ($t) => [
                 'id' => $t->id, 'phase' => $t->phase, 'title' => $t->title, 'start' => $t->start_date->toDateString(), 'due' => $t->due_date->toDateString(), 'assigneeId' => $t->assignee_id,
             ] + $reasons[$t->id]),
@@ -72,20 +75,44 @@ class DraftController extends Controller
         $file = $request->file('file');
         $found = Prd::read($file->getRealPath());
         $request->merge(['name' => 'PRD', 'kind' => 'PRD']);
-        // Tetap disimpan, supaya proyek dan tugasnya bisa diisi sendiri.
-        if (! $found['tasks']) {
-            Document::add($request, $project);
-
-            return back()->with('message', 'PRD disimpan, tetapi tabel task-nya tidak terbaca. Isi project dan task-nya manual, atau upload lagi memakai template.');
-        }
 
         DB::transaction(function () use ($request, $project, $found) {
             Document::add($request, $project);
-            $this->fill($project, $found);
-            Assign::apply($project);
+            if ($found['tasks']) {
+                $this->fill($project, $found);
+                Assign::apply($project);
+            } else {
+                $this->fillDetails($project, $found);
+            }
         });
 
-        return back()->with('message', 'PRD dibaca: '.count($found['tasks']).' task di-generate. Review sebelum submit.');
+        return back()->with('message', $found['tasks']
+            ? 'PRD dibaca: '.count($found['tasks']).' task di-generate. Cek Hasil baca PRD sebelum submit.'
+            : 'PRD disimpan, tetapi tabel task tidak terbaca. Cek Hasil baca PRD, lalu tambah task manual.');
+    }
+
+    /** Tanpa tabel task: isian yang terbaca tetap dipakai, task yang sudah ada tidak disentuh. */
+    private function fillDetails(Project $project, array $found): void
+    {
+        $read = array_filter(Arr::only($found, array_keys(Prd::TITLES)), fn ($value) => $value !== null);
+        if (($read['end_date'] ?? $project->end_date->toDateString()) <= ($read['start_date'] ?? $project->start_date->toDateString())) {
+            unset($read['start_date'], $read['end_date']);
+        }
+        $project->update($read
+            + (isset($read['end_date']) ? ['initial_end_date' => $read['end_date']] : [])
+            + ['draft_missing' => array_values(array_diff($project->draft_missing ?? [], array_keys($read)))]);
+    }
+
+    /** Dibaca lagi dari berkas PRD terakhir, jadi laporannya tetap ada setelah halaman dimuat ulang. */
+    private static function prdReport(Project $project): ?array
+    {
+        $prd = $project->documents->where('kind', 'PRD')->sortByDesc('id')->first();
+        // Hanya berkas Word. PRD berupa PDF atau tautan tidak dibaca.
+        if (! $prd?->path || ! preg_match('/word|zip/', (string) $prd->mime) || ! Storage::exists($prd->path)) {
+            return null;
+        }
+
+        return Cache::remember("prd:$prd->path", now()->addDay(), fn () => Prd::report(Prd::read(Storage::path($prd->path))));
     }
 
     private function fill(Project $project, array $found): void

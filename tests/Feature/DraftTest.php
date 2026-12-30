@@ -12,6 +12,7 @@ use App\Support\Prd;
 use Illuminate\Http\UploadedFile;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\TestCase;
+use ZipArchive;
 
 class DraftTest extends TestCase
 {
@@ -104,6 +105,84 @@ class DraftTest extends TestCase
         $found = Prd::read($path);
         $this->assertSame(['Portal', '2027-01-04', 5_000_000], [$found['name'], $found['start_date'], $found['budget']]);
         $this->assertSame(['Analisis', 'Analisis', 'Uji'], array_column($found['tasks'], 'phase'));
+    }
+
+    /** docx dari isi XML mentah, untuk bentuk yang tidak dibuat Prd::write. */
+    private function docx(string $body): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'prd');
+        $zip = new ZipArchive;
+        $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zip->addFromString('word/document.xml', '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'.$body.'</w:body></w:document>');
+        $zip->close();
+
+        return $path;
+    }
+
+    public function test_common_ways_of_writing_a_prd_are_read(): void
+    {
+        $p = fn (string ...$lines) => '<w:p><w:r>'.implode('<w:br/>', array_map(fn ($line) => "<w:t>$line</w:t>", $lines)).'</w:r></w:p>';
+        $row = fn (string ...$cells) => '<w:tr>'.implode('', array_map(fn ($cell) => '<w:tc>'.implode('', array_map($p, explode("\n", $cell))).'</w:tc>', $cells)).'</w:tr>';
+
+        $found = Prd::read($this->docx(implode('', [
+            $p('1. Ringkasan'),
+            '<w:sdt><w:sdtContent>'.$p('Sistem antrean bengkel.').'</w:sdtContent></w:sdt>',
+            $p('Tanggal Mulai : 4 Jan 2027', 'Deadline: 31/03/2027.'),
+            '<w:tbl>'.$row('Budget', 'Rp 450 juta').'</w:tbl>',
+            '<w:tbl>'.$row('No', 'Fase', 'Task', 'Keterangan', 'PIC', 'Durasi (hari)')
+                .$row('1', 'Analisis', 'Wawancara', "Temui pengguna.\nCatat masalahnya.", 'Analis', '2 minggu')
+                .$row('2', '', 'Observasi', '', '', '3-5')
+                .$row('3', '', 'Rekap', '', '', '').'</w:tbl>',
+        ])));
+
+        $this->assertSame(['Sistem antrean bengkel.', '2027-01-04', '2027-03-31', 450_000_000], [$found['description'], $found['start_date'], $found['end_date'], $found['budget']]);
+        $this->assertSame([14, 5, 5], array_column($found['tasks'], 'days'));
+        $this->assertSame(['Analisis', 'Analisis', 'Analisis'], array_column($found['tasks'], 'phase'));
+        $this->assertSame("Temui pengguna.\nCatat masalahnya.\n\nPeran: Analis", $found['tasks'][0]['description']);
+        $this->assertSame(['days' => '1 task tanpa durasi yang terbaca, dipakai 5 hari.'], $found['notes']);
+    }
+
+    public function test_amounts_and_dates_are_read_only_when_they_are_clear(): void
+    {
+        $read = fn (string $line) => Prd::read($this->docx("<w:p><w:r><w:t>$line</w:t></w:r></w:p>"));
+        foreach (['Rp 150.000.000,00' => 150_000_000, 'Rp150.000.000,-' => 150_000_000, 'IDR 150.000.000' => 150_000_000, 'Rp 150,000,000' => 150_000_000, '150000000' => 150_000_000, 'Rp 1,5 miliar' => 1_500_000_000, '750 jt' => 750_000_000, 'Rp 1,2 M' => null, 'Rp 1,500' => null, 'sekitar 100 juta' => null] as $text => $expected) {
+            $this->assertSame($expected, $read("Anggaran: $text")['budget'], $text);
+        }
+        foreach (['12 January 2027' => '2027-01-12', '12-Des-2027' => '2027-12-12', 'Selasa, 12 Januari 2027' => '2027-01-12', '2027-01-12' => '2027-01-12', 'akhir Maret 2027' => null, '31/02/2027' => null] as $text => $expected) {
+            $this->assertSame($expected, $read("Tanggal mulai: $text")['start_date'], $text);
+        }
+        $this->assertSame(['budget' => 'Budget "Rp 1,2 M" tidak dikenali.'], $read('Anggaran: Rp 1,2 M')['notes']);
+    }
+
+    public function test_labels_still_fill_the_draft_when_the_task_table_cannot_be_read(): void
+    {
+        $project = $this->draft();
+        $url = "/proyek/$project->id";
+        $this->task($project, ['title' => 'Tetap ada', 'start_date' => '2026-12-24', 'due_date' => '2026-12-30', 'status' => TaskStatus::Belum]);
+        $path = tempnam(sys_get_temp_dir(), 'prd');
+        Prd::write($path, ['Anggaran: Rp 5.000.000', 'Ringkasan: Gudang baru', 'Tanggal selesai: besok']);
+
+        $this->actingAs($project->manager)->post("$url/draf/prd", ['file' => new UploadedFile($path, 'PRD.docx', null, null, true)])->assertSessionHasNoErrors();
+
+        $project->refresh();
+        $this->assertSame([5_000_000, 'Gudang baru', '2027-03-23', []], [$project->budget, $project->description, $project->end_date->toDateString(), $project->draft_missing]);
+        $this->assertSame(['Tetap ada'], $project->tasks()->pluck('title')->all());
+        $this->get($url)->assertInertia(fn (Page $page) => $page
+            ->where('prdReport.read', ['Deskripsi', 'Budget'])
+            ->where('prdReport.problems', ['Deadline "besok" tidak dikenali.', 'Tanggal mulai tidak ditemukan.', 'Tabel task tidak ditemukan. Butuh kolom Tugas, ditambah Tahap atau Hari.']));
+    }
+
+    public function test_the_template_shows_how_to_write_and_reads_back_cleanly(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'prd');
+        Prd::write($path, Prd::template());
+        $found = Prd::read($path);
+
+        $this->assertSame([null, null, null, null, null], [$found['name'], $found['description'], $found['start_date'], $found['end_date'], $found['budget']]);
+        $this->assertSame([1, []], [count($found['tasks']), $found['notes']]);
+        $text = json_encode(Prd::template());
+        $this->assertStringNotContainsString('Nama proyek', $text);
+        $this->assertStringContainsString('12 Januari 2027', $text);
     }
 
     public function test_tasks_follow_the_draft_schedule_or_stop_the_proposal(): void
