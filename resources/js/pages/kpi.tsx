@@ -256,7 +256,7 @@ function Gauge({ value, target, met, className, children }: { value: number; tar
                 />
                 <line x1="3" x2="21" y1="64" y2="64" strokeWidth="3" strokeLinecap="round" className="stroke-foreground transition-transform duration-300" style={{ transform: `rotate(${target * 180}deg)`, transformOrigin: '64px 64px' }} />
             </svg>
-            <p className="absolute inset-x-0 bottom-0 text-center text-metric-sm font-bold tracking-tight tabular-nums">{children}</p>
+            <p className="absolute inset-x-0 bottom-0 text-center text-metric font-bold tracking-tight tabular-nums">{children}</p>
         </div>
     );
 }

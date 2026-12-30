@@ -95,7 +95,7 @@ class ProjectController extends Controller
                 ->map(fn ($own) => round($own->sum(fn (Task $t) => array_sum(Workload::spread($t, $week))), 1))->all() : null,
             'documents' => $project->documents->sortByDesc('id')->values()->map(Present::document(...)),
             'feedback' => $project->feedback->sortByDesc('id')->values()->map(fn ($f) => [
-                'id' => $f->id, 'body' => $f->body, 'author' => $f->author->name,
+                'id' => $f->id, 'body' => $f->body, 'authorId' => $f->author_id, 'handlerId' => $f->handled_by, 'author' => $f->author->name,
                 'role' => implode(', ', array_filter([$f->author->role->label(), $f->author->unit?->name])), 'at' => $f->created_at->format('Y-m-d H:i'),
                 'reply' => $f->reply, 'handler' => $f->handler?->name, 'handledAt' => $f->handled_at?->format('Y-m-d H:i'),
                 // Tulisan manajer proyek sendiri tidak perlu ditindaklanjuti.

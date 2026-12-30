@@ -87,7 +87,7 @@ export function TaskBoard({ tasks, done }: { tasks: Task[]; done: (Task & { at: 
                         >
                             <h2 className="flex items-center justify-between gap-2 px-1 pt-1 pb-3">
                                 <Badge tone={taskStates[status].tone}>{taskStates[status].label}</Badge>
-                                <span className="pr-1 text-xs font-semibold text-caption-foreground tabular-nums">{list.length}</span>
+                                <span className="pr-1 text-base font-bold tabular-nums">{list.length}</span>
                             </h2>
                             {/* Kolomnya digulir sendiri, jadi nama status tetap terlihat. Jarak dalamnya memberi ruang untuk garis fokus dan bayangan kartu. */}
                             <ul className="-m-0.5 min-h-0 space-y-2 overflow-y-auto p-0.5 [scrollbar-width:thin]">

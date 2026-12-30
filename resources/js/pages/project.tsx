@@ -241,8 +241,8 @@ function StateCard({
         // Tinggi barisnya mengikuti isi kartu ini.
         <Card className={clsx(FULL, 'fit:*:basis-auto!')}>
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-                <h2 className={clsx('flex items-center gap-3 text-metric font-bold tracking-tight fit:text-metric-sm', color)}>
-                    <Icon aria-hidden className="size-7 shrink-0" /> {state.label}
+                <h2 className={clsx('flex items-center gap-3 text-hero font-bold tracking-tight', color)}>
+                    <Icon aria-hidden className="size-9 shrink-0" /> {state.label}
                 </h2>
                 {(notes.length > 0 || problem) && (
                     <div className="flex flex-wrap items-center gap-2">

@@ -28,7 +28,7 @@ export function WeekCard({ people, days, title = 'Lima hari kerja ke depan', cla
     return (
         <section aria-label={title} className={clsx('flex flex-col rounded-xl border bg-card p-4 sm:p-5', className)}>
             <h2 className="text-sm font-medium text-caption-foreground">{title}</h2>
-            <p className="mt-1 text-metric font-bold tracking-tight tabular-nums">
+            <p className="mt-1 text-hero font-bold tracking-tight tabular-nums">
                 <CountUp value={number.format(booked)} />
                 <span className="text-base font-medium text-caption-foreground"> dari {hours(capacity)}</span>
             </p>

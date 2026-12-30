@@ -10,7 +10,7 @@ import type { Approval, CalendarEvent, Closing, DatedTask, Delay, Person, Priori
 import { Avatar, Badge, Button, ConfirmButton, Empty, Field, FormActions, Modal } from './ui';
 
 export type Document = { id: number; name: string; kind: string; url: string; mime: string | null; size: number | null; adder: string; at: string };
-export type Feedback = { id: number; body: string; author: string; role: string; at: string; reply: string | null; handler: string | null; handledAt: string | null; open: boolean };
+export type Feedback = { id: number; body: string; authorId: number; handlerId: number | null; author: string; role: string; at: string; reply: string | null; handler: string | null; handledAt: string | null; open: boolean };
 export type Section = 'timeline' | 'tugas' | 'meeting' | 'tim' | 'anggaran' | 'risiko' | 'dokumen' | 'feedback' | 'riwayat';
 export type ProjectProps = {
     hours: Record<number, number> | null;

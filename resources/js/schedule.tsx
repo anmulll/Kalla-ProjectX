@@ -1,12 +1,12 @@
 import { Link, router } from '@inertiajs/react';
 import clsx from 'clsx';
 import { CalendarRange, Check, ChevronLeft, Diamond, TriangleAlert } from 'lucide-react';
-import { useEffect, useState, type PointerEvent } from 'react';
+import { Fragment, useEffect, useState, type PointerEvent, type ReactNode } from 'react';
 import { date, dayNumber, daysBetween, fromDayNumber } from './format';
-import { isLate, taskUrl } from './project-parts';
+import { isLate, phasesOf, taskUrl } from './project-parts';
 import { useTaskDrawer } from './task-drawer';
 import { AxisDates, barTones, DAYS, GridLines, useAxis, weekOf, ZoomControls } from './timeline';
-import type { DatedTask, Project } from './types';
+import type { DatedTask, Delay, Project } from './types';
 import { Avatar, Card, Dot, Empty, taskStates } from './ui';
 
 type Grip = 'move' | 'start' | 'end';
@@ -26,9 +26,9 @@ export function shifted(t: Pick<DatedTask, 'start' | 'due' | 'from' | 'to'>, gri
 /**
  * Linimasa per proyek: satu baris proyek, lalu satu baris per tugas. Batang tugas digeser untuk memindahkan jadwal, ujungnya ditarik untuk mengubah lama.
  * Latarnya digeser untuk melihat waktu lain, diperbesar dengan tombol atau Ctrl + gulir, dan tugas yang diklik terbuka di panel samping.
- * range: jumlah hari yang terlihat pada skala awal.
+ * range: jumlah hari yang terlihat pada skala awal. phases: tugas dikelompokkan per tahap, dipakai halaman satu proyek.
  */
-export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, people = [], person = 0, onPerson, title = 'Timeline' }: { projects: Project[]; tasks: DatedTask[]; today: string; range?: number; weekStart?: number; people?: Person[]; person?: number; onPerson?: (id: number) => void; title?: string }) {
+export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, people = [], person = 0, onPerson, title = 'Timeline', action, phases, delays, className }: { projects: Project[]; tasks: DatedTask[]; today: string; range?: number; weekStart?: number; people?: Person[]; person?: number; onPerson?: (id: number) => void; title?: string; action?: ReactNode; phases?: boolean; delays?: Record<number, Delay>; className?: string }) {
     const [drag, setDrag] = useState<Drag | null>(null);
     /** Kotak keterangan batang yang disorot. Letaknya di layar, di luar area gulir, supaya tidak terpotong atau tertutup. */
     const [hint, setHint] = useState<{ id: number; x: number; top: number; bottom: number } | null>(null);
@@ -67,7 +67,8 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
     const inView = (first: number, last: number) => last > from && first < from + span;
     const rows = projects
         .map((p) => {
-            const own = tasks.filter((t) => t.projectId === p.id && (!person || t.assigneeId === person));
+            let own = tasks.filter((t) => t.projectId === p.id && (!person || t.assigneeId === person));
+            if (phases) own = phasesOf(own).flatMap((name) => own.filter((t) => t.phase === name));
             return { project: p, own: own.map((task) => ({ task, ...place(task) })).filter((b) => inView(b.first, b.last)), count: own.length };
         })
         .filter((r) => !person || r.count > 0);
@@ -115,12 +116,14 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
     };
 
     const hinted = hint && rows.flatMap((r) => r.own).find((b) => b.task.id === hint.id);
-    const stateOf = (b: NonNullable<typeof hinted>) => (b.late ? `Overdue ${daysBetween(b.due, today)} hari` : taskStates[b.task.status].label);
+    const stateOf = (b: NonNullable<typeof hinted>) =>
+        (b.late ? `Overdue ${daysBetween(b.due, today)} hari` : taskStates[b.task.status].label) + (delays?.[b.task.id] ? `, estimasi delay ${delays[b.task.id].days} hari` : '');
     const row = 'grid grid-cols-[var(--label)_minmax(0,1fr)]';
     const label = 'sticky -left-px z-10 flex min-w-0 items-center gap-2 bg-card pr-3';
 
     return (
-        <Card title={title} note={`Drag background untuk melihat waktu lain, klik task untuk detailnya${movable ? '. Drag bar untuk memindahkan, drag ujungnya untuk resize' : ''}`}>
+        // className: kartunya mengisi sisa tinggi layar (Overview), jadi daftarnya yang digulir, bukan kartunya.
+        <Card title={title} action={action} className={className} fill={!!className} note={<span className={clsx(className && 'fit:hidden')}>{`Drag background untuk melihat waktu lain, klik task untuk detailnya${movable ? '. Drag bar untuk memindahkan, drag ujungnya untuk resize' : ''}`}</span>}>
             {(rows.length > 0 || people.length > 0) && (
                 <ZoomControls
                     zoom={rows.length ? axis.zoom : undefined}
@@ -138,7 +141,7 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
                 </ZoomControls>
             )}
             {rows.length ? (
-                <div {...axis.area} tabIndex={0} role="region" aria-label={`${title}, bisa di-drag`} className="max-h-[70dvh] cursor-grab overflow-auto overscroll-x-contain select-none active:cursor-grabbing">
+                <div {...axis.area} tabIndex={0} role="region" aria-label={`${title}, bisa di-drag`} className={clsx('max-h-[70dvh] cursor-grab overflow-auto overscroll-x-contain select-none active:cursor-grabbing', className && 'fit:max-h-none fit:min-h-0 fit:grow fit:basis-0')}>
                     {/* Di ponsel kolom namanya lebih sempit supaya batangnya kelihatan. */}
                     <div className="[--floor:43rem] [--label:8rem] md:[--floor:0rem] md:[--label:13rem]" style={{ width: axis.width }}>
                         <div className={clsx(row, 'sticky top-0 z-20 border-b bg-card')} aria-hidden>
@@ -155,7 +158,7 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
                                     const left = Math.max(0, at(start));
                                     const right = Math.min(100, at(end));
                                     return (
-                                        <li key={p.id} className="border-b border-border-faint py-1.5 last:border-b-0">
+                                        <li key={p.id} className="border-b border-border-faint py-3 last:border-b-0">
                                             <div className={row}>
                                                 <Link href={`/proyek/${p.id}`} className={clsx(label, 'rounded-md py-1 hover:text-primary-text')}>
                                                     <Dot color={p.color} />
@@ -175,7 +178,7 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
                                                     {inView(end - 1, end) && <Diamond aria-label={`Deadline project ${date(p.end)}`} className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 fill-accent text-accent" style={{ left: `min(${right}%, 100% - 0.5rem)` }} />}
                                                 </div>
                                             </div>
-                                            {own.map((b) => {
+                                            {own.map((b, i) => {
                                                 const t = b.task;
                                                 const x = Math.max(0, at(b.first));
                                                 const y = Math.min(100, at(b.last));
@@ -185,51 +188,58 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
                                                 const seen = 'var(--seen, 0)';
                                                 const left = `max(${x}cqw, ${seen} * 1cqw)`;
                                                 return (
-                                                    <div key={t.id} className={row}>
-                                                        <Link href={taskUrl(t)} tabIndex={-1} draggable={false} onClick={(e) => openTask(e, taskUrl(t))} className={clsx(label, 'py-1 pl-4.5 text-xs text-secondary-foreground hover:text-primary-text')}>
-                                                            <span className="truncate">{t.title}</span>
-                                                        </Link>
-                                                        {/* isolate: batang yang disorot atau digeser tetap lewat di bawah kolom nama dan baris tanggal. */}
-                                                        <div data-track className="@container relative isolate h-8">
-                                                            <Link
-                                                                href={taskUrl(t)}
-                                                                draggable={false}
-                                                                onPointerDown={(e) => begin(e, t, 'move')}
-                                                                onClick={(e) => openTask(e, taskUrl(t))}
-                                                                onPointerEnter={(e) => e.pointerType === 'mouse' && point(e.currentTarget, t.id, e.clientX)}
-                                                                onPointerLeave={() => !drag && setHint(null)}
-                                                                onFocus={(e) => e.currentTarget.matches(':focus-visible') && point(e.currentTarget, t.id)}
-                                                                onBlur={() => setHint(null)}
-                                                                // Klik dari mouse sudah ditangani saat tombolnya dilepas. Sentuhan dan keyboard tetap lewat tautan.
-                                                                onClickCapture={(e) => t.canSchedule && e.detail > 0 && !e.ctrlKey && !e.metaKey && (e.nativeEvent as globalThis.PointerEvent).pointerType !== 'touch' && (e.preventDefault(), e.stopPropagation())}
-                                                                className={clsx('group/tip absolute top-0.5 flex h-7 reveal-x items-center rounded-full border text-xs', barTones[b.late ? 'danger' : taskStates[t.status].tone], t.canSchedule && 'cursor-grab select-none active:cursor-grabbing', drag?.id === t.id && 'shadow-card')}
-                                                                style={{ left, width: `max(${y}cqw - ${left}, clamp(1.75rem, (${seen} - ${x}) * 100cqw, 4.5rem))` }}
-                                                            >
-                                                                {b.late && y > solid && <span aria-hidden className="late-hatch absolute inset-y-0 right-0 rounded-r-full" style={{ width: `max(0px, ${y}cqw - max(${solid}cqw, ${seen} * 1cqw))` }} />}
-                                                                <span aria-hidden className="flex shrink-0 justify-center overflow-hidden" style={{ width: `clamp(0px, (${seen} - ${x}) * 100cqw, 1rem)` }}>
-                                                                    <ChevronLeft className="size-3.5 shrink-0" />
-                                                                </span>
-                                                                <span className="@container relative flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-full pr-2.5 pl-0.5 *:shrink-0">
-                                                                    <span aria-hidden className="rounded-full bg-card *:size-5.5! *:text-xs!">
-                                                                        <Avatar name={t.assignee} />
-                                                                    </span>
-                                                                    {t.status === 'selesai' && <Check aria-hidden className="size-3.5 text-primary-icon" />}
-                                                                    {t.status === 'terhambat' && <TriangleAlert aria-hidden className={clsx('size-3.5 text-accent-text', b.late && 'box-content rounded-sm bg-card p-0.5')} />}
-                                                                    {/* Batang pendek hanya berisi inisial dan tanda status; judulnya ada di kolom nama. */}
-                                                                    <span className={clsx('shrink! truncate rounded-sm font-medium text-foreground @max-[6rem]:sr-only', b.late && 'bg-card px-1')}>{t.title}</span>
-                                                                </span>
-                                                                <span className="sr-only">
-                                                                    , {t.assignee}, {stateOf(b)}, {date(b.start)} sampai {date(b.due)}
-                                                                </span>
-                                                                {t.canSchedule && (
-                                                                    <>
-                                                                        {at(b.first) >= 0 && <span aria-hidden className={clsx(grip, 'left-0')} style={{ width: `clamp(0px, (${x} - ${seen}) * 100cqw + 0.5rem, 0.5rem)` }} onPointerDown={(e) => begin(e, t, 'start')} />}
-                                                                        {at(b.solid) > 0 && at(b.solid) <= 100 && <span aria-hidden className={grip} style={{ left: `calc(${solid}cqw - ${left} - 0.5rem)`, width: `clamp(0px, (${solid} - ${seen}) * 100cqw, 0.5rem)` }} onPointerDown={(e) => begin(e, t, 'end')} />}
-                                                                    </>
-                                                                )}
+                                                    <Fragment key={t.id}>
+                                                        {phases && t.phase !== own[i - 1]?.task.phase && (
+                                                            <div className={row}>
+                                                                <h3 className={clsx(label, 'pt-3 pb-1 text-xs font-semibold text-caption-foreground')}>{t.phase}</h3>
+                                                            </div>
+                                                        )}
+                                                        <div className={row}>
+                                                            <Link href={taskUrl(t)} tabIndex={-1} draggable={false} onClick={(e) => openTask(e, taskUrl(t))} className={clsx(label, 'py-1 pl-4.5 text-xs text-secondary-foreground hover:text-primary-text')}>
+                                                                <span className="truncate">{t.title}</span>
                                                             </Link>
+                                                            {/* isolate: batang yang disorot atau digeser tetap lewat di bawah kolom nama dan baris tanggal. */}
+                                                            <div data-track className="@container relative isolate h-11">
+                                                                <Link
+                                                                    href={taskUrl(t)}
+                                                                    draggable={false}
+                                                                    onPointerDown={(e) => begin(e, t, 'move')}
+                                                                    onClick={(e) => openTask(e, taskUrl(t))}
+                                                                    onPointerEnter={(e) => e.pointerType === 'mouse' && point(e.currentTarget, t.id, e.clientX)}
+                                                                    onPointerLeave={() => !drag && setHint(null)}
+                                                                    onFocus={(e) => e.currentTarget.matches(':focus-visible') && point(e.currentTarget, t.id)}
+                                                                    onBlur={() => setHint(null)}
+                                                                    // Klik dari mouse sudah ditangani saat tombolnya dilepas. Sentuhan dan keyboard tetap lewat tautan.
+                                                                    onClickCapture={(e) => t.canSchedule && e.detail > 0 && !e.ctrlKey && !e.metaKey && (e.nativeEvent as globalThis.PointerEvent).pointerType !== 'touch' && (e.preventDefault(), e.stopPropagation())}
+                                                                    className={clsx('group/tip absolute top-2 flex h-7 reveal-x items-center rounded-full border text-xs', barTones[b.late ? 'danger' : taskStates[t.status].tone], t.canSchedule && 'cursor-grab select-none active:cursor-grabbing', drag?.id === t.id && 'shadow-card')}
+                                                                    style={{ left, width: `max(${y}cqw - ${left}, clamp(1.75rem, (${seen} - ${x}) * 100cqw, 4.5rem))` }}
+                                                                >
+                                                                    {b.late && y > solid && <span aria-hidden className="late-hatch absolute inset-y-0 right-0 rounded-r-full" style={{ width: `max(0px, ${y}cqw - max(${solid}cqw, ${seen} * 1cqw))` }} />}
+                                                                    <span aria-hidden className="flex shrink-0 justify-center overflow-hidden" style={{ width: `clamp(0px, (${seen} - ${x}) * 100cqw, 1rem)` }}>
+                                                                        <ChevronLeft className="size-3.5 shrink-0" />
+                                                                    </span>
+                                                                    <span className="@container relative flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-full pr-2.5 pl-0.5 *:shrink-0">
+                                                                        <span aria-hidden className="rounded-full bg-card *:size-5.5! *:text-xs!">
+                                                                            <Avatar name={t.assignee} />
+                                                                        </span>
+                                                                        {t.status === 'selesai' && <Check aria-hidden className="size-3.5 text-primary-icon" />}
+                                                                        {t.status === 'terhambat' && <TriangleAlert aria-hidden className={clsx('size-3.5 text-accent-text', b.late && 'box-content rounded-sm bg-card p-0.5')} />}
+                                                                        {/* Batang pendek hanya berisi inisial dan tanda status; judulnya ada di kolom nama. */}
+                                                                        <span className={clsx('shrink! truncate rounded-sm font-medium text-foreground @max-[6rem]:sr-only', b.late && 'bg-card px-1')}>{t.title}</span>
+                                                                    </span>
+                                                                    <span className="sr-only">
+                                                                        , {t.assignee}, {stateOf(b)}, {date(b.start)} sampai {date(b.due)}
+                                                                    </span>
+                                                                    {t.canSchedule && (
+                                                                        <>
+                                                                            {at(b.first) >= 0 && <span aria-hidden className={clsx(grip, 'left-0')} style={{ width: `clamp(0px, (${x} - ${seen}) * 100cqw + 0.5rem, 0.5rem)` }} onPointerDown={(e) => begin(e, t, 'start')} />}
+                                                                            {at(b.solid) > 0 && at(b.solid) <= 100 && <span aria-hidden className={grip} style={{ left: `calc(${solid}cqw - ${left} - 0.5rem)`, width: `clamp(0px, (${solid} - ${seen}) * 100cqw, 0.5rem)` }} onPointerDown={(e) => begin(e, t, 'end')} />}
+                                                                        </>
+                                                                    )}
+                                                                </Link>
+                                                            </div>
                                                         </div>
-                                                    </div>
+                                                    </Fragment>
                                                 );
                                             })}
                                         </li>
@@ -249,7 +259,7 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
                     aria-hidden
                     className="pointer-events-none fixed z-50 flex w-max max-w-64 -translate-x-1/2 fade-in flex-col rounded-md bg-inverse px-3 py-2 text-left text-xs text-inverse-muted shadow-card"
                     // Di atas batang; bila batangnya dekat tepi atas layar, di bawahnya.
-                    style={{ left: `clamp(8.5rem, ${hint.x}px, calc(100vw - 8.5rem))`, ...(hint.top > 130 ? { bottom: window.innerHeight - hint.top + 8 } : { top: hint.bottom + 8 }) }}
+                    style={{ left: `clamp(8.5rem, ${hint.x}px, calc(100vw - 8.5rem))`, ...(hint.top > 190 ? { bottom: window.innerHeight - hint.top + 8 } : { top: hint.bottom + 8 }) }}
                 >
                     <span className="font-semibold text-inverse-foreground">{hinted.task.title}</span>
                     <span>{hinted.task.assignee}</span>
@@ -260,6 +270,8 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
                         {stateOf(hinted)}
                         {hinted.task.hours ? `, ${hinted.task.hours} jam` : ', belum ada estimasi jam'}
                     </span>
+                    {hinted.task.reason && <span>Blocked: {hinted.task.reason}</span>}
+                    {hinted.task.status !== 'selesai' && hinted.task.waitingFor.length > 0 && <span>Menunggu {hinted.task.waitingFor.join(', ')}</span>}
                 </div>
             )}
             {drawer}

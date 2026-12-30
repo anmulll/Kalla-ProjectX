@@ -4,16 +4,16 @@ import { CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Circle, Clock, F
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { FeedbackForm } from '../feedback-form';
 import { date, dayNumber, daysBetween, fromDayNumber, longDate, rupiahShort, shortDate, shortMonth, time } from '../format';
-import { Timeline, type Bar } from '../timeline';
+import { Schedule } from '../schedule';
 import { Board, byTrouble, FULL, LEFT, RIGHT, ROW, Screen, taskUrl, WIDE, WIDE_RIGHT } from '../project-parts';
-import type { Approval, CalendarEvent, Condition, Project, SharedProps, Task } from '../types';
+import type { Approval, CalendarEvent, Condition, DatedTask, Project, SharedProps, Task } from '../types';
 import { Avatar, Badge, BarValue, Button, buttonClass, Card, CountUp, Empty, Figure, LinkButton, PageHeader, Pill, Progress, projectState, StepBar, StepLegend, stepStates, Tip } from '../ui';
 import { useUnitFilter } from '../unit-filter';
 
 type DueTask = Pick<Task, 'id' | 'projectId' | 'title' | 'assigneeId' | 'assignee' | 'due' | 'status' | 'reason'>;
 type Worker = { id: number; name: string; unit: string | null; active: number; projectIds: number[] };
 type Waiting = Pick<Approval, 'type' | 'unit' | 'sector' | 'budget' | 'canDecide'>;
-type Props = { projects: Project[]; weeks: string[]; tasks: DueTask[]; overload: number; people: Worker[]; events: CalendarEvent[]; waiting: Waiting[] };
+type Props = { projects: Project[]; weeks: string[]; tasks: DueTask[]; schedule: DatedTask[]; overload: number; people: Worker[]; events: CalendarEvent[]; waiting: Waiting[] };
 
 const CONDITIONS: Record<Condition, { label: string; full: string; fill: string; bar: string; dot: string; icon?: LucideIcon }> = {
     sesuai: { label: 'On Track', full: 'On Track', fill: 'bg-primary text-primary-foreground', bar: 'glow-brand', dot: 'bg-primary-icon' },
@@ -28,7 +28,7 @@ const having = (projects: Project[], condition: Condition) => projects.filter((p
 /** Yang paling bermasalah lebih dulu. */
 const SECOND = 'Jadwal dan workload';
 
-export default function Dashboard({ projects: all, weeks, tasks: allTasks, overload, people, events, waiting }: Props) {
+export default function Dashboard({ projects: all, weeks, tasks: allTasks, schedule, overload, people, events, waiting }: Props) {
     const { user, today } = usePage<SharedProps>().props;
     const filter = useUnitFilter(all);
     const [condition, setCondition] = useRemember<Condition | ''>('', 'kondisi');
@@ -108,7 +108,7 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
                     <Screen title={SECOND}>
                         <div className={clsx(ROW, 'fit:grid-cols-3 fit:*:first:col-span-2! fit:flex-1')}>
                             <div className="contents fit:flex fit:min-h-0 fit:flex-col fit:gap-3">
-                                <ProjectTimeline projects={projects} today={today} />
+                                <ProjectTimeline projects={projects} tasks={schedule} today={today} />
                                 <div className={clsx(ROW, 'fit:grid-cols-2 fit:flex-1')}>
                                     <Workload people={people.filter((p) => p.projectIds.some((id) => ids.has(id)))} overload={overload} query={query} className={short ? LEFT : RIGHT} />
                                     <Agenda events={filtered ? events.filter((e) => e.project && ids.has(e.project.id)) : events} today={today} />
@@ -126,7 +126,7 @@ export default function Dashboard({ projects: all, weeks, tasks: allTasks, overl
 function ConditionCard({ projects, value, onChange }: { projects: Project[]; value: Condition | ''; onChange: (value: Condition | '') => void }) {
     const counts = (Object.keys(CONDITIONS) as Condition[]).map((id) => [id, having(projects, id).length] as const);
     return (
-        <Figure label="Project aktif" value={projects.length} className="col-span-2 md:col-span-6 xl:col-span-1">
+        <Figure hero label="Project aktif" value={projects.length} className="col-span-2 md:col-span-6 xl:col-span-1">
             <div className="flex grow flex-col justify-between gap-4">
                 <div aria-hidden className="flex h-2.5 gap-[3px]">
                     {counts.map(([id, n]) => n > 0 && <span key={id} className={clsx('rounded-sm transition-opacity', CONDITIONS[id].bar, value && value !== id && 'opacity-30')} style={{ flexGrow: n }} />)}
@@ -149,7 +149,7 @@ function TaskCard({ projects }: { projects: Project[] }) {
     const value = percent(done, total);
     const plan = percent(sum(projects, (p) => p.planned), total);
     return (
-        <Figure label="Task done" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
+        <Figure hero label="Task done" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
             <div className="grow text-xs text-caption-foreground tabular-nums">
                 <StepBar steps={projects.flatMap((p) => p.steps)} plan={plan} label="Task done" className="mb-3" />
                 <p className="text-sm text-balance text-secondary-foreground">
@@ -168,7 +168,7 @@ function BudgetCard({ projects, query }: { projects: Project[]; query: string })
     const over = projects.filter((p) => p.overBudget).length;
     const value = budgetPercent(spent, budget);
     return (
-        <Figure label="Budget terpakai" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
+        <Figure hero label="Budget terpakai" value={`${value}%`} className="md:col-span-2 xl:col-span-1">
             <div className="grow text-xs text-caption-foreground tabular-nums">
                 <Progress value={value} tone={spent > budget ? 'danger' : 'success'} label="Budget terpakai" className="mb-3" />
                 <p className="text-sm text-balance text-secondary-foreground">
@@ -201,7 +201,7 @@ function WaitingCard({ waiting, decides, query }: { waiting: Waiting[]; decides:
           ? 'Approval oleh Kepala ICT'
           : 'Tidak ada request pending';
     return (
-        <Figure label={decides ? 'Menunggu Anda' : 'Menunggu approval'} value={decides ? mine.length : waiting.length} className={clsx('col-span-2 xl:col-span-1', mine.length > 0 && 'timer-glow border-accent-border')}>
+        <Figure hero label={decides ? 'Menunggu Anda' : 'Menunggu approval'} value={decides ? mine.length : waiting.length} className={clsx('col-span-2 xl:col-span-1', mine.length > 0 && 'timer-glow border-accent-border')}>
             <div className="flex grow flex-col justify-between gap-2.5">
                 <p className={clsx('text-sm', mine.length ? 'text-accent-status' : 'text-caption-foreground')}>{text}</p>
                 <LinkButton href={`/persetujuan${query && `?${query}`}`} variant={mine.length ? 'primary' : 'secondary'} className="w-full">
@@ -755,33 +755,18 @@ function Agenda({ events, today }: { events: CalendarEvent[]; today: string }) {
     );
 }
 
-function ProjectTimeline({ projects, today }: { projects: Project[]; today: string }) {
+function ProjectTimeline({ projects, tasks, today }: { projects: Project[]; tasks: DatedTask[]; today: string }) {
+    const { weekStart } = usePage<SharedProps>().props;
     const urgent = projects.filter((p) => p.condition !== 'sesuai').sort(byTrouble);
     const [everything, setEverything] = useState(false);
     const all = everything || !urgent.length;
-    const units = [...new Map(projects.map((p) => [p.unit, p.sector]))].sort(([a, x], [b, y]) => x.localeCompare(y) || a.localeCompare(b));
-    const bar = (p: Project): Bar => {
-        const state = projectState(p);
-        return {
-            id: p.id,
-            label: p.name,
-            note: p.blocked ? `${state.label}, ${p.blocked} task blocked` : state.label,
-            start: p.start,
-            end: p.end,
-            tone: state.tone,
-            state: state.label,
-            tip: `${p.done} dari ${p.tasks} task done${p.blocked ? `, ${p.blocked} blocked` : ''}`,
-            progress: p.progress,
-            steps: p.steps,
-            lateSince: p.daysLate ? fromDayNumber(dayNumber(today) - p.daysLate) : undefined,
-            href: `/proyek/${p.id}`,
-        };
-    };
+    // Proyek satu unit berkumpul, diurutkan per sektor.
+    const shown = all ? [...projects].sort((a, b) => a.sector.localeCompare(b.sector) || a.unit.localeCompare(b.unit)) : urgent;
+    const ids = new Set(shown.map((p) => p.id));
     return (
-        <Card
+        <Schedule
             title="Timeline project"
-            className={clsx(FULL, all ? 'fit:flex-1' : 'fit:flex-[0.7]')}
-            note="arsiran menunjukkan delay"
+            className={clsx(FULL, 'fit:flex-[1.7]')}
             action={
                 <div role="group" aria-label="Filter timeline" className="flex flex-wrap gap-1.5">
                     <Pill on={!all} count={urgent.length} disabled={!urgent.length} onClick={() => setEverything(false)}>
@@ -792,8 +777,10 @@ function ProjectTimeline({ projects, today }: { projects: Project[]; today: stri
                     </Pill>
                 </div>
             }
-        >
-            <Timeline percent today={today} groups={all ? units.map(([name, sector]) => ({ name, note: sector, bars: projects.filter((p) => p.unit === name).map(bar) })) : [{ bars: urgent.map(bar) }]} />
-        </Card>
+            projects={shown}
+            tasks={tasks.filter((t) => ids.has(t.projectId))}
+            today={today}
+            weekStart={weekStart}
+        />
     );
 }

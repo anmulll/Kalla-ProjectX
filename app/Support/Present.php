@@ -94,6 +94,12 @@ class Present
         ];
     }
 
+    /** Tugas untuk timeline: isi kartunya ditambah rentang proyeknya, batas geser jadwalnya. */
+    public static function scheduled(Task $task, User $viewer): array
+    {
+        return self::task($task, $viewer) + ['from' => $task->project->start_date->toDateString(), 'to' => $task->project->end_date->toDateString()];
+    }
+
     /** Pilihan tugas yang bisa ditunggu tugas lain. */
     public static function taskChoice(Task $task): array
     {

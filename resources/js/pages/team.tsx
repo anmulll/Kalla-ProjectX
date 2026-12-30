@@ -50,7 +50,7 @@ export default function Team({ days, people: all, canSetHours }: { days: string[
                                     <div>
                                         <p className="mb-2 flex items-baseline justify-between gap-3 tabular-nums">
                                             <span>
-                                                <span className={clsx('text-lg font-bold', full && 'text-destructive-text')}>{hours(used)}</span>
+                                                <span className={clsx('text-metric-sm font-bold tracking-tight', full && 'text-destructive-text')}>{hours(used)}</span>
                                                 <span className="text-caption-foreground"> dari {hours(p.weekly)}</span>
                                             </span>
                                             <span className="text-xs text-caption-foreground">{Math.round((used / p.weekly) * 100)}%</span>

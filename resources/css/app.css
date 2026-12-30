@@ -16,6 +16,9 @@
 
 @theme {
     --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    /* Angka jawaban sebuah halaman atau kartu. Di atas text-metric KALLA, mengecil di layar pendek supaya Ringkasan tetap muat. */
+    --text-hero: clamp(2.5rem, 5.4vh, 3rem);
+    --text-hero--line-height: 1.15;
 }
 
 @layer base {

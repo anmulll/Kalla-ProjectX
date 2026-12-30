@@ -125,13 +125,24 @@ export function CountUp({ value }: { value: number | string }) {
     return digits === undefined ? <>{value}</> : <>{shown + rest}</>;
 }
 
-/** Kartu satu angka utama. */
-export function Figure({ label, value, children, className }: { label: string; value: ReactNode; children: ReactNode; className?: string }) {
+/** Bilangannya besar, satuannya kecil, supaya angkanya yang terbaca pertama. */
+function Amount({ value }: { value: number | string }) {
+    const [number, ...unit] = String(value).split(' ');
+    return (
+        <>
+            <CountUp value={number} />
+            {unit.length > 0 && <span className="text-base font-medium tracking-normal text-caption-foreground"> {unit.join(' ')}</span>}
+        </>
+    );
+}
+
+/** Kartu satu angka utama. hero: angkanya jawaban halaman itu, seperti di dasbor. */
+export function Figure({ label, value, children, className, hero }: { label: string; value: ReactNode; children: ReactNode; className?: string; hero?: boolean }) {
     return (
         <section aria-label={label} className={clsx('flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 sm:p-5 fit:justify-start fit:gap-3 fit:px-5 fit:py-3.5', className)}>
             <div>
                 <h2 className="text-sm font-medium text-caption-foreground">{label}</h2>
-                <p className="mt-1 text-metric font-bold tracking-tight tabular-nums fit:mt-0">{typeof value === 'string' || typeof value === 'number' ? <CountUp value={value} /> : value}</p>
+                <p className={clsx('mt-1 font-bold tracking-tight tabular-nums fit:mt-0', hero ? 'text-hero' : 'text-metric')}>{typeof value === 'string' || typeof value === 'number' ? <Amount value={value} /> : value}</p>
             </div>
             {children}
         </section>
@@ -142,7 +153,7 @@ export function PageHeader({ title, scope, children, actions }: { title: string;
     return (
         <header className="mb-6 flex flex-wrap items-start justify-between gap-4 fit:mb-0 fit:flex-nowrap fit:items-center">
             <div className="min-w-0 fit:flex fit:flex-wrap fit:items-baseline fit:gap-x-4">
-                <h1 className="text-xl font-semibold tracking-tight text-balance">
+                <h1 className="text-metric-sm font-bold tracking-tight text-balance">
                     {title}
                     {scope && <span className="font-normal text-muted-foreground"> • {scope}</span>}
                 </h1>
@@ -183,13 +194,12 @@ const NAMED = 3;
 /**
  * Potongan batang: satu tugas satu potongan, dengan keterangan tugas itu saat disorot.
  * Bila tugasnya lebih dari max, tugas yang keadaannya sama digabung supaya tidak menjadi garis tipis.
- * axis: letak batang di sumbu timeline dalam persen, dipakai untuk menggeser keterangan supaya tidak keluar layar.
  */
-export function Steps({ steps, max = 12, axis }: { steps: Step[]; max?: number; axis?: { left: number; width: number; openEnd: boolean } }) {
+export function Steps({ steps, max = 12 }: { steps: Step[]; max?: number }) {
     const parts = steps.length > max ? groupSteps(steps) : steps.map((s) => [s]);
     let before = 0;
     return (
-        <span aria-hidden className={clsx('flex h-full gap-0.5', !axis && 'grow-in')}>
+        <span aria-hidden className="flex h-full grow-in gap-0.5">
             {!parts.length && <span className={clsx('flex-1 rounded-xs', emptyStep)} />}
             {parts.map((list, i) => {
                 const { state, title, phase, due } = list[0];
@@ -198,9 +208,9 @@ export function Steps({ steps, max = 12, axis }: { steps: Step[]; max?: number; 
                 return (
                     <span key={i} data-step className="group/step relative min-w-0 basis-0 before:absolute before:-inset-x-px before:-inset-y-1.5" style={{ flexGrow: list.length }}>
                         <span
-                            className={clsx('block h-full rounded-xs group-hover/step:brightness-125', stepStates[state].bar, i === 0 && 'rounded-l-full', !axis?.openEnd && i === parts.length - 1 && 'rounded-r-full')}
+                            className={clsx('block h-full rounded-xs group-hover/step:brightness-125', stepStates[state].bar, i === 0 && 'rounded-l-full', i === parts.length - 1 && 'rounded-r-full')}
                         />
-                        <Tip step title={list.length > 1 ? `${list.length} task ${stepStates[state].label}` : title} at={axis ? (axis.left + axis.width * middle) / 100 : middle}>
+                        <Tip step title={list.length > 1 ? `${list.length} task ${stepStates[state].label}` : title} at={middle}>
                             {list.length > 1 ? (
                                 <>
                                     {list.slice(0, NAMED).map((s, n) => (

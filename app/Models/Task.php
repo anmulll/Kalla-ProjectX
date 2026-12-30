@@ -268,6 +268,13 @@ class Task extends Model
     }
 
     /** Tugas belum selesai di proyek yang sedang berjalan. */
+    /** Tugas beberapa proyek lengkap dengan isi kartunya, urut tanggal mulai, untuk timeline. */
+    public function scopeForTimeline(Builder $query, array $projectIds): void
+    {
+        $query->whereIn('project_id', $projectIds)->with(['project.members', 'assignee', 'dependencies'])
+            ->withCount(self::cardCounts())->withMax(self::news(), 'created_at')->orderBy('start_date')->orderBy('id');
+    }
+
     public function scopeOpen(Builder $query): void
     {
         $query->where('tasks.status', '!=', TaskStatus::Selesai)

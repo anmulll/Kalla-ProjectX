@@ -1,33 +1,10 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { ChevronLeft, Minus, Plus } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
-import { date, dayNumber, daysBetween, fromDayNumber, longDate, shortDate } from './format';
-import { useTaskDrawer } from './task-drawer';
-import type { SharedProps, Step, StepState } from './types';
-import { Button, Steps, stepStates, Tip, type Tone } from './ui';
-
-export type Bar = {
-    id: number;
-    label: string;
-    note: ReactNode;
-    start: string;
-    end: string;
-    tone: Tone;
-    state: string;
-    /** Baris terakhir tooltip. Tanpa ini, tooltip memakai state. */
-    tip?: string;
-    /** Tenggat yang sudah lewat. Arsiran digambar dari sini sampai hari ini. */
-    lateSince?: string;
-    /** Angka di kanan batang, bila percent. */
-    progress?: number;
-    /** Isi batang, dipotong per tugas. */
-    steps?: Step[];
-    /** Isi batang untuk satu tugas: penuh, dengan warna yang sama seperti potongannya di steps. */
-    fill?: StepState;
-    href?: string;
-    alert?: string | null;
-};
+import { Minus, Plus } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { dayNumber, fromDayNumber, longDate, shortDate } from './format';
+import type { SharedProps } from './types';
+import { Button, type Tone } from './ui';
 
 /** Garis tepi dan dasar batang. Dasarnya pekat supaya garis latar tidak mencoret judulnya. */
 export const barTones: Record<Tone, string> = {
@@ -41,7 +18,7 @@ export const barTones: Record<Tone, string> = {
 /** 0: Senin, 6: Minggu. */
 const weekday = (n: number) => (n + 3) % 7;
 
-/** Hari yang terlihat selebar kartu pada awalnya, di semua linimasa. */
+/** Hari yang terlihat selebar kartu pada awalnya. */
 export const DAYS = 53;
 
 /** Hari pertama minggu itu. Nomor hari 0 jatuh di hari Kamis. */
@@ -109,7 +86,7 @@ function usePan(scroller: RefObject<HTMLDivElement | null>, enabled: boolean, zo
 
 type Zoom = { onOut: () => void; onIn: () => void; canOut: boolean; canIn: boolean; onToday: () => void; note: string };
 
-/** Skala dan geseran kedua linimasa. Sumbunya mulai hari `from` sepanjang `span` hari dan dibuka dengan hari ini (`today`) di tengah, supaya yang sudah lewat kelihatan. days: yang terlihat pada awalnya. */
+/** Skala dan geseran linimasa. Sumbunya mulai hari `from` sepanjang `span` hari dan dibuka dengan hari ini (`today`) di tengah, supaya yang sudah lewat kelihatan. days: yang terlihat pada awalnya. */
 export function useAxis({ from, span, today, days = DAYS, empty = false }: { from: number; span: number; today: number; days?: number; empty?: boolean }) {
     const scroller = useRef<HTMLDivElement>(null);
     const track = useRef<HTMLDivElement>(null);
@@ -140,12 +117,11 @@ export function useAxis({ from, span, today, days = DAYS, empty = false }: { fro
         scrollTo(a.day, a.x ?? middle());
         anchor.current = null;
     }, [visible, days, from, empty]);
-    /** Tepi kiri dan kanan yang terlihat, dalam persen sumbu. Batang dan angka menempel di sana lewat CSS, tanpa render ulang. */
+    /** Tepi kiri yang terlihat, dalam persen sumbu. Batang menempel di sana lewat CSS, tanpa render ulang. */
     const markEdges = () => {
         const [box, axis] = [scroller.current, track.current];
         if (!box || !axis?.offsetWidth) return;
         box.style.setProperty('--seen', String((box.scrollLeft / axis.offsetWidth) * 100));
-        box.style.setProperty('--until', String(((box.scrollLeft + box.clientWidth - axis.offsetLeft) / axis.offsetWidth) * 100));
     };
     // Lebar sumbu juga berubah saat diperbesar atau jendelanya diubah, tanpa ada yang digulir.
     useLayoutEffect(() => {
@@ -177,10 +153,10 @@ export function useAxis({ from, span, today, days = DAYS, empty = false }: { fro
 const faded = (percent: number) => `color-mix(in srgb, var(--color-foreground) ${percent}%, transparent)`;
 
 /**
- * Garis latar kedua linimasa: satu garis tiap awal minggu, arsiran tipis akhir pekan dan libur nasional selama masih lega, garis harian saat dekat, dan garis hari ini. from: awal minggu.
+ * Garis latar linimasa: satu garis tiap awal minggu, arsiran tipis akhir pekan dan libur nasional selama masih lega, garis harian saat dekat, dan garis hari ini. from: awal minggu.
  * Satu lapisan untuk seluruh daftar supaya tidak putus antarbaris. Bagian yang sudah terlewat dipotong supaya tidak muncul di kolom nama.
  */
-export function GridLines({ from, span, visible, today, children }: { from: number; span: number; visible: number; today: number; children?: ReactNode }) {
+export function GridLines({ from, span, visible, today }: { from: number; span: number; visible: number; today: number }) {
     const { holidays } = usePage<SharedProps>().props;
     const saturday = from + ((5 - weekday(from) + 7) % 7) - 7;
     return (
@@ -194,12 +170,11 @@ export function GridLines({ from, span, visible, today, children }: { from: numb
             {visible <= 21 && stripes(from, span, from, 1, 0, faded(5))}
             {stripes(from, span, from, visible <= 210 ? 7 : 7 * Math.ceil(visible / 70), 0, faded(10))}
             <span className="absolute inset-y-0 w-px bg-accent" style={{ left: `${((today - from + 0.5) / span) * 100}%` }} />
-            {children}
         </span>
     );
 }
 
-/** Tanggal di atas sumbu, sama di kedua linimasa. */
+/** Tanggal di atas sumbu. */
 export function AxisDates({ from, span, visible, today }: { from: number; span: number; visible: number; today: number }) {
     const { holidays } = usePage<SharedProps>().props;
     // Label minggu yang terlalu rapat diloncati. Sampai tiga minggu, setiap hari diberi angka.
@@ -238,7 +213,7 @@ export function AxisDates({ from, span, visible, today }: { from: number; span: 
     );
 }
 
-/** Kontrol skala yang sama untuk kedua linimasa. children: saringan di depan tombolnya. zoom kosong: tidak ada yang bisa diperbesar. */
+/** Kontrol skala. children: saringan di depan tombolnya. zoom kosong: tidak ada yang bisa diperbesar. */
 export function ZoomControls({ zoom, children }: { zoom?: Zoom; children?: ReactNode }) {
     const icon = 'fit:size-7';
     return (
@@ -259,157 +234,5 @@ export function ZoomControls({ zoom, children }: { zoom?: Zoom; children?: React
                 </>
             )}
         </div>
-    );
-}
-
-/** Linimasa KALLA: kapsul di atas sumbu waktu yang sama, dengan garis emas untuk hari ini. Bisa diperbesar sampai per hari dan digeser. */
-export function Timeline({ groups, today, deadline, percent }: { groups: { name?: string; note?: string; bars: Bar[] }[]; today: string; deadline?: string; percent?: boolean }) {
-    const { weekStart = 1, holidays } = usePage<SharedProps>().props;
-    const bars = groups.flatMap((g) => g.bars);
-    const now = dayNumber(today);
-    const thisWeek = weekOf(now, weekStart);
-    const from = weekOf(Math.min(thisWeek - 28, ...bars.map((b) => dayNumber(b.start))), weekStart);
-    const end = Math.max(thisWeek + DAYS, ...bars.map((b) => dayNumber(b.end) + 1), deadline ? dayNumber(deadline) + 1 : 0);
-    // Angka progres ditulis di kanan batang, jadi sumbunya diberi ruang lebih.
-    const span = Math.ceil(((end - from) * (percent ? 1.08 : 1)) / 7) * 7;
-    const axis = useAxis({ from, span, today: now });
-    const [cursor, setCursor] = useState<number | null>(null);
-    const [openTask, drawer] = useTaskDrawer();
-    const hover = (e: PointerEvent) => {
-        const r = axis.track.current!.getBoundingClientRect();
-        setCursor(e.clientX >= r.left && e.clientX <= r.right ? Math.floor(from + ((e.clientX - r.left) / r.width) * span) : null);
-    };
-
-    const at = (d: string) => ((dayNumber(d) - from) / span) * 100;
-    const row = 'grid grid-cols-[minmax(0,1fr)] md:grid-cols-[var(--label)_minmax(0,1fr)]';
-    /** Kolom nama tetap terlihat saat sumbunya digeser. */
-    const stuck = 'sticky -left-px z-[5] bg-card md:pr-5';
-
-    return (
-        <div>
-            <ZoomControls zoom={axis.zoom} />
-            <div
-                {...axis.area}
-                tabIndex={0}
-                role="region"
-                aria-label="Timeline, bisa di-drag"
-                className="@container max-h-[70vh] cursor-grab overflow-auto overscroll-x-contain select-none active:cursor-grabbing fit:max-h-none"
-                onPointerMove={hover}
-                onPointerLeave={() => setCursor(null)}
-            >
-                {/* Di ponsel nama ada di atas batangnya, jadi tidak ada kolom nama. */}
-                <div className="[--floor:43rem] [--label:0rem] md:[--floor:0rem] md:[--label:13rem] fit:[--label:14rem]" style={{ width: axis.width, '--tip': cursor === null ? undefined : `${at(fromDayNumber(cursor))}%` } as CSSProperties}>
-                    <div className={clsx(row, 'sticky top-0 z-10 bg-card')} aria-hidden>
-                        <span className={clsx('hidden md:block', stuck)} />
-                        <div ref={axis.track} className="relative h-12 border-b text-xs text-caption-foreground tabular-nums fit:h-10">
-                            <AxisDates from={from} span={span} visible={axis.visible} today={now} />
-                            {cursor !== null && (
-                                <span className="absolute top-0 z-10 -translate-x-1/2 rounded-md bg-inverse px-2 py-0.5 font-semibold whitespace-nowrap text-inverse-foreground" style={{ left: `clamp(4.5rem, ${at(fromDayNumber(cursor)) + 50 / span}%, calc(100% - 4.5rem))` }}>
-                                    {[longDate(fromDayNumber(cursor)), holidays[fromDayNumber(cursor)]].filter(Boolean).join(', ')}
-                                </span>
-                            )}
-                        </div>
-                    </div>
-                    <div className="relative">
-                        <GridLines from={from} span={span} visible={axis.visible} today={now}>
-                            {cursor !== null && <span className="absolute inset-y-0 w-px bg-foreground/40" style={{ left: `${at(fromDayNumber(cursor))}%` }} />}
-                            {deadline && <span className="absolute inset-y-0 w-px border-l border-dashed border-foreground/50" style={{ left: `${at(deadline)}%` }} />}
-                        </GridLines>
-                        <div className="relative">
-                            {groups.map((group, i) => (
-                                <section key={group.name ?? i} aria-label={group.name}>
-                                    {group.name && (
-                                        <div className={row}>
-                                            <h3 className={clsx('pt-4 pb-1 text-xs font-semibold text-caption-foreground max-md:w-[calc(100cqw-1rem)] max-md:pr-3', stuck)}>
-                                                {group.name}
-                                                {group.note && <span className="font-normal">, {group.note}</span>}
-                                            </h3>
-                                        </div>
-                                    )}
-                                    <ul>
-                                        {group.bars.map((bar) => (
-                                            <BarRow onOpen={openTask} roomy={bars.length < 4} key={bar.id} bar={bar} row={row} at={at} today={today} percent={percent} stuck={stuck} />
-                                        ))}
-                                    </ul>
-                                </section>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            </div>
-            {deadline && (
-                <p className="mt-4 flex items-center gap-2 text-xs text-caption-foreground fit:mt-1.5">
-                    <span aria-hidden className="h-4 border-l border-dashed border-foreground/50" /> Deadline project {date(deadline)}
-                </p>
-            )}
-            {drawer}
-        </div>
-    );
-}
-
-function BarRow({ bar, row, at, today, percent, stuck, roomy, onOpen }: { onOpen: (e: MouseEvent, href: string) => void; bar: Bar; row: string; at: (d: string) => number; today: string; percent?: boolean; stuck: string; roomy: boolean }) {
-    const left = at(bar.start);
-    const width = at(bar.end) - left;
-    /** Titik yang, bila sudah terlewat di kiri, berarti batangnya tidak terlihat sama sekali. */
-    const gone = bar.lateSince ? at(today) : left + width;
-    // Yang sudah terlewat dipotong membulat di tepi kiri sumbu, tidak tersisa separuh di bawah kolom nama.
-    const cut = (start: number) => `inset(0 0 0 max(0px, var(--seen, 0) * 1cqw - ${start}cqw) round 9999px)`;
-    const body = (
-        <>
-            <div className={clsx('min-w-0 py-2 max-md:w-[calc(100cqw-1rem)] max-md:pr-3 fit:py-0.5 fit:*:leading-4', stuck)}>
-                <p className={clsx('text-sm font-medium', bar.href && 'group-hover:text-primary-text')}>{bar.label}</p>
-                <p className="text-xs text-caption-foreground">{bar.note}</p>
-            </div>
-            <div className={clsx('@container relative flex min-h-11 items-center', roomy ? 'fit:min-h-[clamp(2.5rem,5.4vh,4rem)]' : 'fit:min-h-[clamp(2.125rem,4vh,2.75rem)]')}>
-                <span aria-hidden className={clsx('absolute h-7 min-w-2 reveal-x border fit:h-6', !bar.steps && 'overflow-hidden', barTones[bar.tone], bar.lateSince === bar.end ? 'rounded-l-full' : 'rounded-full')} style={{ left: `${left}%`, width: `${width}%`, clipPath: cut(left) }}>
-                    {bar.steps ? <Steps steps={bar.steps} axis={{ left, width, openEnd: bar.lateSince === bar.end }} /> : bar.fill && <span className={clsx('block h-full', stepStates[bar.fill].bar)} />}
-                </span>
-                {bar.lateSince && (
-                    <span
-                        aria-hidden
-                        className={clsx('late-hatch pointer-events-none absolute h-7 fit:h-6', bar.lateSince === bar.end && 'rounded-r-full border border-l-0 border-destructive-hover/45')}
-                        style={{ left: `${at(bar.lateSince)}%`, width: `${at(today) - at(bar.lateSince)}%`, clipPath: cut(at(bar.lateSince)) }}
-                    />
-                )}
-                {percent && (
-                    // Selama batangnya masih berlanjut ke kanan, angkanya menempel di tepi kanan yang terlihat.
-                    <span aria-hidden className="absolute ml-1 rounded-full bg-card px-1.5 text-xs font-semibold text-secondary-foreground tabular-nums" style={{ left: `max(${left}cqw, min(${left + width}cqw, var(--until, 100) * 1cqw - 3.5rem))` }}>
-                        {bar.progress}%
-                    </span>
-                )}
-                {/* Batang yang seluruhnya sudah terlewat meninggalkan penanda di tepi kiri. */}
-                <span aria-hidden className="absolute flex h-6 items-center overflow-hidden rounded-full bg-secondary text-xs whitespace-nowrap text-caption-foreground tabular-nums" style={{ left: 'calc(var(--seen, 0) * 1cqw)', width: `clamp(0px, (var(--seen, 0) - ${gone}) * 100cqw, 5.5rem)` }}>
-                    <ChevronLeft className="size-3.5 shrink-0" />
-                    <span className="pr-2">{shortDate(bar.end)}</span>
-                </span>
-                <Tip title={bar.label} className="mb-0 group-has-[[data-step]:hover]/tip:hidden!" style={{ left: `clamp(8rem, var(--tip, ${left + width / 2}%), calc(100% - 8rem))` }}>
-                    <span>
-                        {date(bar.start)} – {date(bar.end)}
-                    </span>
-                    <span>{bar.tip ?? bar.state}</span>
-                </Tip>
-                <span className="sr-only">
-                    {percent && `${bar.progress}% done. `}
-                    {bar.state}. {shortDate(bar.start)} sampai {date(bar.end)}
-                    {bar.lateSince && `, overdue ${daysBetween(bar.lateSince, today)} hari`}.
-                </span>
-            </div>
-        </>
-    );
-    return (
-        <li className="border-t border-border-faint first:border-t-0">
-            {bar.href ? (
-                <Link href={bar.href} onClick={(e) => /^\/tugas\/\d+$/.test(bar.href!) && onOpen(e, bar.href!)} className={clsx(row, 'group group/tip rounded-md hover:bg-secondary')}>
-                    {body}
-                </Link>
-            ) : (
-                <div className={clsx(row, 'group/tip')}>{body}</div>
-            )}
-            {bar.alert && (
-                <p className="sticky left-0 mb-3 w-fit max-w-[min(36rem,80vw)] rounded-lg border border-accent-border bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground">
-                    <strong className="font-semibold">Blocked:</strong> {bar.alert}
-                </p>
-            )}
-        </li>
     );
 }

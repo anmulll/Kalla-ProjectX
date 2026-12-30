@@ -60,7 +60,8 @@ class DashboardTest extends TestCase
 
         $this->open($this->user(Role::Pengguna, $ours->unit), fn (Page $page) => $page
             ->has('people', 1)->where('people.0.id', $task->assignee_id)->where('people.0.active', 2)->where('people.0.projectIds', [$ours->id])
-            ->where('tasks', fn ($tasks) => $tasks->every(fn ($t) => $t['projectId'] === $ours->id)));
+            ->where('tasks', fn ($tasks) => $tasks->every(fn ($t) => $t['projectId'] === $ours->id))
+            ->where('schedule', fn ($tasks) => $tasks->isNotEmpty() && $tasks->every(fn ($t) => $t['projectId'] === $ours->id && $t['from'] && $t['to'])));
     }
 
     public function test_agenda_shows_unfinished_events_of_the_next_five_days(): void

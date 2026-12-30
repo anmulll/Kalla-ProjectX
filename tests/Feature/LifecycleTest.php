@@ -131,7 +131,7 @@ class LifecycleTest extends TestCase
         $this->patch("/proyek/{$this->project(['manager_id' => $project->manager_id])->id}/feedback/{$question->id}", ['reply' => 'x'])->assertNotFound();
 
         $this->actingAs($head)->get("/proyek/{$project->id}")->assertInertia(fn (Page $page) => $page
-            ->where('feedback.1.reply', 'Senin')->where('feedback.1.handler', $project->manager->name)->where('feedback.1.open', false)
+            ->where('feedback.1.authorId', $head->id)->where('feedback.1.handlerId', $project->manager_id)->where('feedback.1.reply', 'Senin')->where('feedback.1.handler', $project->manager->name)->where('feedback.1.open', false)
             ->where('feedback.0.open', false)->where('canAnswer', false));
     }
 

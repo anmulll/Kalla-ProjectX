@@ -24,12 +24,11 @@ class HomeController extends Controller
         // Manajer melihat proyek yang dikelolanya, peran lain semua yang boleh dilihatnya.
         $visible = $user->role === Role::Manajer ? Project::where('manager_id', $user->id) : Project::visibleTo($user);
         $projects = $visible->where('status', ProjectStatus::Berjalan)->withHealth()->with(['unit', 'manager', 'members'])->orderBy('start_date')->get();
-        $tasks = Task::whereIn('project_id', $projects->modelKeys())->with(['project.members', 'assignee', 'dependencies'])
-            ->withCount(Task::cardCounts())->withMax(Task::news(), 'created_at')->orderBy('start_date')->orderBy('id')->get();
+        $tasks = Task::forTimeline($projects->modelKeys())->get();
 
         $data = [
             'projects' => $projects->map(Present::project(...)),
-            'tasks' => $tasks->map(fn (Task $t) => Present::task($t, $user) + ['from' => $t->project->start_date->toDateString(), 'to' => $t->project->end_date->toDateString()]),
+            'tasks' => $tasks->map(fn (Task $t) => Present::scheduled($t, $user)),
             'activity' => Present::activity($tasks->modelKeys()),
         ];
 

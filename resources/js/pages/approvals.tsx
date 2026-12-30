@@ -316,7 +316,7 @@ function Decision({ approval: a, running }: { approval: Approval; running: Runni
                         {[...facts, ...state].map(([label, value], i) => (
                             <div key={label} className={clsx(i === facts.length && 'sm:col-start-1')}>
                                 <dt className="text-xs text-caption-foreground">{label}</dt>
-                                <dd className="font-semibold tabular-nums">{value}</dd>
+                                <dd className="text-base font-bold tabular-nums">{value}</dd>
                             </div>
                         ))}
                     </dl>

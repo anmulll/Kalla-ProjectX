@@ -1,22 +1,22 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { ArrowLeft, ChevronDown, FileSpreadsheet, MessageSquare, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronDown, FileSpreadsheet, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CostList, ExpenseModal, PlanModal } from '../costs';
 import { Curve, curveNote } from '../curve';
 import { Columns, Facets, type Column } from '../facets';
 import { date, daysBetween, monthName, rupiah, rupiahShort, shortDate, shortMonth } from '../format';
-import { FeedbackForm } from '../feedback-form';
+import { FeedbackChat } from '../feedback-chat';
 import { DocumentModal } from '../document-modal';
 import { TaskFlow } from '../flow';
 import { EventModal } from '../event-modal';
 import { ImportModal } from '../files';
-import { DocumentItem, FeedbackItem, isCurrent, isLate, LogItem, MeetingItem, meetingUrl, NavPill, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, sectionUrl, SuggestButton, TaskLink, TaskNote, taskUrl, tomorrow, type Document, type Feedback, type ProjectProps, type Section } from '../project-parts';
+import { DocumentItem, isCurrent, isLate, LogItem, MeetingItem, meetingUrl, NavPill, NoDocuments, NoLogs, NoMeetings, NoTasks, phasesOf, sectionUrl, SuggestButton, TaskLink, TaskNote, taskUrl, tomorrow, type Document, type ProjectProps, type Section } from '../project-parts';
 import { byUrgency, cellOf, NoRisks, openRisks, RiskItem, RiskMap, RiskModal, type RiskCell } from '../risks';
 import { TaskModal } from '../task-modal';
 import { TaskStatusControl } from '../task-status';
-import { Timeline, type Bar } from '../timeline';
-import type { CalendarEvent, Delay, Expense, Member, Person, Project, ProjectBudget, ProjectLog, Risk, SharedProps, Task } from '../types';
+import { Schedule } from '../schedule';
+import type { CalendarEvent, DatedTask, Delay, Expense, Member, Person, Project, ProjectBudget, ProjectLog, Risk, SharedProps, Task } from '../types';
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, Modal, PageHeader, Pill, StepBar, StepLegend, taskStates } from '../ui';
 
 /** Halaman detail satu bagian proyek: /proyek/22/tim, atau /tugas/proyek/22 untuk tugasnya. */
@@ -42,7 +42,7 @@ export default function ProjectSection({
     canRun,
     canAnswer,
 }: ProjectProps & { section: Section }) {
-    const { today } = usePage<SharedProps>().props;
+    const { today, weekStart } = usePage<SharedProps>().props;
     const [modal, setModal] = useState<'task' | 'document' | 'import' | Task | null>(null);
     const [meeting, setMeeting] = useState<string | CalendarEvent | null>(null);
     const close = () => setModal(null);
@@ -102,7 +102,7 @@ export default function ProjectSection({
 
             {section === 'timeline' && (
                 <div className="space-y-4">
-                    <TimelineCard project={project} tasks={tasks} delays={forecast.tasks} today={today} action={addTask} empty={noTasks} />
+                    <TimelineCard project={project} tasks={tasks} delays={forecast.tasks} today={today} weekStart={weekStart} action={addTask} empty={noTasks} />
                     {curve.length > 0 && (
                         <Card title="S-Curve" note={project.status === 'berjalan' && curveNote(curve)}>
                             <Curve points={curve} today={today} table />
@@ -142,7 +142,7 @@ export default function ProjectSection({
             {section === 'anggaran' && <BudgetCards project={project} budget={budget} today={today} canManage={canManage} canRun={canRun} />}
             {section === 'risiko' && <RisksCard project={project} risks={risks} canManage={canManage} />}
             {section === 'dokumen' && <DocumentsCard project={project} documents={documents} canManage={canManage} onAdd={() => setModal('document')} />}
-            {section === 'feedback' && <FeedbackCard project={project} feedback={feedback} canAnswer={canAnswer} />}
+            {section === 'feedback' && <FeedbackChat projectId={project.id} feedback={feedback} canAnswer={canAnswer} />}
 
             {section === 'riwayat' && <HistoryCard logs={logs} />}
 
@@ -155,29 +155,13 @@ export default function ProjectSection({
     );
 }
 
-function TimelineCard({ project, tasks, delays, today, action, empty }: { project: Project; tasks: Task[]; delays: Record<number, Delay>; today: string; action: ReactNode; empty: ReactNode }) {
-    const bar = (t: Task): Bar => {
-        const delay = delays[t.id];
-        const late = t.status !== 'selesai' && t.due < today;
-        const state = taskStates[t.status];
-        return {
-            id: t.id,
-            label: t.title,
-            note: `${t.assignee}, ${late ? `overdue ${daysBetween(t.due, today)} hari` : state.label.toLowerCase()}${delay ? `, estimasi delay ${delay.days} hari` : ''}`,
-            start: t.start,
-            end: t.due,
-            tone: late ? 'danger' : state.tone,
-            state: state.label,
-            tip: t.status !== 'selesai' && t.waitingFor.length ? `${state.label}, menunggu ${t.waitingFor.join(', ')}` : undefined,
-            fill: t.state,
-            lateSince: late ? t.due : undefined,
-            alert: t.reason,
-            href: taskUrl(t),
-        };
-    };
-    return (
+function TimelineCard({ project, tasks, delays, today, weekStart, action, empty }: { project: Project; tasks: DatedTask[]; delays: Record<number, Delay>; today: string; weekStart?: number; action: ReactNode; empty: ReactNode }) {
+    // Timeline yang sama dengan Beranda dan overview project.
+    return tasks.length ? (
+        <Schedule projects={[project]} tasks={tasks} today={today} weekStart={weekStart} action={action} delays={delays} phases />
+    ) : (
         <Card title="Timeline" action={action}>
-            {tasks.length ? <Timeline today={today} deadline={project.end} groups={phasesOf(tasks).map((name) => ({ name, bars: tasks.filter((t) => t.phase === name).map(bar) }))} /> : empty}
+            {empty}
         </Card>
     );
 }
@@ -509,7 +493,13 @@ function BudgetCards({ project, budget, today, canManage, canRun }: { project: P
     return (
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <div className="space-y-4">
-                <Card title="Breakdown budget" note={`${Math.round((project.spent / project.budget) * 100)}% terpakai`} flush footer={canManage && <Button onClick={() => setModal('plan')}>Atur breakdown</Button>}>
+                <Card title="Breakdown budget" flush footer={canManage && <Button onClick={() => setModal('plan')}>Atur breakdown</Button>}>
+                    <div className="px-5 pb-4 sm:px-6">
+                        <p className="text-hero font-bold tracking-tight tabular-nums">{Math.round((project.spent / project.budget) * 100)}%</p>
+                        <p className="text-sm text-caption-foreground tabular-nums">
+                            terpakai, {rupiahShort(project.spent)} dari {rupiahShort(project.budget)}
+                        </p>
+                    </div>
                     <CostList project={project} budget={budget} />
                 </Card>
                 {/* Batang yang terlalu rapat tidak bisa dibaca, jadi hanya setahun terakhir. */}
@@ -720,28 +710,3 @@ function DocumentsCard({ project, documents, canManage, onAdd }: { project: Proj
     );
 }
 
-function FeedbackCard({ project, feedback, canAnswer }: { project: Project; feedback: Feedback[]; canAnswer: boolean }) {
-    const open = feedback.filter((f) => f.open).length;
-    return (
-        <div className="grid items-start gap-4 xl:grid-cols-[24rem_minmax(0,1fr)]">
-            <Card title="Beri feedback" className="xl:sticky xl:top-4">
-                <FeedbackForm projectId={project.id} />
-            </Card>
-            <Card title="Feedback" note={feedback.length > 0 && [`${feedback.length} pesan`, open && `${open} belum di-follow up`].filter(Boolean).join(', ')} flush>
-                {feedback.length ? (
-                    <ul>
-                        {feedback.map((f) => (
-                            <FeedbackItem key={f.id} feedback={f} answerUrl={canAnswer ? `/proyek/${project.id}/feedback` : undefined} />
-                        ))}
-                    </ul>
-                ) : (
-                    <div className="border-t border-border-faint">
-                        <Empty icon={MessageSquare} title="Belum ada feedback">
-                            Yang ditulis di sini terbaca oleh semua yang bisa melihat project ini.
-                        </Empty>
-                    </div>
-                )}
-            </Card>
-        </div>
-    );
-}

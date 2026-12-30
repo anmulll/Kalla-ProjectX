@@ -49,6 +49,8 @@ class DashboardController extends Controller
                     'status' => $t->status->value,
                     'reason' => $t->blocked_reason,
                 ]),
+            // Timeline memuat semua tugas proyek aktif, dengan bentuk yang sama seperti di Beranda.
+            'schedule' => Task::forTimeline($running)->get()->map(fn (Task $t) => Present::scheduled($t, $user)),
             'overload' => Task::OVERLOAD,
             // Jumlahnya mencakup proyek yang tidak terlihat, sama seperti di layar Tugas, supaya beban terbaca benar.
             'people' => User::with('unit')->whereKey($active->keys())

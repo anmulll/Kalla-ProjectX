@@ -46,14 +46,14 @@ export function OpenTasks({ tasks, today, colour, className }: { tasks: DatedTas
                     </Badge>
                 )}
             </div>
-            <div className="flex gap-4">
-                <p className="text-metric font-bold tracking-tight tabular-nums">
+            <div>
+                <p className="-mt-2 mb-2 text-hero font-bold tracking-tight tabular-nums">
                     <CountUp value={open.length} />
                 </p>
-                <ul className="min-w-0 flex-1 space-y-1.5">
+                <ul className="space-y-1">
                     {open.slice(0, 5).map((t) => (
                         <li key={t.id}>
-                            <Link href={taskUrl(t)} className="flex items-center gap-2.5 rounded-lg bg-secondary px-3 py-2 text-sm hover:bg-muted-hover">
+                            <Link href={taskUrl(t)} className="flex items-center gap-2.5 rounded-lg bg-secondary px-3 py-1.5 text-sm hover:bg-muted-hover">
                                 <Dot color={colour(t.projectId)} />
                                 <span className="min-w-0 flex-1 truncate font-medium">{t.title}</span>
                                 <span className={clsx('shrink-0 text-xs tabular-nums', isLate(t, today) ? 'font-semibold text-destructive-text' : 'text-caption-foreground')}>{dueText(t, today)}</span>
@@ -77,7 +77,7 @@ export function ProjectsOnTrack({ projects, className }: { projects: Project[]; 
     return (
         <section aria-label="Project on track" className={clsx(PANEL, className)}>
             <Head title="Project on track" href="/proyek" label="Buka semua project" />
-            <p className="-mt-3 text-metric font-bold tracking-tight tabular-nums">
+            <p className="-mt-3 text-hero font-bold tracking-tight tabular-nums">
                 <CountUp value={projects.filter((p) => p.condition === 'sesuai').length} />
                 <span className="text-base font-medium text-caption-foreground">/{projects.length}</span>
             </p>
