@@ -175,7 +175,7 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
                                                             </span>
                                                         </span>
                                                     )}
-                                                    {inView(end - 1, end) && <Diamond aria-label={`Deadline project ${date(p.end)}`} className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 fill-accent text-accent" style={{ left: `min(${right}%, 100% - 0.5rem)` }} />}
+                                                    {inView(end - 1, end) && <Diamond aria-label={`Deadline project ${date(p.end)}`} className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 fill-accent text-accent" style={{ left: `min(${right}%, 100% - 0.5rem)`, opacity: `clamp(0, (${right} - var(--seen, 0)) * 100, 1)` }} />}
                                                 </div>
                                             </div>
                                             {own.map((b, i) => {

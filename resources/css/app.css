@@ -561,3 +561,84 @@ html:has(dialog:modal) {
         animation-duration: 0.01ms !important;
     }
 }
+
+/*
+ * Percobaan efek kaca: permukaan abu-abu jadi tembus pandang di atas cahaya latar. Hapus blok ini untuk kembali.
+ * Sidebar tetap solid. Kartu sengaja tanpa backdrop-filter: di belakangnya hanya latar halus, dan filter itu akan menggeser letak
+ * tooltip fixed di dalamnya. Blur hanya dipakai oleh yang melayang di atas isi.
+ */
+@media screen {
+    :root {
+        --glass: rgb(255 255 255 / 0.82);
+        --glass-solid: #fdfdfd;
+        --glass-edge: rgb(255 255 255 / 0.95);
+        --glass-float: rgb(255 255 255 / 0.9);
+        --glass-shadow: 0 10px 30px rgb(16 40 28 / 0.09);
+        --glow: 17%;
+        --glow-layers:
+            radial-gradient(circle at 10% 0, color-mix(in srgb, var(--green-600) var(--glow), transparent), transparent 48%),
+            radial-gradient(circle at 100% 28%, color-mix(in srgb, var(--gold-500) calc(var(--glow) * 0.55), transparent), transparent 42%),
+            radial-gradient(circle at 42% 105%, color-mix(in srgb, var(--green-600) calc(var(--glow) * 0.6), transparent), transparent 46%);
+    }
+
+    .dark {
+        --glass: rgb(18 22 20 / 0.82);
+        --glass-solid: #0f1210;
+        --glass-edge: rgb(255 255 255 / 0.11);
+        --glass-float: rgb(18 22 20 / 0.9);
+        --glass-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+        --glow: 30%;
+    }
+
+    body {
+        background-image: var(--glow-layers);
+        background-attachment: fixed;
+    }
+
+    /* Di dalam kartu, bg-card tetap pekat supaya garis latar tidak menembus batang dan lencana. */
+    :is(.rounded-xl, .rounded-2xl).border.bg-card * {
+        --color-card: var(--glass-solid);
+    }
+
+    :is(.rounded-xl, .rounded-2xl).border.bg-card:not(.bg-sidebar *) {
+        --color-card: var(--glass);
+        box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-shadow);
+    }
+
+    /* Timeline: semua isi dipotong di tepi kolom nama, jadi kolomnya boleh tembus dan warnanya menyatu dengan kartu. */
+    :is(.rounded-xl, .rounded-2xl).border.bg-card .sticky.bg-card {
+        background-color: transparent;
+    }
+
+    /* Baris tanggalnya dilewati baris tugas saat digulir turun, jadi diburamkan. */
+    :is(.rounded-xl, .rounded-2xl).border.bg-card .sticky.top-0.bg-card {
+        background-color: var(--glass-float);
+        backdrop-filter: blur(16px);
+    }
+
+    nav.fixed.bg-sidebar,
+    dialog.bg-popover,
+    p.rounded-xl.bg-popover {
+        --color-sidebar: var(--glass-float);
+        --color-popover: var(--glass-float);
+        backdrop-filter: blur(22px) saturate(160%);
+    }
+
+    /* Kepala dan kaki pop up yang menempel ikut memburamkan isi yang lewat di bawahnya. */
+    dialog.bg-popover .sticky {
+        backdrop-filter: blur(22px);
+    }
+
+    @layer components {
+        :is(.rounded-xl, .rounded-2xl).border.bg-card:not(.bg-sidebar *) {
+            border-color: var(--glass-edge);
+        }
+    }
+}
+
+/* Windows dengan "Transparency effects" mati: yang melayang di atas isi dipekatkan. Kartu tetap, karena di belakangnya hanya latar halus. */
+@media (prefers-reduced-transparency: reduce) {
+    :root {
+        --glass-float: var(--glass-solid);
+    }
+}
