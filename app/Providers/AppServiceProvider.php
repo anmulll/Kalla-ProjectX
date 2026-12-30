@@ -14,7 +14,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Perekam DevTools Inertia aktif sendiri di lingkungan local dan memperlambat halaman besar. Nyalakan lewat INERTIA_DEVTOOLS_ENABLED=true.
+        config(['inertia.devtools.enabled' => config('inertia.devtools.enabled') ?? false]);
     }
 
     /**

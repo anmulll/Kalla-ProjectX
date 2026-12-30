@@ -22,6 +22,8 @@ use Illuminate\Validation\Rules\Exists;
 
 class Project extends Model
 {
+    use RemembersDates;
+
     protected $guarded = [];
 
     protected static function booted(): void

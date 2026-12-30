@@ -11,7 +11,6 @@ use App\Models\Task;
 use App\Support\Present;
 use App\Support\Workload;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -40,7 +39,7 @@ class HomeController extends Controller
         } else {
             $data['days'] = $days = Workload::days(10);
             // Daftar tugasnya sudah ada di 'tasks'.
-            $data['people'] = Workload::of(TeamController::people($user)->get(), $user, $days)->map(fn (array $p) => Arr::except($p, 'tasks'));
+            $data['people'] = Workload::of(TeamController::people($user)->get(), $user, $days, withTasks: false);
         }
         if ($user->role === Role::Manajer) {
             $data['unchecked'] = $tasks->filter(fn (Task $t) => $t->status === TaskStatus::Selesai && ! $t->checked_at)->count();

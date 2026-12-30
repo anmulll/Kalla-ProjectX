@@ -16,6 +16,8 @@ use Illuminate\Validation\Rule;
 
 class Task extends Model
 {
+    use RemembersDates;
+
     /** Jumlah tugas aktif dalam seminggu yang dianggap kelebihan beban. */
     public const OVERLOAD = 5;
 

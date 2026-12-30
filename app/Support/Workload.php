@@ -46,7 +46,12 @@ class Workload
         // Tugas yang seluruhnya jatuh di hari libur dikerjakan di hari kerja berikutnya.
         for ($from = $task->start_date->copy(); ! self::isWorkday($from); $from->addDay());
         $to = $task->due_date->max($from);
-        $perDay = $task->hours / $from->diffInDaysFiltered(self::isWorkday(...), $to->copy()->addDay());
+        // Dihitung dengan DateTime bawaan PHP, karena periode Carbon terlalu mahal untuk ribuan tugas.
+        $workdays = 0;
+        for ($day = new \DateTime($from->toDateString()), $end = $to->toDateString(); $day->format('Y-m-d') <= $end; $day->modify('+1 day')) {
+            $workdays += self::isWorkday($day) ? 1 : 0;
+        }
+        $perDay = $task->hours / $workdays;
         if ($to->toDateString() < $days->first()) {
             return [$days->first() => $perDay];
         }
@@ -75,24 +80,28 @@ class Workload
      * Beban tiap orang. Jamnya mencakup semua proyek berjalan, tetapi judul tugas hanya dari proyek yang boleh dilihat $viewer.
      *
      * @param  Collection<int, User>  $people
+     * @param  bool  $withTasks  false: angkanya saja. Menyusun kartu tiap tugas mahal, jadi jangan diminta bila tidak dipakai.
      */
-    public static function of(Collection $people, User $viewer, Collection $days): Collection
+    public static function of(Collection $people, User $viewer, Collection $days, bool $withTasks = true): Collection
     {
         $tasks = Task::open()->whereIn('assignee_id', $people->modelKeys())
-            ->with(['project.members', 'assignee', 'dependencies'])->withCount(Task::cardCounts())->withMax(Task::news(), 'created_at')->orderBy('start_date')->orderBy('id')->get();
+            ->when($withTasks, fn ($q) => $q->with(['project.members', 'assignee', 'dependencies'])->withCount(Task::cardCounts())->withMax(Task::news(), 'created_at'))
+            ->orderBy('start_date')->orderBy('id')->get();
         $seen = Task::whereKey($tasks->modelKeys())->whereHas('project', fn ($q) => $q->visibleTo($viewer))->pluck('id')->flip();
         $tasks = $tasks->groupBy('assignee_id');
 
-        return $people->map(function (User $p) use ($tasks, $seen, $viewer, $days) {
+        return $people->map(function (User $p) use ($tasks, $seen, $viewer, $days, $withTasks) {
             $own = $tasks[$p->id] ?? collect();
             $booked = array_fill_keys($days->all(), 0.0);
             $rows = [];
+            $visible = 0;
             foreach ($own as $task) {
                 $hours = self::spread($task, $days);
                 foreach ($hours as $day => $h) {
                     $booked[$day] += $h;
                 }
-                if (isset($seen[$task->id])) {
+                $visible += isset($seen[$task->id]) ? 1 : 0;
+                if ($withTasks && isset($seen[$task->id])) {
                     $rows[] = Present::task($task, $viewer) + [
                         'load' => (object) array_map(fn (float $h) => round($h, 1), $hours),
                         // Batas menggeser jadwalnya.
@@ -108,11 +117,10 @@ class Workload
                 'weekly' => $p->weekly_hours,
                 'booked' => array_map(fn (float $h) => round($h, 1), array_values($booked)),
                 'open' => $own->count(),
-                'hidden' => $own->count() - count($rows),
+                'hidden' => $own->count() - $visible,
                 // Tidak ikut terhitung di jamnya, jadi harus dikatakan.
                 'unestimated' => $own->whereNull('hours')->count(),
-                'tasks' => $rows,
-            ];
+            ] + ($withTasks ? ['tasks' => $rows] : []);
         })->values();
     }
 }

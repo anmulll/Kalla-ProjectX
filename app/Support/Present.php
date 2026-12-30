@@ -138,8 +138,9 @@ class Present
             'canSchedule' => $task->status !== TaskStatus::Selesai && $viewer->can('manage', $task->project),
             'canUpdate' => $viewer->can('updateStatus', $task),
             'checked' => (bool) $task->checked_at,
-            'canCheck' => $viewer->can('check', $task),
-            'canSendBack' => $viewer->can('sendBack', $task),
+            // Policy-nya menolak yang belum selesai. Disaring di sini karena pemeriksaan hak mahal bila diulang ribuan kali.
+            'canCheck' => $task->status === TaskStatus::Selesai && $viewer->can('check', $task),
+            'canSendBack' => $task->status === TaskStatus::Selesai && $viewer->can('sendBack', $task),
         ];
     }
 

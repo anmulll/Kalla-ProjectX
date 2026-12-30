@@ -157,8 +157,9 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
                                     const [start, end] = [dayNumber(p.start), dayNumber(p.end) + 1];
                                     const left = Math.max(0, at(start));
                                     const right = Math.min(100, at(end));
+                                    // Baris di luar layar tidak perlu ditata browser. Tingginya diperkirakan supaya gulirnya tidak melompat.
                                     return (
-                                        <li key={p.id} className="border-b border-border-faint py-3 last:border-b-0">
+                                        <li key={p.id} className="border-b border-border-faint py-3 [content-visibility:auto] last:border-b-0" style={{ containIntrinsicSize: `auto ${64 + own.length * 44}px` }}>
                                             <div className={row}>
                                                 <Link href={`/proyek/${p.id}`} className={clsx(label, 'rounded-md py-1 hover:text-primary-text')}>
                                                     <Dot color={p.color} />
