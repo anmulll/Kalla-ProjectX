@@ -23,10 +23,17 @@ class Files
         // Hanya gambar dan PDF yang dibuka di browser, sisanya diunduh.
         $inline = str_starts_with($mime, 'image/') || $mime === 'application/pdf';
 
-        return Storage::response($path, $name, [
+        $response = Storage::response($path, $name, [
             'Content-Type' => $mime,
             'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'private, max-age=3600',
         ], $inline ? 'inline' : 'attachment');
+        // Thumbnail boleh disimpan browser asalkan selalu ditanyakan dulu ke server, jadi hak aksesnya tetap diperiksa. Isi berkas unggahan tidak pernah berubah.
+        // Hanya untuk <img>: foto yang dibuka sebagai halaman bisa muncul lagi lewat tombol Back tanpa bertanya.
+        if (str_starts_with($mime, 'image/') && request()->header('Sec-Fetch-Dest') === 'image') {
+            $response->setPrivate()->setEtag(md5($path))->headers->addCacheControlDirective('no-cache');
+            $response->isNotModified(request());
+        }
+
+        return $response;
     }
 }

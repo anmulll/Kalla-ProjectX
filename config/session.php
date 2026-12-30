@@ -169,7 +169,8 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // Di production cookie hanya dikirim lewat HTTPS. Set SESSION_SECURE_COOKIE=false hanya bila server-nya memang HTTP.
+    'secure' => env('SESSION_SECURE_COOKIE', env('APP_ENV', 'production') === 'production'),
 
     /*
     |--------------------------------------------------------------------------

@@ -17,29 +17,41 @@ class LoginController extends Controller
 {
     public function create(): Response
     {
+        // Tidak ada yang sedang masuk: halaman milik orang sebelumnya tidak boleh bisa dibuka lagi lewat tombol Back.
+        Inertia::clearHistory();
+
         return Inertia::render('login');
     }
 
     public function store(Request $request): RedirectResponse
     {
         $credentials = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
-        $key = Str::lower($credentials['email']).'|'.$request->ip();
+        // Huruf besar dan aksen tetap menuju akun yang sama, jadi disamakan dulu.
+        $email = Str::transliterate(Str::lower($credentials['email']));
+        $key = $email.'|'.$request->ip();
+        // Menahan tebakan satu akun dari banyak alamat. shortcut: orang lain bisa membuat akun ini terkunci 10 menit; pakai CAPTCHA bila itu terjadi.
+        $account = "akun|$email";
         // Batas per alamat longgar, karena satu kantor bisa memakai alamat yang sama. Hanya percobaan yang gagal dihitung.
         $address = 'masuk|'.$request->ip();
+        $stop = fn (string $limited) => throw ValidationException::withMessages(['email' => 'Terlalu banyak percobaan. Coba lagi dalam '.RateLimiter::availableIn($limited).' detik.']);
 
-        foreach ([$key => 5, $address => 30] as $limited => $most) {
-            if (RateLimiter::tooManyAttempts($limited, $most)) {
-                throw ValidationException::withMessages(['email' => 'Terlalu banyak percobaan. Coba lagi dalam '.RateLimiter::availableIn($limited).' detik.']);
+        if (RateLimiter::tooManyAttempts($address, 30)) {
+            $stop($address);
+        }
+        // Dihitung sebelum kata sandinya diperiksa, supaya permintaan serentak tidak lolos semua. Dihapus lagi bila berhasil.
+        foreach ([[$key, 5, 60], [$account, 20, 600]] as [$limited, $most, $seconds]) {
+            if (RateLimiter::hit($limited, $seconds) > $most) {
+                $stop($limited);
             }
         }
         if (! Auth::attemptWhen($credentials, fn (User $user) => ! $user->disabled_at)) {
-            RateLimiter::hit($key);
             RateLimiter::hit($address);
             // Hanya yang tahu kata sandinya yang diberi tahu bahwa akunnya nonaktif.
             throw ValidationException::withMessages(['email' => Auth::validate($credentials) ? 'Akun ini dinonaktifkan. Hubungi admin akun.' : 'Email atau password salah.']);
         }
 
         RateLimiter::clear($key);
+        RateLimiter::clear($account);
         $request->session()->regenerate();
 
         return redirect()->intended('/');

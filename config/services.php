@@ -31,6 +31,8 @@ return [
     // Token baca saja untuk repo privat. Tanpa token, hanya repo publik yang bisa dibaca.
     'github' => [
         'token' => env('GITHUB_TOKEN'),
+        // Pemilik atau owner/repo yang boleh dibaca dengan token itu, dipisah koma. Kosong: token tidak dipakai.
+        'allowed' => env('GITHUB_TOKEN_REPOS'),
     ],
 
     'slack' => [

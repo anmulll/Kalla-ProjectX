@@ -25,6 +25,13 @@ class EnsureAccountReady
             return redirect('/kata-sandi');
         }
 
-        return $next($request);
+        // Halaman dan berkas milik akun tidak disimpan browser, supaya tidak terbuka lagi sesudah logout di komputer bersama.
+        $response = $next($request);
+        // Kecuali foto unggahan, yang punya ETag dan mengatur cache-nya sendiri (lihat Files::open).
+        if (! $response->headers->has('ETag')) {
+            $response->headers->set('Cache-Control', 'private, no-store');
+        }
+
+        return $response;
     }
 }

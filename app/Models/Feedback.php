@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Feedback extends Model
 {
+    /** Feedback satu orang di satu proyek yang boleh menunggu balasan sekaligus. */
+    public const MAX_OPEN = 10;
+
     protected $table = 'feedback';
 
     protected $guarded = [];

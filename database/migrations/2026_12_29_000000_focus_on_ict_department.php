@@ -22,8 +22,7 @@ return new class extends Migration
             $table->unsignedBigInteger('unit_id')->nullable()->change();
             $table->dropColumn('initial_budget');
         });
-        // Dulu berarti unit pelaksananya, jadi penggunanya belum diketahui.
-        DB::table('projects')->where('unit_id', $ict)->whereNotNull('unit_id')->update(['unit_id' => null]);
+        // Proyek berunit Departemen ICT dibiarkan: dulu berarti unit pelaksananya, dan mengosongkannya membuka proyek itu ke semua unit.
 
         Schema::table('approvals', function (Blueprint $table) {
             $table->dropConstrainedForeignId('endorsed_by');

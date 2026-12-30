@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\Assign;
 use App\Support\Prd;
 use App\Support\Present;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -76,7 +77,7 @@ class DraftController extends Controller
         $found = Prd::read($file->getRealPath());
         $request->merge(['name' => 'PRD', 'kind' => 'PRD']);
 
-        DB::transaction(function () use ($request, $project, $found) {
+        $this->whileDraft($project, function (Project $project) use ($request, $found) {
             Document::add($request, $project);
             if ($found['tasks']) {
                 $this->fill($project, $found);
@@ -148,7 +149,7 @@ class DraftController extends Controller
     public function update(Request $request, Project $project): RedirectResponse
     {
         $this->check($project);
-        DB::transaction(fn () => $this->save($request, $project));
+        $this->whileDraft($project, fn (Project $project) => $this->save($request, $project));
 
         return back()->with('message', 'Data project disimpan.');
     }
@@ -187,8 +188,13 @@ class DraftController extends Controller
     {
         Gate::authorize('manage', $project);
         abort_unless($project->status === ProjectStatus::Draf, 403);
-        $folders = ["dokumen/$project->id", ...$project->tasks()->get()->map->fileFolder()];
-        $project->delete();
+        $folders = $this->whileDraft($project, function (Project $project) {
+            abort_unless($project->status === ProjectStatus::Draf, 403);
+            $folders = ["dokumen/$project->id", ...$project->tasks()->get()->map->fileFolder()];
+            $project->delete();
+
+            return $folders;
+        });
         array_map(Storage::deleteDirectory(...), $folders);
 
         return redirect('/proyek')->with('message', "Draft $project->name dihapus.");
@@ -207,7 +213,7 @@ class DraftController extends Controller
     {
         $this->check($project);
         $data = $request->validate(['task_id' => ['required', Rule::exists('tasks', 'id')->where('project_id', $project->id)], 'assignee_id' => ['required', $project->memberRule()]]);
-        $project->tasks()->whereKey($data['task_id'])->update(['assignee_id' => $data['assignee_id']]);
+        $this->whileDraft($project, fn (Project $project) => $project->tasks()->whereKey($data['task_id'])->update(['assignee_id' => $data['assignee_id']]));
 
         return back();
     }
@@ -247,5 +253,16 @@ class DraftController extends Controller
     {
         Gate::authorize('manage', $project);
         abort_unless($project->isDraft(), 403);
+    }
+
+    /** Proyeknya dikunci dan diperiksa lagi, supaya pengajuan yang berjalan bersamaan tidak berubah sesudahnya. */
+    private function whileDraft(Project $project, Closure $write): mixed
+    {
+        return DB::transaction(function () use ($project, $write) {
+            $locked = Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->isDraft(), 403);
+
+            return $write($locked);
+        });
     }
 }

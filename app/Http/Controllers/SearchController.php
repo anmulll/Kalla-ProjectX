@@ -37,8 +37,9 @@ class SearchController extends Controller
     private function find(array $words, User $user): array
     {
         $visible = fn (Builder|Relation $p) => $p->visibleTo($user);
-        $group = function (string $id, string $label, Builder $query, array $columns, callable $item) use ($words) {
-            self::match($query, $words, $columns);
+        // $private: kolom yang hanya dicari pada baris yang proyeknya boleh dibuka, bukan sekadar karena diundang.
+        $group = function (string $id, string $label, Builder $query, array $columns, callable $item, array $private = []) use ($words, $visible) {
+            self::match($query, $words, $columns, $private, $visible);
 
             return ['id' => $id, 'label' => $label, 'total' => (clone $query)->count(), 'items' => $query->limit(self::SHOWN)->get()->map($item)];
         };
@@ -56,11 +57,11 @@ class SearchController extends Controller
                 'id' => $u->id, 'title' => $u->name, 'note' => $u->role->label().($u->unit ? ", {$u->unit->name}" : ''), 'url' => null,
                 'projects' => $u->projects->map->only('id', 'name'),
             ]),
-            $group('acara', 'Meeting dan event', CalendarEvent::visibleTo($user)->with('project')->orderByDesc('starts_at'), ['title', 'location', 'minutes', 'decisions'], fn (CalendarEvent $e) => [
+            $group('acara', 'Meeting dan event', CalendarEvent::visibleTo($user)->with('project')->orderByDesc('starts_at'), ['title', 'location'], fn (CalendarEvent $e) => [
                 'id' => $e->id, 'title' => $e->title, 'note' => $e->when(),
                 // Yang diundang dari luar tim tidak bisa membuka halaman meeting proyeknya.
                 'url' => $e->type === 'meeting' && $e->project && $user->can('view', $e->project) ? "/proyek/$e->project_id/meeting/$e->id" : '/kalender?bulan='.$e->starts_at->format('Y-m'),
-            ]),
+            ], ['minutes', 'decisions']),
             $group('dokumen', 'Dokumen', Document::whereHas('project', $visible)->with('project')->latest('id'), ['name', 'kind'], fn (Document $d) => [
                 'id' => $d->id, 'title' => $d->name, 'note' => "$d->kind, {$d->project->name}", 'url' => Present::documentUrl($d), 'external' => true,
             ]),
@@ -68,14 +69,21 @@ class SearchController extends Controller
     }
 
     /** Setiap kata harus ada di salah satu kolom. "unit.name" berarti kolom name di relasi unit. */
-    private static function match(Builder $query, array $words, array $columns): void
+    private static function match(Builder $query, array $words, array $columns, array $private, callable $visible): void
     {
         foreach ($words as $word) {
             $like = '%'.addcslashes($word, '\\%_').'%';
-            $query->where(function (Builder $q) use ($columns, $like) {
+            $query->where(function (Builder $q) use ($columns, $private, $visible, $like) {
                 foreach ($columns as $column) {
                     [$relation, $name] = str_contains($column, '.') ? explode('.', $column) : [null, $column];
                     $relation ? $q->orWhereRelation($relation, $name, 'like', $like) : $q->orWhere($q->qualifyColumn($name), 'like', $like);
+                }
+                if ($private) {
+                    $q->orWhere(fn (Builder $p) => $p->whereHas('project', $visible)->where(function (Builder $any) use ($private, $like) {
+                        foreach ($private as $name) {
+                            $any->orWhere($any->qualifyColumn($name), 'like', $like);
+                        }
+                    }));
                 }
             });
         }

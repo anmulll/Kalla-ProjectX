@@ -7,8 +7,13 @@ use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
 use App\Models\CalendarEvent;
+use App\Models\Notice;
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
+use App\Support\Reminders;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\TestCase;
 
@@ -322,5 +327,111 @@ class AccessTest extends TestCase
             'created_by' => $creator->id, 'project_id' => $project->id, 'type' => 'meeting', 'title' => 'Rapat',
             'starts_at' => '2026-12-28 09:00', 'ends_at' => '2026-12-28 10:00',
         ]);
+    }
+
+    /** Judul dan isi semua notifikasi orang ini. */
+    private function inbox(User $user): string
+    {
+        return Notice::where('user_id', $user->id)->get()->map(fn (Notice $n) => "$n->title $n->body")->implode("\n");
+    }
+
+    public function test_someone_removed_from_the_team_learns_nothing_more_about_the_project(): void
+    {
+        $project = $this->project();
+        $done = $this->task($project, ['status' => TaskStatus::Selesai, 'title' => 'Pasang rak']);
+        $gone = $done->assignee;
+        $upcoming = CalendarEvent::create(['project_id' => $project->id, 'created_by' => $project->manager_id, 'type' => 'meeting', 'title' => 'Rapat lanjutan', 'starts_at' => '2026-12-24 10:00', 'ends_at' => '2026-12-24 11:00']);
+        $past = CalendarEvent::create(['project_id' => $project->id, 'created_by' => $project->manager_id, 'type' => 'meeting', 'title' => 'Rapat lalu', 'starts_at' => '2026-12-22 10:00', 'ends_at' => '2026-12-22 11:00']);
+        $upcoming->attendees()->attach($gone);
+        $past->attendees()->attach($gone);
+
+        $this->actingAs($project->manager)->delete("/proyek/$project->id/tim/$gone->id")->assertSessionHasNoErrors();
+
+        // Daftar hadir meeting yang sudah lewat tetap, yang akan datang dilepas.
+        $this->assertSame([$past->id], DB::table('event_attendee')->where('user_id', $gone->id)->pluck('event_id')->all());
+        $this->post("/tugas/$done->id/catatan", ['body' => 'Rahasia: vendor diganti'])->assertSessionHasNoErrors();
+        $past->update(['minutes' => 'Ringkas', 'decisions' => 'Rahasia: anggaran naik', 'minutes_at' => now()]);
+        $past->recordMinutes($project->manager);
+        // Tugasnya dibuka lagi padahal dia sudah di luar tim.
+        $done->update(['status' => TaskStatus::Berjalan, 'due_date' => '2026-12-24', 'planned_due_date' => '2026-12-24']);
+        Cache::flush();
+        Reminders::run($gone->fresh());
+
+        $this->assertStringNotContainsString('Rahasia', $this->inbox($gone));
+        $this->assertStringNotContainsString('Pasang rak', $this->inbox($gone));
+        // Yang diundang tetap dikabari bahwa MoM-nya ada.
+        $this->assertStringContainsString('MoM tersedia: Rapat lalu', $this->inbox($gone));
+    }
+
+    public function test_a_role_change_removes_notices_of_projects_that_are_no_longer_visible(): void
+    {
+        $head = $this->user(Role::KepalaIct);
+        $head->forceFill(['manages_accounts' => true])->save();
+        $project = $this->project(['unit_id' => $this->unit('Kalla Toyota')->id]);
+        $member = $this->task($project)->assignee;
+        Notice::send([$member], $project->manager, 'tugas', 'Rahasia: task baru', null, '/', $project);
+        Notice::send([$member], $project->manager, 'tugas', 'Kabar umum', null, '/');
+        Task::query()->update(['status' => TaskStatus::Selesai]);
+
+        $this->actingAs($head)->patch("/akun/$member->id", [
+            'name' => $member->name, 'email' => $member->email, 'role' => 'pengguna', 'unit_id' => $this->unit()->id, 'manages_accounts' => false,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('Kabar umum ', $this->inbox($member));
+    }
+
+    public function test_a_disabled_account_reads_nothing_from_an_error_page(): void
+    {
+        $project = $this->project(['name' => 'Proyek Rahasia']);
+        $gone = $this->user(Role::KepalaIct);
+        $gone->forceFill(['disabled_at' => now()])->save();
+        config(['projectx.demo' => false]);
+
+        $this->actingAs($gone)->post('/demo/masuk', ['email' => $gone->email])->assertNotFound()->assertDontSee($project->name)
+            ->assertInertia(fn (Page $page) => $page->where('user', null)->where('running', []));
+    }
+
+    public function test_a_demoted_assignee_cannot_work_on_a_reopened_project(): void
+    {
+        // Perannya diturunkan saat proyeknya batal, jadi keanggotaan timnya tertinggal.
+        $project = $this->project(['status' => ProjectStatus::Dibatalkan]);
+        $task = $this->task($project);
+        $task->assignee->forceFill(['role' => Role::Pengguna, 'unit_id' => $this->unit()->id])->save();
+        $project->update(['status' => ProjectStatus::Berjalan]);
+        $url = "/tugas/$task->id";
+
+        $this->actingAs($task->assignee->fresh())->patch("$url/status", ['status' => 'selesai'])->assertForbidden();
+        $this->post("$url/bukti")->assertForbidden();
+        $this->post("$url/ceklis", ['title' => 'Cek'])->assertForbidden();
+        $this->assertSame(TaskStatus::Berjalan, $task->fresh()->status);
+    }
+
+    public function test_a_former_head_loses_the_organisation_wide_events(): void
+    {
+        [$former, $current] = [$this->user(Role::KepalaIct), $this->user(Role::KepalaIct)];
+        $event = CalendarEvent::create(['created_by' => $former->id, 'type' => 'event', 'title' => 'Town hall', 'starts_at' => '2026-12-28 10:00', 'ends_at' => '2026-12-28 11:00']);
+        $this->assertFalse($current->can('update', $event));
+
+        $former->forceFill(['role' => Role::Anggota])->save();
+
+        $this->actingAs($former)->delete("/kalender/$event->id")->assertForbidden();
+        // Acaranya tidak menjadi yatim: Kepala ICT yang sekarang mengurusnya.
+        $this->actingAs($current)->delete("/kalender/$event->id")->assertSessionHasNoErrors();
+        $this->assertModelMissing($event);
+    }
+
+    public function test_nothing_stays_readable_in_the_browser_after_logout(): void
+    {
+        $head = $this->user(Role::KepalaIct);
+        $page = fn (string $url) => $this->get($url)->assertOk()->viewData('page');
+
+        // Halaman masuk selalu membuang riwayat halaman milik orang sebelumnya.
+        $this->assertTrue($page('/masuk')['clearHistory'] ?? false);
+        $this->actingAs($head);
+        $this->assertTrue($page('/proyek')['encryptHistory'] ?? false);
+        $this->assertTrue($page('https://intranet.kalla.test/proyek')['encryptHistory'] ?? false);
+        // Tanpa HTTPS browser tidak bisa mengenkripsi, dan memaksanya membuat halaman gagal dibuka.
+        $this->assertFalse($page('http://intranet.kalla.test/proyek')['encryptHistory'] ?? false);
+        $this->assertStringContainsString('no-store', $this->get('http://localhost/proyek')->headers->get('Cache-Control'));
     }
 }

@@ -6,6 +6,7 @@ use App\Enums\ApprovalStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
 use App\Models\Approval;
+use App\Models\CalendarEvent;
 use App\Models\Notice;
 use App\Models\Project;
 use App\Models\Task;
@@ -34,6 +35,7 @@ class Reminders
             self::deadlines($user);
         }
         self::quietTasks($user);
+        self::meetings($user);
         if ($on('rangkuman')) {
             self::weekAhead($user);
         }
@@ -51,7 +53,7 @@ class Reminders
     {
         $known = Notice::where('user_id', $user->id)->where('kind', 'tenggat')->get(['title', 'body', 'url'])->map(fn (Notice $n) => "$n->title|$n->body|$n->url")->flip();
         $rows = Task::open()->where(fn ($q) => $q
-            ->where(fn ($own) => $own->where('assignee_id', $user->id)->where('due_date', '<=', Workload::days(3)->last()))
+            ->where(fn ($own) => $own->where('assignee_id', $user->id)->where('due_date', '<=', Workload::days(3)->last())->whereHas('project', fn ($p) => $p->visibleTo($user)))
             ->orWhere(fn ($team) => $team->where('due_date', '<', today())->whereHas('project', fn ($p) => $p->where('manager_id', $user->id))))
             ->with(['project', 'assignee'])->get()
             ->map(fn (Task $t) => self::row($user, $t->project, 'tenggat',
@@ -65,7 +67,7 @@ class Reminders
     /** Tugas yang sedang dikerjakan tetapi lama tanpa kabar, diingatkan sekali seminggu. Pengingat lama dianggap terbaca begitu kabarnya ada. */
     private static function quietTasks(User $user): void
     {
-        $tasks = Task::open()->where('assignee_id', $user->id)->where('tasks.status', TaskStatus::Berjalan)
+        $tasks = Task::open()->where('assignee_id', $user->id)->whereHas('project', fn ($p) => $p->visibleTo($user))->where('tasks.status', TaskStatus::Berjalan)
             ->with('project')->withMax(Task::news(), 'created_at')->get()->filter(fn (Task $t) => $t->quietDays());
         $sent = fn () => Notice::where('user_id', $user->id)->where('title', 'like', 'Beri kabar: %');
         $recent = $sent()->where('created_at', '>', now()->subDays(config('projectx.news_days')))->pluck('url');
@@ -75,6 +77,25 @@ class Reminders
             "{$t->project->name}, belum ada kabar {$t->quietDays()} hari. Tulis catatan singkat tentang progress-nya.", $t->url()))->values()->all());
     }
 
+    /**
+     * Meeting yang diikuti pengguna, diingatkan di hari kerja sebelumnya, atau di harinya bila terlewat. Satu kali per meeting dan waktunya.
+     * Yang dibuat hari ini dilewati, karena undangannya baru saja masuk.
+     */
+    private static function meetings(User $user): void
+    {
+        $events = CalendarEvent::where('type', 'meeting')->whereHas('attendees', fn ($q) => $q->whereKey($user->id))
+            ->where('starts_at', '>', now())->whereDate('starts_at', '<=', Workload::days(2)->last())->where('created_at', '<', today())
+            ->with('project')->get();
+        if ($events->isEmpty()) {
+            return;
+        }
+        $known = Notice::where('user_id', $user->id)->where('title', 'like', 'Pengingat meeting: %')->get(['title', 'body'])->map(fn (Notice $n) => "$n->title|$n->body")->flip();
+        $rows = $events->map(fn (CalendarEvent $e) => self::row($user, $e->project, 'meeting', "Pengingat meeting: $e->title",
+            ($e->project ? "{$e->project->name}, " : '').$e->when(), $e->urlFor($user)))
+            ->reject(fn (array $row) => $known->has("{$row['title']}|{$row['body']}"));
+        Notice::insert($rows->values()->all());
+    }
+
     /** Rangkuman tugas sendiri, di hari kerja pertama setiap minggu. */
     private static function weekAhead(User $user): void
     {
@@ -82,7 +103,7 @@ class Reminders
         if (! today()->equalTo($first) || Notice::where('user_id', $user->id)->where('title', 'like', 'Weekly digest: %')->where('created_at', '>=', today())->exists()) {
             return;
         }
-        $tasks = Task::open()->where('assignee_id', $user->id)->where('due_date', '<=', today()->endOfWeek())->with('project')->orderBy('due_date')->get();
+        $tasks = Task::open()->where('assignee_id', $user->id)->whereHas('project', fn ($p) => $p->visibleTo($user))->where('due_date', '<=', today()->endOfWeek())->with('project')->orderBy('due_date')->get();
         if ($tasks->isEmpty()) {
             return;
         }
@@ -146,8 +167,8 @@ class Reminders
             "{$t->project->name}, {$t->assignee->name}, sejak {$t->blocked_at->translatedFormat('j M Y')}. $t->blocked_reason", $t->url()))->values()->all());
     }
 
-    private static function row(User $user, Project $project, string $kind, string $title, string $body, string $url): array
+    private static function row(User $user, ?Project $project, string $kind, string $title, string $body, string $url): array
     {
-        return ['user_id' => $user->id, 'project_id' => $project->id, 'kind' => $kind, 'title' => $title, 'body' => $body, 'url' => $url, 'created_at' => now(), 'updated_at' => now()];
+        return ['user_id' => $user->id, 'project_id' => $project?->id, 'kind' => $kind, 'title' => $title, 'body' => $body, 'url' => $url, 'created_at' => now(), 'updated_at' => now()];
     }
 }

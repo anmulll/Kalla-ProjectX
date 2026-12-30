@@ -60,8 +60,8 @@ class MemberController extends Controller
         DB::transaction(function () use ($project, $member, $request) {
             $project->members()->detach($member);
             $project->log($request->user(), 'tim', "mengeluarkan $member->name dari tim");
-            // Proyeknya tidak terlihat lagi, begitu juga notifikasinya.
-            Notice::where('project_id', $project->id)->where('user_id', $member->id)->delete();
+            // Proyeknya tidak terlihat lagi, begitu juga notifikasi dan undangan meeting-nya.
+            $member->leaveProjects([$project->id]);
         });
 
         return back()->with('message', "$member->name di-remove dari tim.");

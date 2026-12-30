@@ -117,11 +117,11 @@ Route::middleware(['auth', EnsureAccountReady::class, TrackChanges::class])->gro
         Route::delete('/ceklis/{item}', [TaskItemController::class, 'destroy']);
         Route::post('/terima', [TaskController::class, 'check']);
         Route::post('/kembalikan', [TaskController::class, 'sendBack']);
-        Route::post('/catatan', TaskNoteController::class);
-        Route::post('/bukti', [TaskFileController::class, 'store']);
+        Route::post('/catatan', TaskNoteController::class)->middleware('throttle:kirim');
+        Route::post('/bukti', [TaskFileController::class, 'store'])->middleware('throttle:kirim');
         Route::get('/bukti/{file}', [TaskFileController::class, 'show']);
         Route::delete('/bukti/{file}', [TaskFileController::class, 'destroy']);
-        Route::post('/dokumen', [TaskDocumentController::class, 'store']);
+        Route::post('/dokumen', [TaskDocumentController::class, 'store'])->middleware('throttle:kirim');
         Route::delete('/dokumen/{document}', [TaskDocumentController::class, 'destroy']);
     });
     // Alamat lama di bawah proyek, dari penanda halaman dan tautan yang sudah dibagikan.
@@ -141,7 +141,7 @@ Route::middleware(['auth', EnsureAccountReady::class, TrackChanges::class])->gro
         Route::delete('/pengeluaran/{expense}', [BudgetController::class, 'destroy']);
         Route::put('/draf', [DraftController::class, 'update']);
         Route::delete('/draf', [DraftController::class, 'destroy']);
-        Route::post('/draf/prd', [DraftController::class, 'prd']);
+        Route::post('/draf/prd', [DraftController::class, 'prd'])->middleware('throttle:kirim');
         Route::patch('/draf/pembagian', [DraftController::class, 'assignee']);
         Route::post('/draf/kirim', [DraftController::class, 'submit']);
         Route::post('/usulkan-pembagian', [DraftController::class, 'assign']);
@@ -156,12 +156,12 @@ Route::middleware(['auth', EnsureAccountReady::class, TrackChanges::class])->gro
         Route::post('/pengajuan', [ApprovalController::class, 'store']);
         Route::patch('/manajer', [ProjectController::class, 'changeManager']);
         Route::patch('/repo', [ProjectController::class, 'linkRepo']);
-        Route::post('/feedback', [FeedbackController::class, 'store']);
+        Route::post('/feedback', [FeedbackController::class, 'store'])->middleware('throttle:kirim');
         Route::patch('/feedback/{feedback}', [FeedbackController::class, 'answer']);
         Route::post('/tim', [MemberController::class, 'store']);
         Route::patch('/tim/{member}', [MemberController::class, 'update']);
         Route::delete('/tim/{member}', [MemberController::class, 'destroy']);
-        Route::post('/dokumen', [DocumentController::class, 'store']);
+        Route::post('/dokumen', [DocumentController::class, 'store'])->middleware('throttle:kirim');
         Route::get('/dokumen/{document}', [DocumentController::class, 'show']);
         Route::delete('/dokumen/{document}', [DocumentController::class, 'destroy']);
     });

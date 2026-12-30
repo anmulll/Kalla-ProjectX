@@ -1,6 +1,6 @@
 import { Head, router, useForm, useHttp, usePage, useRemember } from '@inertiajs/react';
 import clsx from 'clsx';
-import { Building2, Copy, History, KeyRound, Pencil, Plus, Search, SearchX, UserRoundCheck, UserRoundX } from 'lucide-react';
+import { Building2, Copy, History, KeyRound, Lock, Pencil, Plus, Search, SearchX, UserRoundCheck, UserRoundX } from 'lucide-react';
 import { useState } from 'react';
 import type { SharedProps } from '../types';
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, Field, FormActions, LinkButton, Modal, PageHeader, Pill } from '../ui';
@@ -37,6 +37,7 @@ const heldList = ({ projects, tasks, risks }: Person['held'], named = false) =>
     [projects.length && (named ? `project ${projects.join(', ')}` : `${projects.length} project`), tasks && `${tasks} task`, risks && `${risks} risk`].filter(Boolean).join(', ');
 
 export default function Accounts({ people, units, roles }: { people: Person[]; units: Unit[]; roles: Role[] }) {
+    const viewer = usePage<SharedProps>().props.user!;
     const [group, setGroup] = useRemember<Group>('aktif', 'kelompok');
     const [search, setSearch] = useRemember('', 'cari');
     const [role, setRole] = useRemember('', 'peran');
@@ -129,9 +130,16 @@ export default function Accounts({ people, units, roles }: { people: Person[]; u
                                     {heldList(p.held) || 'Tidak memegang task'}
                                     {p.active && p.temporary && <span className="block text-caption-foreground">Belum set password sendiri</span>}
                                 </p>
-                                <Button variant="ghost" icon aria-label={`Edit ${p.name}`} title="Edit" onClick={() => setEditing(p.id)}>
-                                    <Pencil />
-                                </Button>
+                                {/* Akun Kepala ICT hanya diurus Kepala ICT; server juga menolaknya. */}
+                                {p.role === 'kepala_ict' && viewer.role !== 'kepala_ict' ? (
+                                    <span role="img" aria-label="Hanya bisa di-edit Kepala ICT" title="Hanya bisa di-edit Kepala ICT" className="grid size-9 place-items-center text-caption-foreground">
+                                        <Lock className="size-4" />
+                                    </span>
+                                ) : (
+                                    <Button variant="ghost" icon aria-label={`Edit ${p.name}`} title="Edit" onClick={() => setEditing(p.id)}>
+                                        <Pencil />
+                                    </Button>
+                                )}
                             </li>
                         ))}
                     </ul>
@@ -166,7 +174,9 @@ export default function Accounts({ people, units, roles }: { people: Person[]; u
 type ModalProps = { person?: Person; units: Unit[]; roles: Role[]; onIssued: (issued: Issued) => void; onClose: () => void };
 
 function AccountModal({ person, units, roles, onIssued, onClose }: ModalProps) {
-    const self = usePage<SharedProps>().props.user!.id === person?.id;
+    const viewer = usePage<SharedProps>().props.user!;
+    const self = viewer.id === person?.id;
+    const head = viewer.role === 'kepala_ict';
     const form = useForm({ name: person?.name ?? '', email: person?.email ?? '', role: person?.role ?? '', unit_id: String(person?.unitId ?? ''), manages_accounts: person?.manages ?? false });
     const { data, setData } = form;
     // Akun baru dijawab langsung dengan kata sandi sementaranya, tanpa berpindah halaman.
@@ -201,7 +211,7 @@ function AccountModal({ person, units, roles, onIssued, onClose }: ModalProps) {
                             {(p) => (
                                 <select {...p} required disabled={!!held} value={data.role} onChange={(e) => setData('role', e.target.value)}>
                                     <option value="">Pilih role</option>
-                                    {roles.map((r) => (
+                                    {roles.filter((r) => head || r.value !== 'kepala_ict').map((r) => (
                                         <option key={r.value} value={r.value}>
                                             {r.label}
                                         </option>
@@ -233,7 +243,7 @@ function AccountModal({ person, units, roles, onIssued, onClose }: ModalProps) {
                             <input type="checkbox" className="checkbox mt-0.5" checked={data.manages_accounts} onChange={(e) => setData('manages_accounts', e.target.checked)} />
                             <span>
                                 <span className="font-medium">Admin akun</span>
-                                <span className="block text-xs text-caption-foreground">Bisa menambah dan meng-edit semua akun dan unit, termasuk generate password sementara untuk Kepala ICT.</span>
+                                <span className="block text-xs text-caption-foreground">Bisa menambah dan meng-edit semua akun dan unit. Akun Kepala ICT hanya bisa diurus Kepala ICT.</span>
                             </span>
                         </label>
                     </>

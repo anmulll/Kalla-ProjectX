@@ -16,6 +16,22 @@ class Workload
         return $day->format('N') < 6 && config('holidays.'.$day->format('Y-m-d')) === null;
     }
 
+    /** Jumlah hari kerja dari $from sampai $to. Dihitung per minggu, supaya tugas bertahun-tahun tidak ditelusuri hari demi hari. */
+    private static function between(\DateTimeInterface $from, \DateTimeInterface $to): int
+    {
+        [$first, $last] = [$from->format('Y-m-d'), $to->format('Y-m-d')];
+        $days = (int) (new \DateTime($first))->diff(new \DateTime($last))->days + 1;
+        $workdays = intdiv($days, 7) * 5;
+        for ($i = 0; $i < $days % 7; $i++) {
+            $workdays += ($from->format('N') - 1 + $i) % 7 < 5 ? 1 : 0;
+        }
+        foreach (array_keys(config('holidays')) as $date) {
+            $workdays -= $date >= $first && $date <= $last && (new \DateTime($date))->format('N') < 6 ? 1 : 0;
+        }
+
+        return $workdays;
+    }
+
     /**
      * Hari kerja mulai hari ini.
      *
@@ -46,12 +62,7 @@ class Workload
         // Tugas yang seluruhnya jatuh di hari libur dikerjakan di hari kerja berikutnya.
         for ($from = $task->start_date->copy(); ! self::isWorkday($from); $from->addDay());
         $to = $task->due_date->max($from);
-        // Dihitung dengan DateTime bawaan PHP, karena periode Carbon terlalu mahal untuk ribuan tugas.
-        $workdays = 0;
-        for ($day = new \DateTime($from->toDateString()), $end = $to->toDateString(); $day->format('Y-m-d') <= $end; $day->modify('+1 day')) {
-            $workdays += self::isWorkday($day) ? 1 : 0;
-        }
-        $perDay = $task->hours / $workdays;
+        $perDay = $task->hours / self::between($from, $to);
         if ($to->toDateString() < $days->first()) {
             return [$days->first() => $perDay];
         }

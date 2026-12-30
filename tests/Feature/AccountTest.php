@@ -10,6 +10,9 @@ use App\Models\Notice;
 use App\Models\Unit;
 use App\Models\User;
 use App\Support\DemoData;
+use Illuminate\Database\Events\TransactionBeginning;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\TestCase;
@@ -181,8 +184,10 @@ class AccountTest extends TestCase
     public function test_one_active_head_always_remains(): void
     {
         [$first, $second] = [$this->user(Role::KepalaIct), $this->user(Role::KepalaIct)];
-        $this->actingAs($this->keeper);
-        $this->post("/akun/$first->id/nonaktif")->assertSessionHasNoErrors();
+        $first->forceFill(['manages_accounts' => true])->save();
+        // Dua Kepala ICT saling menonaktifkan bersamaan: yang lain menang tepat sebelum penulisan ini.
+        Event::listen(TransactionBeginning::class, fn () => DB::table('users')->where('id', $first->id)->update(['disabled_at' => now()]));
+        $this->actingAs($first);
         $this->post("/akun/$second->id/nonaktif")->assertSessionHasErrors(['account' => 'Harus ada minimal satu Kepala ICT yang aktif.']);
         $this->patch("/akun/$second->id", $this->fieldsOf($second, ['role' => 'manajer']))->assertSessionHasErrors('role');
         $this->assertNull($second->fresh()->disabled_at);
@@ -196,6 +201,7 @@ class AccountTest extends TestCase
         $open->members()->attach($member);
         $done->members()->attach($member);
 
+        $this->keeper->forceFill(['role' => Role::KepalaIct, 'unit_id' => null])->save();
         $this->actingAs($this->keeper)->patch("/akun/$member->id", $this->fieldsOf($member, ['role' => 'kepala_ict']))->assertSessionHasNoErrors();
 
         $this->assertSame([$done->id], $member->projects()->pluck('projects.id')->all());
@@ -297,5 +303,49 @@ class AccountTest extends TestCase
         $this->assertTrue($rahmat->managed()->exists());
         $this->assertSame([Role::Manajer, null, null, $password], [$rahmat->role, $rahmat->unit_id, $rahmat->disabled_at, $rahmat->password]);
         $this->assertModelExists($this->keeper);
+    }
+
+    public function test_only_the_head_of_ict_hands_out_or_takes_over_that_role(): void
+    {
+        $head = $this->user(Role::KepalaIct);
+        $member = $this->user(Role::Anggota);
+        $this->user(Role::KepalaIct);
+        $this->actingAs($this->keeper);
+
+        // Admin akun biasa tidak bisa membuat, mengangkat, menurunkan, atau mengambil alih Kepala ICT.
+        $this->postJson('/akun', $this->fields(['role' => 'kepala_ict']))->assertJsonValidationErrors('role');
+        $this->patch("/akun/$member->id", $this->fieldsOf($member, ['role' => 'kepala_ict']))->assertSessionHasErrors('role');
+        $this->patch("/akun/$head->id", $this->fieldsOf($head, ['role' => 'anggota']))->assertForbidden();
+        $this->postJson("/akun/$head->id/sandi")->assertForbidden();
+        $this->assertNull(User::where('email', 'rina@kalla.test')->first());
+        $this->assertSame([Role::Anggota, Role::KepalaIct], [$member->fresh()->role, $head->fresh()->role]);
+        $this->assertTrue(Hash::check('password', $head->fresh()->password));
+
+        $boss = $this->user(Role::KepalaIct);
+        $boss->forceFill(['manages_accounts' => true])->save();
+        $this->actingAs($boss);
+        $this->patch("/akun/$member->id", $this->fieldsOf($member, ['role' => 'kepala_ict']))->assertSessionHasNoErrors();
+        $this->postJson("/akun/$head->id/sandi")->assertOk();
+    }
+
+    public function test_only_a_head_changes_a_head_account(): void
+    {
+        [$head, $disabled] = [$this->user(Role::KepalaIct), $this->user(Role::KepalaIct)];
+        $this->user(Role::KepalaIct);
+        $disabled->forceFill(['disabled_at' => now()])->save();
+        $this->actingAs($this->keeper);
+        // Email menentukan ke mana notifikasinya dikirim, jadi menggantinya sama dengan membaca isi proyeknya.
+        $this->patch("/akun/$head->id", $this->fieldsOf($head, ['email' => 'admin.punya@kalla.test']))->assertForbidden();
+        $this->post("/akun/$head->id/nonaktif")->assertForbidden();
+        $this->post("/akun/$head->id/sandi")->assertForbidden();
+        $this->post("/akun/$disabled->id/aktif")->assertForbidden();
+        $this->assertSame([$head->email, null], [$head->fresh()->email, $head->fresh()->disabled_at]);
+        $this->assertNotNull($disabled->fresh()->disabled_at);
+
+        $head->forceFill(['manages_accounts' => true])->save();
+        $this->actingAs($head);
+        $this->post("/akun/$disabled->id/aktif")->assertSessionHasNoErrors();
+        $this->patch("/akun/$disabled->id", $this->fieldsOf($disabled, ['name' => 'Nama Baru']))->assertSessionHasNoErrors();
+        $this->post("/akun/$disabled->id/nonaktif")->assertSessionHasNoErrors();
     }
 }

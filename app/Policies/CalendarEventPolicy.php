@@ -17,8 +17,9 @@ class CalendarEventPolicy
     /** Acara proyek hanya bisa diubah pembuatnya. Bila pembuatnya tidak lagi boleh menjadwalkan di sana, manajer yang sekarang mengambil alih. */
     public function update(User $user, CalendarEvent $event): bool
     {
+        // Acara umum mengikuti aturan yang sama: pembuatnya selama masih Kepala ICT, kalau tidak Kepala ICT yang sekarang.
         if (! $event->project_id) {
-            return $event->created_by === $user->id;
+            return $this->create($user) && ($event->created_by === $user->id || $event->creator->cannot('create', CalendarEvent::class));
         }
 
         return $user->can('addEvent', $event->project)

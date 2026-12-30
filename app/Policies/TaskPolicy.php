@@ -9,12 +9,12 @@ use App\Models\User;
 
 class TaskPolicy
 {
-    /** Penanggung jawab yang sudah dikeluarkan dari tim tidak lagi memegang tugasnya. */
+    /** Penanggung jawab yang sudah dikeluarkan dari tim, atau perannya tidak lagi mengerjakan proyek, tidak lagi memegang tugasnya. */
     public function updateStatus(User $user, Task $task): bool
     {
         return $task->project->status === ProjectStatus::Berjalan
             && ($task->project->isManagedBy($user)
-                || ($task->assignee_id === $user->id && $task->project->members->contains($user)));
+                || ($task->assignee_id === $user->id && $user->role->joinsTeams() && $task->project->members->contains($user)));
     }
 
     /** Checklist tugas yang sudah selesai menjadi catatan dan tidak diubah lagi. */

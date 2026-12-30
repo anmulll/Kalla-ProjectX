@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Models\AccountLog;
+use App\Models\Project;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -50,6 +51,7 @@ class AccountController extends Controller
     {
         $account = new User;
         $account->forceFill($this->validated($request));
+        $this->guardHeadRole($request->user(), $account);
         $password = $account->issuePassword();
         DB::transaction(function () use ($account, $request) {
             $account->save();
@@ -63,18 +65,22 @@ class AccountController extends Controller
 
     public function update(Request $request, User $account): RedirectResponse
     {
+        $this->guardHeadAccount($request->user(), $account);
         $data = $this->validated($request, $account);
         $this->change($account, function (User $account) use ($data, $request) {
             $old = (clone $account)->load('unit');
+            $seen = Project::visibleTo($account)->pluck('projects.id');
             $account->forceFill($data);
             if ($account->isDirty('role') && array_filter($old->held())) {
                 $this->reject('role', $old->heldText());
             }
+            $this->guardHeadRole($request->user(), $account);
             $changes = $this->changes($old, $account);
             $account->save();
             if (! $account->role->joinsTeams()) {
                 $account->leaveOpenTeams($request->user());
             }
+            $account->leaveProjects($seen->diff(Project::visibleTo($account)->pluck('projects.id')));
             if ($changes) {
                 AccountLog::record($request->user(), "mengubah akun $old->name", implode("\n", $changes));
             }
@@ -86,6 +92,7 @@ class AccountController extends Controller
     public function disable(Request $request, User $account): RedirectResponse
     {
         abort_if($account->is($request->user()), 403);
+        $this->guardHeadAccount($request->user(), $account);
         $this->change($account, function (User $account) use ($request) {
             if ($account->disabled_at) {
                 return;
@@ -102,6 +109,7 @@ class AccountController extends Controller
 
     public function enable(Request $request, User $account): RedirectResponse
     {
+        $this->guardHeadAccount($request->user(), $account);
         if ($account->disabled_at) {
             DB::transaction(function () use ($account, $request) {
                 $account->forceFill(['disabled_at' => null])->save();
@@ -116,6 +124,7 @@ class AccountController extends Controller
     public function password(Request $request, User $account): JsonResponse
     {
         abort_if($account->is($request->user()), 403);
+        $this->guardHeadAccount($request->user(), $account);
         $password = $account->issuePassword();
         DB::transaction(function () use ($account, $request) {
             $account->save();
@@ -123,6 +132,21 @@ class AccountController extends Controller
         });
 
         return $this->issued($account, $password);
+    }
+
+    /** Admin akun tidak boleh mengambil alih, mengalihkan email, atau mematikan akun Kepala ICT: itu urusan sesama Kepala ICT. */
+    private function guardHeadAccount(User $by, User $account): void
+    {
+        abort_if($account->role === Role::KepalaIct && $by->role !== Role::KepalaIct, 403);
+    }
+
+    /** Admin akun tidak boleh menaikkan haknya sendiri lewat akun lain: peran Kepala ICT hanya diberikan atau dicabut oleh Kepala ICT. */
+    private function guardHeadRole(User $by, User $account): void
+    {
+        $was = $account->getOriginal('role');
+        if ($account->isDirty('role') && $by->role !== Role::KepalaIct && in_array(Role::KepalaIct, [$was, $account->role], true)) {
+            $this->reject('role', 'Hanya Kepala ICT yang bisa memberi atau mencabut role Kepala ICT.');
+        }
     }
 
     /** Langsung menjadi jawaban tombolnya, bukan lewat sesi. Pesan di sesi bisa terambil oleh penyegaran layar, dan kata sandi ini tidak bisa dilihat lagi. */

@@ -7,6 +7,7 @@ use App\Models\CalendarEvent;
 use App\Models\Notice;
 use App\Models\Project;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\TestCase;
 
@@ -136,5 +137,70 @@ class MeetingTest extends TestCase
     private function revision(string $url): ?string
     {
         return $this->get($url)->viewData('page')['props']['meeting']['revision'];
+    }
+
+    /** Judul pengingat meeting milik orang ini setelah pemeriksaan pada waktu itu. Rabu 23 Desember 2026; Jumat 25 libur. */
+    private function reminded(User $user, string $at): array
+    {
+        $this->travelTo("$at 08:00:00");
+        Cache::flush();
+        $this->artisan('pengingat:jalankan')->assertSuccessful();
+
+        return Notice::where('user_id', $user->id)->where('title', 'like', 'Pengingat meeting: %')->orderBy('id')->pluck('body')->all();
+    }
+
+    public function test_attendees_are_reminded_once_on_the_workday_before_a_meeting(): void
+    {
+        $project = $this->project();
+        $member = $this->user(Role::Anggota);
+        $outsider = $this->user(Role::Anggota);
+        $project->members()->attach($member);
+        $this->travelTo('2026-12-21 09:00:00');
+        $meeting = $this->meeting($project, ['starts_at' => '2026-12-24 10:00', 'ends_at' => '2026-12-24 11:00'], [$member]);
+
+        $this->assertSame([], $this->reminded($member, '2026-12-22'));
+        $this->assertCount(1, $this->reminded($member, '2026-12-23'));
+        $this->assertCount(1, $this->reminded($member, '2026-12-23'));
+        $this->assertSame([], $this->reminded($outsider, '2026-12-23'));
+        $this->assertSame("/proyek/$project->id/meeting/$meeting->id", Notice::where('user_id', $member->id)->sole()->url);
+
+        // Jadwalnya digeser: diingatkan lagi untuk waktu yang baru.
+        $meeting->update(['starts_at' => '2026-12-29 10:00', 'ends_at' => '2026-12-29 11:00']);
+        $this->assertCount(2, $this->reminded($member, '2026-12-28'));
+    }
+
+    public function test_a_meeting_after_the_weekend_and_a_holiday_is_reminded_before_the_break(): void
+    {
+        $member = $this->user(Role::Anggota);
+        $this->travelTo('2026-12-21 09:00:00');
+        $this->meeting($this->project(), ['project_id' => null, 'starts_at' => '2026-12-28 10:00', 'ends_at' => '2026-12-28 11:00'], [$member]);
+
+        $this->assertCount(1, $this->reminded($member, '2026-12-24'));
+        $this->assertSame('/kalender?bulan=2026-12', Notice::where('user_id', $member->id)->sole()->url);
+    }
+
+    public function test_no_reminder_right_after_the_invitation_or_for_past_meetings_and_other_events(): void
+    {
+        $project = $this->project();
+        $member = $this->user(Role::Anggota);
+        $this->travelTo('2026-12-21 09:00:00');
+        // Sudah lewat saat diperiksa, dan acara yang bukan meeting.
+        $this->meeting($project, ['starts_at' => '2026-12-23 07:00', 'ends_at' => '2026-12-23 07:30'], [$member]);
+        $this->meeting($project, ['type' => 'event', 'starts_at' => '2026-12-24 10:00', 'ends_at' => '2026-12-24 11:00'], [$member]);
+        // Dibuat hari ini: undangannya baru saja masuk.
+        $this->travelTo('2026-12-23 07:45:00');
+        $this->meeting($project, ['starts_at' => '2026-12-24 14:00', 'ends_at' => '2026-12-24 15:00'], [$member]);
+
+        $this->assertSame([], $this->reminded($member, '2026-12-23'));
+    }
+
+    public function test_the_calendar_knows_each_projects_team_for_the_form(): void
+    {
+        $project = $this->project();
+        $member = $this->user(Role::Anggota);
+        $project->members()->attach($member);
+
+        $this->actingAs($project->manager)->get('/kalender')->assertInertia(fn (Page $page) => $page
+            ->where('projects.0.id', $project->id)->where('projects.0.team', [$project->manager_id, $member->id]));
     }
 }

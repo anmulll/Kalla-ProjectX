@@ -20,6 +20,9 @@ class Excel
     /** Baris data paling banyak dalam sekali impor. */
     public const MAX_ROWS = 500;
 
+    /** Semua baris yang dibaca, termasuk yang kosong: berkas kecil bisa mengembang menjadi jutaan baris. */
+    private const MAX_SCAN = 20000;
+
     /** Judul kolom dicari di beberapa baris teratas, karena banyak berkas diawali judul laporan. */
     private const HEADER_WITHIN = 15;
 
@@ -92,7 +95,9 @@ class Excel
         $rows = [];
         $number = 0;
         foreach ($iterator as $row) {
-            $number++;
+            if (++$number > self::MAX_SCAN) {
+                throw self::problem('Sheet ini punya lebih dari '.self::MAX_SCAN.' baris. Hapus baris kosong di bawah data, lalu coba lagi.');
+            }
             $cells = array_map(self::value(...), $row->getCells());
             if ($places === null) {
                 $titles = array_map(fn ($cell) => mb_strtolower((string) $cell), $cells);

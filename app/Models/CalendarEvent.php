@@ -53,13 +53,19 @@ class CalendarEvent extends Model
         return $this->starts_at->translatedFormat('l, j M Y, H.i').($this->location ? ", $this->location" : '');
     }
 
-    /** Orang luar tim yang diundang tidak bisa membuka proyeknya, jadi diarahkan ke Kalender. */
+    /** Halaman meeting-nya. Orang luar tim yang diundang tidak bisa membuka proyeknya, jadi diarahkan ke Kalender. */
+    public function urlFor(User $user): string
+    {
+        return $this->project_id && $this->type === 'meeting' && $this->exists && $user->can('view', $this->project)
+            ? "/proyek/$this->project_id/meeting/$this->id"
+            : '/kalender?bulan='.$this->starts_at->format('Y-m');
+    }
+
     public function notify(iterable $ids, User $by, string $title, ?string $body = null, ?\DateTimeInterface $at = null): void
     {
-        $meeting = $this->project_id && $this->type === 'meeting' && $this->exists;
-        [$inside, $outside] = User::whereKey($ids)->get()->partition(fn (User $u) => $meeting && $u->can('view', $this->project));
-        foreach ([[$inside, "/proyek/$this->project_id/meeting/$this->id"], [$outside, '/kalender?bulan='.$this->starts_at->format('Y-m')]] as [$to, $url]) {
-            Notice::send($to, $by, 'meeting', $title, $body ?? $this->when(), $url, $this->project, $at);
+        foreach (User::whereKey($ids)->get()->groupBy($this->urlFor(...)) as $url => $to) {
+            // Keputusan meeting hanya untuk yang bisa membuka halamannya; yang lain cukup tahu waktunya.
+            Notice::send($to, $by, 'meeting', $title, (str_starts_with($url, '/kalender') ? null : $body) ?? $this->when(), $url, $this->project, $at);
         }
     }
 

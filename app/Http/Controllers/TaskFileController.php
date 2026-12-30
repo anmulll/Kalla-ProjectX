@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TaskFileController extends Controller
@@ -23,6 +24,10 @@ class TaskFileController extends Controller
             'files.*' => Files::rule(10),
             'note' => 'nullable|string|max:255',
         ]);
+
+        if ($task->files()->count() + count($data['files']) > TaskFile::MAX_PER_TASK) {
+            throw ValidationException::withMessages(['files' => 'Satu task maksimal '.TaskFile::MAX_PER_TASK.' evidence. Hapus yang tidak dipakai dulu.']);
+        }
 
         DB::transaction(function () use ($data, $request, $task) {
             foreach ($data['files'] as $file) {

@@ -209,4 +209,24 @@ class ExcelTest extends TestCase
         $this->get("/proyek/$project->id/impor/lain")->assertNotFound();
         $this->assertSame(1, Project::count());
     }
+
+    public function test_a_sheet_padded_with_endless_rows_is_refused(): void
+    {
+        $project = $this->project();
+        // Baris kosong dulu tidak dihitung, jadi berkas kecil bisa membuat server membaca tanpa henti.
+        $file = $this->file(self::TASK, ...[...array_fill(0, 20000, ['']), ['Persiapan', 'Pasang rak']]);
+
+        $this->actingAs($project->manager)->post("/tugas/proyek/$project->id/impor/tugas", ['file' => $file])
+            ->assertSessionHasErrors(['file' => 'Sheet ini punya lebih dari 20000 baris. Hapus baris kosong di bawah data, lalu coba lagi.']);
+    }
+
+    public function test_rows_formatted_far_below_the_data_do_not_block_an_import(): void
+    {
+        $project = $this->project();
+        $row = fn (string $title) => ['Persiapan', $title, null, $project->manager->name, '23/12/2026', '2026-12-30', null];
+        $file = $this->file(self::TASK, $row('Atas'), ...[...array_fill(0, 6000, ['']), $row('Bawah')]);
+
+        $this->actingAs($project->manager)->post("/tugas/proyek/$project->id/impor/tugas", ['file' => $file])->assertSessionHasNoErrors();
+        $this->assertSame(2, $project->tasks()->count());
+    }
 }

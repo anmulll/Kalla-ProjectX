@@ -20,14 +20,12 @@ function lasts(length: number) {
 }
 
 /** on: hari untuk acara baru, atau acara yang diubah. */
-type Props = { on: string | CalendarEvent; people: Person[]; onClose: () => void } & ({ project: Pick<Project, 'id' | 'team'> } | { project?: undefined; projects: { id: number; name: string }[]; canCreateGeneral: boolean });
+type Props = { on: string | CalendarEvent; people: Person[]; onClose: () => void } & ({ project: Pick<Project, 'id' | 'team'> } | { project?: undefined; projects: { id: number; name: string; team: number[] }[]; canCreateGeneral: boolean });
 
 /** Formulir acara di Kalender. Dengan project, menjadi formulir meeting proyek itu dan timnya langsung dipilih sebagai peserta. */
 export function EventModal({ on, people, onClose, ...props }: Props) {
     const event = typeof on === 'object' ? on : null;
     const invited = event?.attendeeIds ?? props.project?.team.map((m) => m.id) ?? [];
-    // Yang sudah dipilih ditulis lebih dulu supaya langsung terlihat.
-    const invitees = [...people.filter((p) => invited.includes(p.id)), ...people.filter((p) => !invited.includes(p.id))];
     const form = useForm({
         type: 'meeting',
         title: event?.title ?? '',
@@ -38,6 +36,15 @@ export function EventModal({ on, people, onClose, ...props }: Props) {
         attendees: invited,
     });
     const { data, setData, errors } = form;
+    const teamOf = (id: string) => (props.project ? [] : (props.projects.find((p) => String(p.id) === id)?.team ?? []));
+    // Yang sudah dipilih, atau tim proyek yang baru dipilih, ditulis lebih dulu supaya langsung terlihat.
+    const first = data.project_id && !event && !props.project ? teamOf(data.project_id) : invited;
+    const invitees = [...people.filter((p) => first.includes(p.id)), ...people.filter((p) => !first.includes(p.id))];
+    // Tim proyek sebelumnya dilepas; yang dicentang sendiri tetap.
+    const changeProject = (project_id: string) => {
+        const before = teamOf(data.project_id);
+        setData({ ...data, project_id, attendees: [...new Set([...data.attendees.filter((id) => !before.includes(id)), ...teamOf(project_id)])] });
+    };
     // Hanya memberi tahu: meeting di hari libur kadang memang disengaja.
     const [from, to] = [data.starts_at.slice(0, 10), data.ends_at.slice(0, 10)];
     const holidays = Object.entries(usePage<SharedProps>().props.holidays).filter(([day]) => day === from || (day > from && day <= to));
@@ -80,7 +87,7 @@ export function EventModal({ on, people, onClose, ...props }: Props) {
                             </Field>
                             <Field label="Project" error={errors.project_id}>
                                 {(p) => (
-                                    <select {...p} required={!props.canCreateGeneral} value={data.project_id} onChange={(e) => setData('project_id', e.target.value)}>
+                                    <select {...p} required={!props.canCreateGeneral} value={data.project_id} onChange={(e) => changeProject(e.target.value)}>
                                         <option value="">{props.canCreateGeneral ? 'General, bukan project' : 'Pilih project'}</option>
                                         {props.projects.map((project) => (
                                             <option key={project.id} value={project.id}>

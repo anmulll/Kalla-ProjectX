@@ -96,9 +96,23 @@ class TaskDetailTest extends TestCase
         Storage::assertExists($image->path);
         $this->assertStringStartsWith("bukti/{$this->task->id}/", $image->path);
         $this->get("$this->url/bukti/{$image->id}")->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('X-Content-Type-Options', 'nosniff');
+        // Thumbnail boleh disimpan browser asalkan selalu ditanyakan dulu: tidak diunduh ulang, dan hak aksesnya tetap diperiksa.
+        $photo = $this->get("$this->url/bukti/{$image->id}", ['Sec-Fetch-Dest' => 'image']);
+        $this->assertStringContainsString('no-cache', $photo->headers->get('Cache-Control'));
+        $this->assertStringNotContainsString('no-store', $photo->headers->get('Cache-Control'));
+        $kept = ['If-None-Match' => (string) $photo->headers->get('ETag'), 'Sec-Fetch-Dest' => 'image'];
+        $this->get("$this->url/bukti/{$image->id}", $kept)->assertStatus(304);
+        // Dibuka sebagai halaman: tidak disimpan, karena tombol Back menampilkan simpanan tanpa bertanya ke server.
+        foreach (['document', null] as $as) {
+            $opened = $this->get("$this->url/bukti/{$image->id}", array_filter(['If-None-Match' => $kept['If-None-Match'], 'Sec-Fetch-Dest' => $as]))->assertOk();
+            $this->assertStringContainsString('no-store', $opened->headers->get('Cache-Control'));
+        }
         $sheet = $this->upload($this->task->assignee, UploadedFile::fake()->create('Data.xlsx', 5, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
         $this->assertStringStartsWith('inline', $this->get("$this->url/bukti/{$image->id}")->headers->get('Content-Disposition'));
         $this->assertStringStartsWith('attachment', $this->get("$this->url/bukti/{$sheet->id}")->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('no-store', $this->get("$this->url/bukti/{$sheet->id}")->headers->get('Cache-Control'));
+        $this->actingAs($this->user(Role::Anggota))->get("$this->url/bukti/{$image->id}", $kept)->assertForbidden();
+        $this->actingAs($this->task->assignee);
         $this->delete("$this->url/bukti/{$sheet->id}");
 
         $this->get($this->url)->assertInertia(fn (Page $page) => $page->component('task')
@@ -257,5 +271,19 @@ class TaskDetailTest extends TestCase
 
         $this->patch("$this->url/status", ['status' => 'selesai'])->assertSessionHas('proof', $this->url);
         $this->get($this->url)->assertInertia(fn (Page $page) => $page->where('task.startOverdue', null));
+    }
+
+    public function test_evidence_of_a_finished_task_is_kept_until_it_is_reopened(): void
+    {
+        $file = $this->upload($this->task->assignee);
+        $this->task->update(['status' => TaskStatus::Selesai]);
+        foreach ([$this->task->assignee, $this->project->manager] as $user) {
+            $this->actingAs($user)->delete("$this->url/bukti/{$file->id}")->assertForbidden();
+        }
+        Storage::assertExists($file->path);
+
+        $this->task->update(['status' => TaskStatus::Berjalan]);
+        $this->actingAs($this->task->assignee)->delete("$this->url/bukti/{$file->id}")->assertSessionHasNoErrors();
+        Storage::assertMissing($file->path);
     }
 }

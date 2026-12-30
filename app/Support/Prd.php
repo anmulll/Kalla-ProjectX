@@ -245,7 +245,8 @@ class Prd
         $xml = $size > 0 && $size < 5_000_000 ? $zip->getFromName('word/document.xml') : false;
         $zip->close();
         $doc = new DOMDocument;
-        if ($xml === false || ! @$doc->loadXML($xml, LIBXML_NONET)) {
+        // Berkas Word asli tidak pernah punya DTD, jadi yang punya ditolak.
+        if ($xml === false || ! @$doc->loadXML($xml, LIBXML_NONET) || $doc->doctype) {
             return [];
         }
         $xpath = new DOMXPath($doc);

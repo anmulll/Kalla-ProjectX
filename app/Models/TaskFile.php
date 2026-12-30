@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** Bukti pengerjaan tugas. */
 class TaskFile extends Model
 {
+    public const MAX_PER_TASK = 50;
+
     protected $guarded = [];
 
     public function task(): BelongsTo

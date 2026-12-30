@@ -10,10 +10,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class Document extends Model
 {
     public const KINDS = ['PRD', 'SRS', 'Arsitektur', 'Kontrak', 'Laporan', 'Gambar', 'Notulen', 'Lainnya'];
+
+    public const MAX_PER_PROJECT = 200;
 
     protected $guarded = [];
 
@@ -27,6 +30,10 @@ class Document extends Model
             'url' => 'required_without:file|nullable|url:http,https|max:2000',
         ], ['file.max' => 'Ukuran file maksimal 25 MB.', 'url.required_without' => 'Pilih file atau isi link-nya.']);
         $file = $request->file('file');
+        if ($project->documents()->count() >= self::MAX_PER_PROJECT) {
+            $message = 'Satu project maksimal '.self::MAX_PER_PROJECT.' dokumen. Hapus yang tidak dipakai dulu.';
+            throw ValidationException::withMessages(['file' => $message, 'url' => $message]);
+        }
 
         return DB::transaction(function () use ($data, $file, $project, $request) {
             $document = $project->documents()->create([

@@ -55,9 +55,18 @@ class Github
         return Http::baseUrl('https://api.github.com')
             ->withHeaders(['Accept' => 'application/vnd.github+json', 'X-GitHub-Api-Version' => '2022-11-28'])
             ->withUserAgent('ProjectX')
-            ->when(config('services.github.token'), fn ($http, $token) => $http->withToken($token))
+            ->when(self::token($path), fn ($http, $token) => $http->withToken($token))
             ->timeout(10)
             ->get($path, $query);
+    }
+
+    /** Token server hanya untuk repo yang diizinkan, supaya Project Manager tidak bisa membaca repo privat mana pun dengan menautkannya. */
+    private static function token(string $path): ?string
+    {
+        [, , $owner, $name] = explode('/', strtolower($path)) + [2 => '', 3 => ''];
+        $allowed = array_map(trim(...), explode(',', strtolower((string) config('services.github.allowed'))));
+
+        return array_intersect([$owner, "$owner/$name"], array_filter($allowed)) ? config('services.github.token') : null;
     }
 
     private static function fetch(string $repo): array

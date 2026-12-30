@@ -8,7 +8,7 @@ import { meetingUrl, taskUrl } from '../project-parts';
 import type { CalendarEvent, Person, SharedProps, Task } from '../types';
 import { Badge, Button, Card, ConfirmButton, Empty, LinkButton, PageHeader, Pill, type Tone } from '../ui';
 
-type Props = { month: string; events: CalendarEvent[]; deadlines: Task[]; projects: { id: number; name: string }[]; canCreateGeneral: boolean; people: Person[] };
+type Props = { month: string; events: CalendarEvent[]; deadlines: Task[]; projects: { id: number; name: string; team: number[] }[]; canCreateGeneral: boolean; people: Person[] };
 /** Banyaknya acara mendatang di samping kalender. */
 const NEXT = 6;
 

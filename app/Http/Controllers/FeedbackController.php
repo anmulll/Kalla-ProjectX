@@ -16,6 +16,10 @@ class FeedbackController extends Controller
     {
         Gate::authorize('view', $project);
         $data = $request->validate(['body' => 'required|string|max:2000']);
+        // Yang belum dibalas menahan serah terima proyek. Pesan Project Manager tidak pernah dibalas, jadi tidak dibatasi.
+        if ($request->user()->id !== $project->manager_id && $project->feedback()->where('author_id', $request->user()->id)->whereNull('handled_at')->count() >= Feedback::MAX_OPEN) {
+            throw ValidationException::withMessages(['body' => Feedback::MAX_OPEN.' feedback Anda masih menunggu balasan. Tunggu dibalas dulu sebelum mengirim lagi.']);
+        }
         DB::transaction(fn () => $project->feedback()->create($data + ['author_id' => $request->user()->id])->record('kirim', $request->user()));
 
         return back()->with('message', 'Feedback terkirim.');

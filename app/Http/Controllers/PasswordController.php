@@ -8,7 +8,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -25,9 +27,16 @@ class PasswordController extends Controller
     {
         $user = $request->user();
         $forced = $user->must_change_password;
+        // Sesi yang ditinggal terbuka tidak boleh dipakai menebak kata sandinya. Yang dengan kata sandi sementara tidak perlu mengetiknya lagi.
+        if (! $forced) {
+            $key = "sandi:$user->id";
+            if (RateLimiter::hit($key) > 5) {
+                throw ValidationException::withMessages(['current_password' => 'Terlalu banyak percobaan. Coba lagi dalam '.RateLimiter::availableIn($key).' detik.']);
+            }
+            $request->validate(['current_password' => ['required', 'current_password']]);
+            RateLimiter::clear($key);
+        }
         $data = $request->validate([
-            // Yang baru masuk dengan kata sandi sementara tidak perlu mengetiknya lagi.
-            'current_password' => $forced ? 'exclude' : ['required', 'current_password'],
             'password' => ['required', 'string', 'max:72', 'confirmed', Password::min(8)->letters()->numbers(), function (string $key, mixed $value, Closure $fail) use ($user) {
                 if (is_string($value) && Hash::check($value, $user->password)) {
                     $fail('Pakai password yang berbeda dari password saat ini.');

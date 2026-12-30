@@ -30,4 +30,39 @@ class PasswordTest extends TestCase
         $this->get('/')->assertOk();
         $this->assertSame(['mengganti password-nya sendiri'], AccountLog::pluck('text')->all());
     }
+
+    public function test_the_current_password_cannot_be_guessed_without_limit(): void
+    {
+        $user = $this->user(Role::Anggota, $this->unit());
+        $try = fn (string $current) => $this->actingAs($user)->put('/kata-sandi', ['current_password' => $current, 'password' => 'rahasia2027', 'password_confirmation' => 'rahasia2027']);
+        for ($i = 0; $i < 5; $i++) {
+            $try("salah$i")->assertSessionHasErrors(['current_password']);
+        }
+        $try('password')->assertSessionHasErrors('current_password');
+        $this->assertTrue(Hash::check('password', $user->fresh()->password));
+
+        $this->travel(61)->seconds();
+        $try('password')->assertSessionHasNoErrors();
+    }
+
+    public function test_guessing_one_account_from_many_addresses_is_stopped(): void
+    {
+        $user = $this->user(Role::Anggota, $this->unit());
+        $other = $this->user(Role::Anggota, $this->unit());
+        $try = function (string $address, string $email, string $password) {
+            $this->serverVariables = ['REMOTE_ADDR' => $address];
+            $this->app['auth']->forgetGuards();
+
+            return $this->post('/masuk', ['email' => $email, 'password' => $password]);
+        };
+        for ($i = 0; $i < 20; $i++) {
+            $try('10.0.1.'.$i, $i % 2 ? strtoupper($user->email) : $user->email, 'salah')->assertSessionHasErrors('email');
+        }
+        $try('10.0.2.1', $user->email, 'password')->assertSessionHasErrors('email');
+        $this->assertGuest();
+        $try('10.0.2.1', $other->email, 'password')->assertSessionHasNoErrors();
+
+        $this->travel(11)->minutes();
+        $try('10.0.2.2', $user->email, 'password')->assertSessionHasNoErrors();
+    }
 }

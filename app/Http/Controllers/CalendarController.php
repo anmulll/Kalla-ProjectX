@@ -40,7 +40,7 @@ class CalendarController extends Controller
         $from = $month->copy()->startOfWeek();
         $to = $month->copy()->endOfMonth()->endOfWeek();
 
-        $projects = Project::visibleTo($user)->whereIn('status', [ProjectStatus::Persiapan, ProjectStatus::Berjalan])->orderBy('name')->get()
+        $projects = Project::visibleTo($user)->whereIn('status', [ProjectStatus::Persiapan, ProjectStatus::Berjalan])->with('members')->orderBy('name')->get()
             ->filter(fn (Project $p) => $user->can('addEvent', $p))->values();
         $general = $user->can('create', CalendarEvent::class);
 
@@ -54,7 +54,8 @@ class CalendarController extends Controller
                 ->when($user->role === Role::Anggota, fn ($q) => $q->where('assignee_id', $user->id))
                 ->with(['project', 'assignee', 'dependencies'])->orderBy('due_date')->get()
                 ->map(fn (Task $t) => Present::task($t, $user)),
-            'projects' => $projects->map->only('id', 'name'),
+            // Timnya dipakai form untuk mencentang peserta begitu proyeknya dipilih.
+            'projects' => $projects->map(fn (Project $p) => $p->only('id', 'name') + ['team' => Present::team($p)->pluck('id')]),
             'canCreateGeneral' => $general,
             'people' => $general || $projects->isNotEmpty() ? User::active()->orderBy('name')->get()->map(Present::person(...)) : [],
         ]);

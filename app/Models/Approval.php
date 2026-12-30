@@ -178,6 +178,9 @@ class Approval extends Model
             if ($approve && $this->type === ApprovalType::Anggaran && (int) $this->new_value < $project->budgetItems()->sum('amount')) {
                 throw ValidationException::withMessages(['approval' => 'Breakdown budget project sudah melebihi budget yang di-request. Reject request ini supaya PM mengurangi breakdown-nya.']);
             }
+            if ($approve && $this->type === ApprovalType::ProyekBaru && $this->new_value !== null && (int) $this->new_value !== (int) $project->budget) {
+                throw ValidationException::withMessages(['approval' => 'Budget project sudah berbeda dari yang di-request. Reject request ini supaya PM mengajukan ulang.']);
+            }
             if ($approve && $this->type === ApprovalType::ProyekBaru && $project->end_date->lt(today())) {
                 throw ValidationException::withMessages(['approval' => 'Deadline project ini sudah lewat selama menunggu. Reject request ini supaya tanggalnya diperbaiki.']);
             }

@@ -26,6 +26,7 @@ class Task extends Model
     public const MESSAGES = [
         'start_date.after_or_equal' => 'Tanggal mulai tidak boleh sebelum project dimulai.',
         'due_date.before_or_equal' => 'Deadline melewati deadline project. Request perubahan jadwal lebih dulu.',
+        'depends_on.max' => 'Satu task maksimal menunggu 100 task lain.',
     ];
 
     protected $guarded = [];
@@ -47,7 +48,8 @@ class Task extends Model
     public static function rules(Project $project): array
     {
         return [
-            'depends_on' => 'array',
+            // Pemeriksaan lingkaran menelusuri tiap task yang dipilih, jadi jumlahnya dibatasi.
+            'depends_on' => 'array|max:100',
             'depends_on.*' => ['integer', 'distinct', Rule::exists('tasks', 'id')->where('project_id', $project->id)],
             'phase' => 'required|string|max:60',
             'title' => 'required|string|max:255',

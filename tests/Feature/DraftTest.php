@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ApprovalType;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\TaskStatus;
@@ -9,7 +10,10 @@ use App\Models\Approval;
 use App\Models\Notice;
 use App\Models\Project;
 use App\Support\Prd;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\TestCase;
 use ZipArchive;
@@ -210,5 +214,49 @@ class DraftTest extends TestCase
         $project->update(['status' => ProjectStatus::Draf]);
         $this->delete("/proyek/$project->id/draf")->assertRedirect('/proyek');
         $this->assertModelMissing($project);
+    }
+
+    public function test_a_word_file_with_a_document_type_is_not_read(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'prd');
+        $zip = new ZipArchive;
+        $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        // Berkas Word asli tidak pernah punya DTD; isinya bisa dipakai untuk mengembangkan teks tanpa batas.
+        $zip->addFromString('word/document.xml', '<?xml version="1.0"?><!DOCTYPE w:document [<!ENTITY a "Isi dari DTD.">]><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Ringkasan: &a;</w:t></w:r></w:p></w:body></w:document>');
+        $zip->close();
+
+        $this->assertNull(Prd::read($path)['description']);
+        unlink($path);
+    }
+
+    public function test_a_change_that_arrives_after_submission_is_refused(): void
+    {
+        $project = $this->draft();
+        $member = $this->user(Role::Anggota);
+        $project->members()->attach($member);
+        $task = $this->task($project, ['status' => TaskStatus::Belum, 'assignee_id' => $project->manager_id, 'start_date' => '2026-12-24', 'due_date' => '2026-12-30']);
+        $url = "/proyek/$project->id/draf";
+        // Pengajuan lain menang di antara pemeriksaan pertama dan penulisannya.
+        Event::listen(TransactionBeginning::class, fn () => DB::table('projects')->where('id', $project->id)->update(['status' => ProjectStatus::Diajukan->value]));
+        $this->actingAs($project->manager);
+
+        $this->put($url, self::DETAILS)->assertForbidden();
+        $this->post("$url/prd", ['file' => $this->prd()])->assertForbidden();
+        $this->patch("$url/pembagian", ['task_id' => $task->id, 'assignee_id' => $member->id])->assertForbidden();
+        $this->delete($url)->assertForbidden();
+
+        $this->assertSame([0, $project->manager_id], [$project->fresh()->budget, $task->fresh()->assignee_id]);
+    }
+
+    public function test_a_proposal_is_not_approved_with_a_budget_that_changed_after_it_was_sent(): void
+    {
+        $project = $this->project(['status' => ProjectStatus::Diajukan, 'budget' => 1_000_000, 'end_date' => '2027-03-31']);
+        $approval = $this->approval($project, ApprovalType::ProyekBaru, '1000000');
+        $project->update(['budget' => 9_000_000]);
+        $this->actingAs($this->user(Role::KepalaIct));
+
+        $this->post("/persetujuan/$approval->id", ['approve' => true])->assertSessionHasErrors('approval');
+        $this->assertSame(ProjectStatus::Diajukan, $project->fresh()->status);
+        $this->post("/persetujuan/$approval->id", ['approve' => false, 'note' => 'Ajukan ulang'])->assertSessionHasNoErrors();
     }
 }

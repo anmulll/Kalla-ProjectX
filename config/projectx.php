@@ -4,6 +4,8 @@ return [
     // Siapa pun bisa masuk sebagai Kepala ICT saat mode demo aktif, jadi mode ini tidak pernah menyala di production.
     'demo' => env('DEMO_MODE', false) && env('APP_ENV') !== 'production',
     'demo_password' => env('DEMO_PASSWORD'),
+    // Alamat proxy atau load balancer di depan aplikasi, dipisah koma, supaya alamat pengunjung dan HTTPS terbaca benar.
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
     // Realisasi, dalam persen anggaran, yang mulai dikabarkan ke Kepala ICT. Dikabarkan lagi saat melewati anggaran.
     'budget_warning_percent' => 90,
     // Tugas yang terhambat selama ini, dalam hari, dikabarkan ke Kepala ICT.

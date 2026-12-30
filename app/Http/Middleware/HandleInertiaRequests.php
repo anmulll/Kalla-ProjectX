@@ -21,7 +21,11 @@ class HandleInertiaRequests extends Middleware
 
     public function share(Request $request): array
     {
-        $user = $request->user();
+        // Riwayat halaman di browser dienkripsi dan kuncinya dibuang di halaman masuk. Browser hanya bisa di HTTPS atau localhost.
+        Inertia::encryptHistory($request->secure() || in_array($request->getHost(), ['localhost', '127.0.0.1', '[::1]'], true));
+
+        // Akun nonaktif diperlakukan seperti tamu, juga di halaman error di luar rute yang mengeluarkannya.
+        $user = $request->user()?->disabled_at ? null : $request->user();
         if ($user) {
             Reminders::run($user);
         }

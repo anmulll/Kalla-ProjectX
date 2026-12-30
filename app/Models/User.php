@@ -118,6 +118,14 @@ class User extends Authenticatable
         }
     }
 
+    /** Untuk proyek yang tidak lagi boleh dilihatnya: notifikasinya dihapus dan undangan meeting yang belum lewat dilepas. */
+    public function leaveProjects(iterable $ids): void
+    {
+        $ids = collect($ids)->all();
+        Notice::where('user_id', $this->id)->whereIn('project_id', $ids)->delete();
+        CalendarEvent::whereIn('project_id', $ids)->where('starts_at', '>', now())->get()->each(fn (CalendarEvent $e) => $e->attendees()->detach($this));
+    }
+
     /** Mengisi kata sandi sementara dan mengembalikannya untuk ditampilkan satu kali. Belum disimpan. Huruf yang mirip angka tidak dipakai. */
     public function issuePassword(): string
     {

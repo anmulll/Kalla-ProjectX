@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Models\CalendarEvent;
 use App\Models\User;
 use Tests\TestCase;
 
@@ -48,5 +49,22 @@ class SearchTest extends TestCase
         $this->assertNull($this->find($project->manager, 'g'));
         $this->get('/cari?q[]=gudang')->assertOk();
         $this->get('/cari')->assertOk();
+    }
+
+    public function test_meeting_minutes_are_searched_only_for_those_who_may_read_them(): void
+    {
+        $project = $this->project();
+        $guest = $this->user(Role::Anggota);
+        $meeting = CalendarEvent::create(['project_id' => $project->id, 'created_by' => $project->manager_id, 'type' => 'meeting', 'title' => 'Rapat vendor',
+            'starts_at' => '2026-12-22 10:00', 'ends_at' => '2026-12-22 11:00', 'minutes' => 'Kontrak dibatalkan', 'decisions' => 'Cari pengganti', 'minutes_at' => now()]);
+        $meeting->attendees()->attach($guest);
+        $found = fn (User $user, string $q) => $this->actingAs($user)->getJson('/cari?q='.urlencode($q))->json('groups.3.total');
+
+        foreach (['dibatalkan', 'pengganti', 'vendor dibatalkan'] as $secret) {
+            $this->assertSame(0, $found($guest, $secret), $secret);
+            $this->assertSame(1, $found($project->manager, $secret), $secret);
+        }
+        // Judulnya tetap bisa dicari oleh yang diundang.
+        $this->assertSame(1, $found($guest, 'vendor'));
     }
 }

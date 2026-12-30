@@ -76,4 +76,20 @@ class GithubTest extends TestCase
         $this->actingAs($manager)->get("/proyek/{$project->id}")->assertInertia(fn (Page $page) => $page
             ->loadDeferredProps(fn (Page $reload) => $reload->where('github.error', 'Repo tidak ditemukan, atau token tidak punya akses ke repo ini.')));
     }
+
+    public function test_the_server_token_only_goes_to_allowed_owners(): void
+    {
+        config(['services.github.token' => 'rahasia', 'services.github.allowed' => 'Kalla, orang/satu-repo']);
+        Http::preventStrayRequests();
+        Http::fake(['*' => Http::response([], 404)]);
+
+        foreach (['kalla/gudang', 'orang/satu-repo', 'orang/lain', 'kalla-lain/gudang'] as $repo) {
+            Github::activity($repo);
+        }
+        $withToken = Http::recorded()->filter(fn (array $pair) => $pair[0]->hasHeader('Authorization'))->map(fn (array $pair) => $pair[0]->url())->values()->all();
+
+        $this->assertSame(['https://api.github.com/repos/kalla/gudang', 'https://api.github.com/repos/orang/satu-repo'], $withToken);
+        // Yang lain tetap diminta tanpa token, jadi repo publik tetap terbaca.
+        Http::assertSentCount(4);
+    }
 }
