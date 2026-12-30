@@ -114,8 +114,9 @@ export function CountUp({ value }: { value: number | string }) {
         const begin = last.current;
         const start = performance.now();
         const tick = (now: number) => {
-            const part = Math.min(1, Math.max(0, (now - start) / 600));
-            last.current = Math.round(begin + (target - begin) * (1 - (1 - part) ** 3));
+            const part = Math.min(1, Math.max(0, (now - start) / 800));
+            const eased = part < 0.5 ? 4 * part ** 3 : 1 - (2 - 2 * part) ** 3 / 2;
+            last.current = Math.round(begin + (target - begin) * eased);
             setShown(last.current);
             if (part < 1) frame = requestAnimationFrame(tick);
         };

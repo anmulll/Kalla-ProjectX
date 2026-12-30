@@ -72,7 +72,7 @@ function TaskDrawer({ url, onOpen, onClose }: { url: string; onOpen: (url: strin
                 if (e.target === e.currentTarget) onClose();
             }}
             onClick={(e) => e.target === e.currentTarget && onClose()}
-            className="m-0 ml-auto h-dvh max-h-none w-[min(30rem,100vw)] max-w-none cursor-auto border-l bg-popover p-0 text-left text-sm text-foreground shadow-overlay select-text open:animate-[slide-right_280ms_cubic-bezier(0.16,1,0.3,1)]"
+            className="m-0 ml-auto h-dvh max-h-none w-[min(30rem,100vw)] max-w-none cursor-auto border-l bg-popover p-0 text-left text-sm text-foreground shadow-overlay select-text open:animate-[slide-right_380ms_var(--ease-in-out)]"
         >
             <div className="flex min-h-full flex-col">
                 <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-popover px-5 py-3">

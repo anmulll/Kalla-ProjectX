@@ -171,7 +171,7 @@ function Gauges({ scores, targets, trial, lens, onPick, projects, decisions, wai
     };
     return (
         <div
-            className="col-span-2 grid grid-cols-2 gap-4 md:col-span-6 xl:col-span-4 fit:flex-1 fit:gap-3 transition-[grid-template-columns] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] xl:grid-cols-(--cols)"
+            className="col-span-2 grid grid-cols-2 gap-4 md:col-span-6 xl:col-span-4 fit:flex-1 fit:gap-3 transition-[grid-template-columns] duration-500 ease-in-out xl:grid-cols-(--cols)"
             // Kartu yang dipilih melebar.
             style={{ '--cols': KEYS.map((k) => `minmax(0,${k === lens ? 2 : 1}fr)`).join(' ') } as CSSProperties}
         >
@@ -250,7 +250,7 @@ function Gauge({ value, target, met, className, children }: { value: number; tar
                     {...arc}
                     stroke={`url(#${id})`}
                     style={{ filter: `drop-shadow(0 0 4px color-mix(in srgb, ${core} 55%, transparent))` }}
-                    className="transition-[stroke-dasharray] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                    className="transition-[stroke-dasharray] duration-700 ease-in-out"
                     strokeDasharray={`${shown * 100} 200`}
                     opacity={value ? 1 : 0}
                 />
@@ -309,8 +309,8 @@ function Track({ rows, lens, targets, byUnit, trying, ref, official, onTry, onOp
                         <ul className="relative flex flex-col gap-2 fit:grow fit:gap-1">
                             {behind.map((r) => (
                                 <li key={r.key} className="relative flex h-10 items-center fit:h-auto fit:max-h-16 fit:min-h-9 fit:grow">
-                                    <span aria-hidden className="absolute inset-y-0.5 left-0 rounded-full lane-trail transition-[width] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]" style={{ width: grown ? `${place(r)}%` : 0 }} />
-                                    <span className="relative flex max-w-full min-w-max justify-end transition-[width] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]" style={{ width: grown ? `${place(r)}%` : 0 }}>
+                                    <span aria-hidden className="absolute inset-y-0.5 left-0 rounded-full lane-trail transition-[width] duration-700 ease-in-out" style={{ width: grown ? `${place(r)}%` : 0 }} />
+                                    <span className="relative flex max-w-full min-w-max justify-end transition-[width] duration-700 ease-in-out" style={{ width: grown ? `${place(r)}%` : 0 }}>
                                         <Runner row={r} lens={lens} onOpen={onOpen} />
                                     </span>
                                 </li>
@@ -473,7 +473,7 @@ function Trend({ months, projects, target, note, month, onMonth }: TrendProps) {
                                 className="relative flex h-full items-end justify-center rounded-md"
                             >
                                 <span
-                                    className={clsx('relative w-3/5 max-w-[34px] rounded-t-lg border border-b-0 transition-[height] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]', low ? (on ? 'bar-gold' : 'bar-gold-idle') : on ? 'bar-active' : 'bar-idle', m.value === null && 'hidden')}
+                                    className={clsx('relative w-3/5 max-w-[34px] rounded-t-lg border border-b-0 transition-[height] duration-700 ease-in-out', low ? (on ? 'bar-gold' : 'bar-gold-idle') : on ? 'bar-active' : 'bar-idle', m.value === null && 'hidden')}
                                     style={{ height: grown ? `${m.value}%` : 0 }}
                                 >
                                     {on && <BarValue>{m.value}%</BarValue>}

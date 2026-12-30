@@ -37,14 +37,26 @@ function pagesFor(user: NonNullable<SharedProps['user']>): Page[] {
 }
 const isActive = (href: string, path: string) => (href === '/' ? path === '/' : path.startsWith(href));
 
+// Titik klik terakhir, asal lingkaran saat ganti tema.
+let pointer = { x: innerWidth, y: 0 };
+addEventListener('pointerdown', (e) => (pointer = { x: e.clientX, y: e.clientY }), { capture: true, passive: true });
+
 export function setTheme(dark: boolean) {
-    document.documentElement.classList.toggle('dark', dark);
-    localStorage.setItem('tema', dark ? 'gelap' : 'terang');
+    const root = document.documentElement;
+    const apply = () => {
+        root.classList.toggle('dark', dark);
+        localStorage.setItem('tema', dark ? 'gelap' : 'terang');
+    };
+    if (!('startViewTransition' in document) || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+    root.style.setProperty('--tx', `${pointer.x}px`);
+    root.style.setProperty('--ty', `${pointer.y}px`);
+    root.classList.add('ganti-tema');
+    document.startViewTransition(apply).finished.finally(() => root.classList.remove('ganti-tema'));
 }
 
 function Count({ n, label, className }: { n: number; label: string; className: string }) {
     return (
-        <span className={clsx('rounded-full text-xs font-bold tabular-nums', className)}>
+        <span key={n} className={clsx('pop rounded-full text-xs font-bold tabular-nums', className)}>
             {n > 99 ? '99+' : n}
             <span className="sr-only"> {label}</span>
         </span>
@@ -187,7 +199,7 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
         ref.current!.showModal();
     }, []);
     return (
-        <dialog ref={ref} aria-label="Menu" onClose={onClose} onClick={(e) => e.target === e.currentTarget && onClose()} className="open:animate-[slide-in_260ms_cubic-bezier(0.16,1,0.3,1)] m-0 h-dvh max-h-none w-72 border-r bg-sidebar p-0">
+        <dialog ref={ref} aria-label="Menu" onClose={onClose} onClick={(e) => e.target === e.currentTarget && onClose()} className="open:animate-[slide-in_350ms_var(--ease-in-out)] m-0 h-dvh max-h-none w-72 border-r bg-sidebar p-0">
             <div className="flex h-full flex-col">
                 <div className="flex items-center justify-between px-5 pt-4">
                     <Brand />

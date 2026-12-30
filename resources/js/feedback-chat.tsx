@@ -85,7 +85,7 @@ export function FeedbackChat({ projectId, feedback, canAnswer }: { projectId: nu
                                         <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-caption-foreground">{day(m.at)}</span>
                                     </li>
                                 )}
-                                <li className={clsx('flex gap-2', first ? 'mt-3' : 'mt-1', mine && 'justify-end')}>
+                                <li className={clsx('flex enter gap-2', first ? 'mt-3' : 'mt-1', mine && 'justify-end')}>
                                     {!mine && <span className="w-8 shrink-0">{first && <Avatar name={m.author} />}</span>}
                                     <div className={clsx('flex max-w-[85%] min-w-0 flex-col sm:max-w-[65%]', mine ? 'items-end' : 'items-start')}>
                                         <div className={clsx('max-w-full rounded-2xl border px-3.5 py-2', mine ? 'border-primary-soft-border bg-primary-soft' : 'bg-secondary', first && (mine ? 'rounded-tr-sm' : 'rounded-tl-sm'))}>
