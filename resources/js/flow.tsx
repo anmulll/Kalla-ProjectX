@@ -128,17 +128,23 @@ export function TaskFlow({ tasks: all, first, today }: { tasks: Task[]; first: n
         return () => watch.disconnect();
     }, []);
 
-    // Di layar sempit petanya digeser sampai tugas yang terpilih terlihat.
+    // Di layar sempit petanya digeser sampai tugas yang terpilih terlihat, berhenti di tepi kolom supaya tidak ada kartu yang terbelah di kiri.
     const ready = width > 0;
     useEffect(() => {
         const node = box.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
-        if (ready && node) box.current!.scrollLeft = node.offsetLeft - (box.current!.clientWidth - node.offsetWidth) / 2;
+        if (!ready || !node) return;
+        // Kolom sebelumnya ikut ditampilkan bila muat, karena dari sanalah panahnya datang.
+        const before = [...box.current!.querySelectorAll<HTMLElement>('button')].map((b) => b.offsetLeft).filter((x) => x < node.offsetLeft);
+        const previous = before.length ? Math.max(...before) : node.offsetLeft;
+        box.current!.scrollLeft = node.offsetLeft + node.offsetWidth - previous <= box.current!.clientWidth ? previous : node.offsetLeft;
     }, [ready]);
 
     const tasks = all.filter((t) => all.some((other) => t.dependsOn.includes(other.id) || other.dependsOn.includes(t.id)));
     if (!tasks.length) return null;
     const { columns, edges, tops, height, gapX } = layout(tasks);
-    const nodeWidth = Math.max(NODE.width, (width - gapX * (columns.length - 1)) / columns.length);
+    // Di ponsel kartunya dirampingkan supaya dua kolom muat utuh berdampingan.
+    const narrowest = width ? Math.min(NODE.width, (width - gapX) / 2) : NODE.width;
+    const nodeWidth = Math.max(narrowest, (width - gapX * (columns.length - 1)) / columns.length);
     const left = (c: number) => c * (nodeWidth + gapX);
     const place = new Map(columns.flatMap((list, c) => list.map((t) => [t.id, { x: left(c), y: tops.get(`${t.id}`)! }] as const)));
 
@@ -175,7 +181,7 @@ export function TaskFlow({ tasks: all, first, today }: { tasks: Task[]; first: n
                                 onClick={() => setPicked(t.id)}
                                 style={{ left: place.get(t.id)!.x, top: place.get(t.id)!.y, width: nodeWidth, height: NODE.height }}
                                 className={clsx(
-                                    'absolute flex flex-col justify-between rounded-lg border px-3 py-2 text-left transition-colors hover:border-foreground',
+                                    'absolute flex flex-col justify-between rounded-lg border px-3 py-2 text-left max-sm:px-2 transition-colors hover:border-foreground',
                                     waits ? 'border-accent-border bg-card bg-linear-to-b from-warning-soft to-warning-soft' : 'border-border-control bg-secondary',
                                     on && 'outline-2 outline-foreground',
                                 )}

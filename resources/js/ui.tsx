@@ -531,7 +531,8 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
             // Escape dua kali berturut-turut menutup dialog tanpa bisa dicegah.
             onClose={(e) => e.target === e.currentTarget && !ref.current!.open && onClose()}
             className={clsx(
-                'max-h-[min(92dvh,52rem)] overflow-y-auto overscroll-contain rounded-xl border border-border-green bg-popover p-0 shadow-overlay max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none',
+                // m-auto di sini juga, karena space-y milik pembungkusnya menghapus margin atas dan dialognya menempel di atas layar.
+                'm-auto max-h-[min(92dvh,52rem)] overflow-y-auto overscroll-contain rounded-xl border border-border-green bg-popover p-0 shadow-overlay max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none',
                 wide ? 'w-[min(40rem,calc(100vw-2rem))]' : 'w-[min(32rem,calc(100vw-2rem))]',
             )}
         >

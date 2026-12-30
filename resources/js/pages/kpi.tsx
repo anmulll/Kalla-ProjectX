@@ -1,6 +1,6 @@
 import { Head, Link, usePage, useRemember } from '@inertiajs/react';
 import clsx from 'clsx';
-import { CheckCircle2, FolderKanban, RotateCcw, TriangleAlert, X } from 'lucide-react';
+import { CheckCircle2, FolderKanban, RotateCcw, Target, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { monthName, rupiahShort, shortMonth, thousands } from '../format';
 import { Board, FULL, ROW, Screen, WIDE, WIDE_RIGHT } from '../project-parts';
@@ -273,6 +273,8 @@ function Track({ rows, lens, targets, byUnit, trying, ref, official, onTry, onOp
     const unknown = rows.length - behind.length - there.length;
     const noun = byUnit ? 'unit' : 'project';
     const overspend = lens === 'budget' && !byUnit;
+    // Tanpa satu pun angka, garis target dan penggesernya tidak menunjukkan apa-apa.
+    const empty = !behind.length && !there.length;
     // Ujung kiri jalur: 0%, atau untuk lama persetujuan yang paling lambat.
     const slowest = Math.max(target * 3, ...behind.map((r) => r.scores[lens].value!));
     const place = (r: Row) => (overspend ? 100 / r.used! : days ? (slowest - r.scores[lens].value!) / (slowest - target) : r.scores[lens].value! / target) * 100;
@@ -285,86 +287,90 @@ function Track({ rows, lens, targets, byUnit, trying, ref, official, onTry, onOp
         <Card
             title={overspend ? 'Actual vs budget' : `${LABELS[lens]}: siapa yang belum sampai target?`}
             note={
-                <span role="status">
-                    {there.length} dari {there.length + behind.length} {noun} {overspend ? 'on budget' : 'sudah sampai target'}
-                </span>
+                <span role="status">{empty ? `${unknown} ${noun} belum punya data` : `${there.length} dari ${there.length + behind.length} ${noun} ${overspend ? 'on budget' : 'sudah sampai target'}`}</span>
             }
             className={FULL}
             fill
-            action={!overspend && <TargetSlider id={lens} value={target} official={official} trying={trying} onTry={onTry} />}
+            action={!overspend && !empty && <TargetSlider id={lens} value={target} official={official} trying={trying} onTry={onTry} />}
         >
-            <div ref={ref} tabIndex={-1} className="flex flex-col rounded-lg border border-dashed border-border-strong outline-none lg:flex-row fit:mt-2.5 fit:grow">
-                <div className="relative p-3 pt-9 lg:w-3/5 lg:pr-0 fit:flex fit:flex-col">
-                    {!overspend && behind.length > 0 && (
-                        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-3 left-3 text-xs text-caption-foreground tabular-nums lg:right-0">
-                            {ticks.map(({ at, label }) => (
-                                <span key={label} className="absolute inset-y-0 border-l border-border-faint pt-2.5 pl-1.5" style={{ left: `${at}%` }}>
-                                    {label}
-                                </span>
-                            ))}
-                        </div>
-                    )}
-                    {overspend && behind.length > 0 && <p className="absolute top-2.5 left-4 text-xs text-caption-foreground">Over budget, makin ke kiri makin besar</p>}
-                    {behind.length ? (
-                        <ul className="relative flex flex-col gap-2 fit:grow fit:gap-1">
-                            {behind.map((r) => (
-                                <li key={r.key} className="relative flex h-10 items-center fit:h-auto fit:max-h-16 fit:min-h-9 fit:grow">
-                                    <span aria-hidden className="absolute inset-y-0.5 left-0 rounded-full lane-trail transition-[width] duration-700 ease-in-out" style={{ width: grown ? `${place(r)}%` : 0 }} />
-                                    <span className="relative flex max-w-full min-w-max justify-end transition-[width] duration-700 ease-in-out" style={{ width: grown ? `${place(r)}%` : 0 }}>
-                                        <Runner row={r} lens={lens} onOpen={onOpen} />
+            {empty ? (
+                <Empty icon={Target} title="Belum ada yang bisa dinilai">
+                    Angkanya muncul setelah ada data untuk KPI ini.
+                </Empty>
+            ) : (
+                <div ref={ref} tabIndex={-1} className="flex flex-col rounded-lg border border-dashed border-border-strong outline-none lg:flex-row fit:mt-2.5 fit:grow">
+                    <div className="relative p-3 pt-9 lg:w-3/5 lg:pr-0 fit:flex fit:flex-col">
+                        {!overspend && behind.length > 0 && (
+                            <div aria-hidden className="pointer-events-none absolute inset-y-0 right-3 left-3 text-xs text-caption-foreground tabular-nums lg:right-0">
+                                {ticks.map(({ at, label }) => (
+                                    <span key={label} className="absolute inset-y-0 border-l border-border-faint pt-2.5 pl-1.5" style={{ left: `${at}%` }}>
+                                        {label}
                                     </span>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <Empty icon={CheckCircle2} title={there.length ? `Semua ${noun} sudah sampai target` : 'Belum ada yang bisa dinilai'}>
-                            {there.length ? 'Geser targetnya untuk melihat siapa yang paling dulu miss.' : 'Angkanya muncul setelah ada data untuk KPI ini.'}
-                        </Empty>
-                    )}
+                                ))}
+                            </div>
+                        )}
+                        {overspend && behind.length > 0 && <p className="absolute top-2.5 left-4 text-xs text-caption-foreground">Over budget, makin ke kiri makin besar</p>}
+                        {behind.length ? (
+                            <ul className="relative flex flex-col gap-2 fit:grow fit:gap-1">
+                                {behind.map((r) => (
+                                    <li key={r.key} className="relative flex h-10 items-center fit:h-auto fit:max-h-16 fit:min-h-9 fit:grow">
+                                        <span aria-hidden className="absolute inset-y-0.5 left-0 rounded-full lane-trail transition-[width] duration-700 ease-in-out" style={{ width: grown ? `${place(r)}%` : 0 }} />
+                                        <span className="relative flex max-w-full min-w-max justify-end transition-[width] duration-700 ease-in-out" style={{ width: grown ? `${place(r)}%` : 0 }}>
+                                            <Runner row={r} lens={lens} onOpen={onOpen} />
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <Empty icon={CheckCircle2} title={`Semua ${noun} sudah sampai target`}>
+                                Geser targetnya untuk melihat siapa yang paling dulu miss.
+                            </Empty>
+                        )}
+                    </div>
+                    <div className="relative border-t-2 border-foreground p-3 pt-9 lg:w-2/5 lg:border-t-0 lg:border-l-2 lg:pl-5">
+                        <span className="absolute top-0 left-3 -translate-y-1/2 rounded-md bg-inverse px-2.5 py-1 text-xs font-bold whitespace-nowrap text-inverse-foreground tabular-nums lg:left-0 lg:-translate-x-1/2">
+                            {overspend ? 'Batas budget' : goal(lens, targets, trying)}
+                        </span>
+                        {there.length ? (
+                            <ul className="flex flex-wrap content-start gap-1.5">
+                                {there.map((r) => (
+                                    <li key={r.key} className="max-w-full">
+                                        <Runner row={r} lens={lens} onOpen={onOpen} />
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <>
+                                <p className="text-sm text-caption-foreground">Belum ada {noun} yang sampai di sini.</p>
+                                {!overspend && behind.length > 0 && (
+                                    <div className="mt-5 max-w-sm text-xs">
+                                        <h3 className="text-caption-foreground">Paling dekat ke target</h3>
+                                        <ul className="mt-1">
+                                            {[...behind]
+                                                .sort((a, b) => place(b) - place(a))
+                                                .slice(0, 5)
+                                                .map((r) => {
+                                                    const gap = thousands(Math.round(Math.abs(target - r.scores[lens].value!) * 10) / 10);
+                                                    return (
+                                                        <li key={r.key} className="flex justify-between gap-3 border-t border-border-faint py-2 first:border-t-0 fit:py-1.5">
+                                                            <span className="min-w-0 truncate font-semibold">{r.name}</span>
+                                                            <span className="shrink-0 text-caption-foreground tabular-nums">{days ? `lebih ${gap} hari` : `kurang ${gap} poin`}</span>
+                                                        </li>
+                                                    );
+                                                })}
+                                        </ul>
+                                    </div>
+                                )}
+                            </>
+                        )}
+                        {unknown > 0 && (
+                            <p className="mt-3 text-xs text-caption-foreground">
+                                {unknown} {noun} belum punya data untuk KPI ini.
+                            </p>
+                        )}
+                    </div>
                 </div>
-                <div className="relative border-t-2 border-foreground p-3 pt-9 lg:w-2/5 lg:border-t-0 lg:border-l-2 lg:pl-5">
-                    <span className="absolute top-0 left-3 -translate-y-1/2 rounded-md bg-inverse px-2.5 py-1 text-xs font-bold whitespace-nowrap text-inverse-foreground tabular-nums lg:left-0 lg:-translate-x-1/2">
-                        {overspend ? 'Batas budget' : goal(lens, targets, trying)}
-                    </span>
-                    {there.length ? (
-                        <ul className="flex flex-wrap content-start gap-1.5">
-                            {there.map((r) => (
-                                <li key={r.key} className="max-w-full">
-                                    <Runner row={r} lens={lens} onOpen={onOpen} />
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <>
-                            <p className="text-sm text-caption-foreground">Belum ada {noun} yang sampai di sini.</p>
-                            {!overspend && behind.length > 0 && (
-                                <div className="mt-5 max-w-sm text-xs">
-                                    <h3 className="text-caption-foreground">Paling dekat ke target</h3>
-                                    <ul className="mt-1">
-                                        {[...behind]
-                                            .sort((a, b) => place(b) - place(a))
-                                            .slice(0, 5)
-                                            .map((r) => {
-                                                const gap = thousands(Math.round(Math.abs(target - r.scores[lens].value!) * 10) / 10);
-                                                return (
-                                                    <li key={r.key} className="flex justify-between gap-3 border-t border-border-faint py-2 first:border-t-0 fit:py-1.5">
-                                                        <span className="min-w-0 truncate font-semibold">{r.name}</span>
-                                                        <span className="shrink-0 text-caption-foreground tabular-nums">{days ? `lebih ${gap} hari` : `kurang ${gap} poin`}</span>
-                                                    </li>
-                                                );
-                                            })}
-                                    </ul>
-                                </div>
-                            )}
-                        </>
-                    )}
-                    {unknown > 0 && (
-                        <p className="mt-3 text-xs text-caption-foreground">
-                            {unknown} {noun} belum punya data untuk KPI ini.
-                        </p>
-                    )}
-                </div>
-            </div>
+            )}
         </Card>
     );
 }

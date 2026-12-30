@@ -86,9 +86,10 @@ export function TaskTable({ tasks }: { tasks: Task[] }) {
             </div>
             {shown.length ? (
                 <div className="relative overflow-x-auto">
-                    <table className="w-full min-w-[60rem] text-left">
-                        <thead>
-                            <tr className="border-t border-border-faint text-xs text-caption-foreground">
+                    {/* Di ponsel tiap task jadi satu blok: judul, lalu PIC, deadline, jam, dan status, tanpa geser ke samping. */}
+                    <table className="w-full text-left max-sm:block sm:min-w-[60rem]">
+                        <thead className="max-sm:block">
+                            <tr className="border-t border-border-faint text-xs text-caption-foreground max-sm:flex max-sm:flex-wrap max-sm:px-3">
                                 {(Object.keys(SORTS) as SortBy[]).map((by) => {
                                     const on = sort.by === by;
                                     const Icon = sort.up ? ArrowUp : ArrowDown;
@@ -106,17 +107,17 @@ export function TaskTable({ tasks }: { tasks: Task[] }) {
                         {names.map((name) => {
                             const list = shown.filter((t) => of(t) === name);
                             return (
-                                <tbody key={name}>
+                                <tbody key={name} className="max-sm:block">
                                     {name && (
-                                        <tr>
-                                            <th colSpan={6} scope="rowgroup" className="border-t border-border-faint bg-secondary px-5 py-2 text-xs font-semibold text-secondary-foreground sm:px-6">
+                                        <tr className="max-sm:block">
+                                            <th colSpan={6} scope="rowgroup" className="border-t border-border-faint bg-secondary px-5 py-2 text-xs font-semibold text-secondary-foreground max-sm:block sm:px-6">
                                                 {name} <span className="font-medium tabular-nums">{list.length}</span>
                                             </th>
                                         </tr>
                                     )}
                                     {list.map((t) => (
-                                        <tr key={t.id} className="border-t border-border-faint *:px-2 *:py-2.5 *:first:pl-5 *:last:pr-5 hover:bg-secondary sm:*:first:pl-6">
-                                            <td className="max-w-80">
+                                        <tr key={t.id} className="border-t border-border-faint hover:bg-secondary max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-2 max-sm:px-5 max-sm:py-3 sm:*:px-2 sm:*:py-2.5 sm:*:first:pl-6 sm:*:last:pr-5">
+                                            <td className="max-w-80 max-sm:basis-full">
                                                 <TaskLink task={t} />
                                                 {group !== 'proyek' && (
                                                     <Link href={`/proyek/${t.projectId}`} className="block w-fit text-xs text-primary-text underline-offset-4 hover:underline">
@@ -131,7 +132,7 @@ export function TaskTable({ tasks }: { tasks: Task[] }) {
                                                     <Avatar name={t.assignee} /> {t.assignee}
                                                 </span>
                                             </td>
-                                            <td className="w-32">
+                                            <td className="w-32 max-sm:hidden">
                                                 <span aria-hidden title={`${shortDate(t.start)} – ${shortDate(t.due)}`} className="relative block h-2 w-28 rounded-full bg-track">
                                                     <span className={clsx('absolute inset-y-0 min-w-1 rounded-full', stepStates[t.state].bar)} style={{ left: `${at(dayNumber(t.start))}%`, right: `${100 - at(dayNumber(t.due) + 1)}%` }} />
                                                     <span className="absolute -inset-y-1 w-px bg-accent" style={{ left: `${at(dayNumber(today))}%` }} />
@@ -142,8 +143,11 @@ export function TaskTable({ tasks }: { tasks: Task[] }) {
                                                 {shortDate(t.due)}
                                                 {isLate(t, today) && <span className="sr-only">, overdue</span>}
                                             </td>
-                                            <td className="tabular-nums">{t.hours ?? '–'}</td>
-                                            <td>
+                                            <td className="tabular-nums max-sm:text-caption-foreground">
+                                                {t.hours ?? '–'}
+                                                <span className="sm:hidden"> jam</span>
+                                            </td>
+                                            <td className="max-sm:basis-full">
                                                 <TaskStatusControl task={t} quick />
                                             </td>
                                         </tr>

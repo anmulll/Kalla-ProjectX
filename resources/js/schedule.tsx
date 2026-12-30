@@ -143,7 +143,7 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
             {rows.length ? (
                 <div {...axis.area} tabIndex={0} role="region" aria-label={`${title}, bisa di-drag`} className={clsx('max-h-[70dvh] cursor-grab overflow-auto overscroll-x-contain select-none active:cursor-grabbing', className && 'fit:max-h-none fit:min-h-0 fit:grow fit:basis-0')}>
                     {/* Di ponsel kolom namanya lebih sempit supaya batangnya kelihatan. */}
-                    <div className="[--floor:43rem] [--label:8rem] md:[--floor:0rem] md:[--label:13rem]" style={{ width: axis.width }}>
+                    <div className="[--floor:28rem] [--label:8rem] md:[--floor:0rem] md:[--label:13rem]" style={{ width: axis.width }}>
                         <div className={clsx(row, 'sticky top-0 z-20 border-b bg-card')} aria-hidden>
                             <span className={clsx(label, 'text-xs text-caption-foreground')}>Project</span>
                             <div ref={axis.track} className="relative h-12 text-xs text-caption-foreground tabular-nums">
@@ -163,7 +163,7 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
                                                 <Link href={`/proyek/${p.id}`} className={clsx(label, 'rounded-md py-1 hover:text-primary-text')}>
                                                     <Dot color={p.color} />
                                                     <span className="min-w-0">
-                                                        <span className="block truncate text-sm font-semibold">{p.name}</span>
+                                                        <span className="text-sm font-semibold max-md:line-clamp-2 md:block md:truncate">{p.name}</span>
                                                         <span className="block truncate text-xs text-caption-foreground">{p.unit}</span>
                                                     </span>
                                                 </Link>
@@ -196,7 +196,7 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
                                                         )}
                                                         <div className={row}>
                                                             <Link href={taskUrl(t)} tabIndex={-1} draggable={false} onClick={(e) => openTask(e, taskUrl(t))} className={clsx(label, 'py-1 pl-4.5 text-xs text-secondary-foreground hover:text-primary-text')}>
-                                                                <span className="truncate">{t.title}</span>
+                                                                <span className="max-md:line-clamp-2 md:truncate">{t.title}</span>
                                                             </Link>
                                                             {/* isolate: batang yang disorot atau digeser tetap lewat di bawah kolom nama dan baris tanggal. */}
                                                             <div data-track className="@container relative isolate h-11">

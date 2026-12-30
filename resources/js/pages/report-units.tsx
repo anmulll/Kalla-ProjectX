@@ -50,6 +50,7 @@ export default function ReportUnits({ at, projects: all, waiting }: Props) {
                 {trouble.length ? (
                     <ReportTable
                         head={['Project', 'Health', 'Done', 'Terpakai', 'Deadline', 'Root cause']}
+                        wide={[5]}
                         right={[2, 3]}
                         rows={trouble.map((p) => ({
                             key: p.id,

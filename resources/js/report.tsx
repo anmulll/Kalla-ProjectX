@@ -75,13 +75,17 @@ export function Facts({ items }: { items: [string, ReactNode, ReactNode][] }) {
     );
 }
 
-/** right: kolom angka, rata kanan. */
-export function ReportTable({ head, rows, right = [], foot }: { head: string[]; rows: { key: string | number; cells: ReactNode[] }[]; right?: number[]; foot?: ReactNode[] }) {
-    const align = (i: number) => clsx('py-1.5 pr-3 align-top print:py-1 last:pr-0', right.includes(i) && 'text-right tabular-nums');
+/** right: kolom angka, rata kanan. wide: kolom berisi kalimat, selebar kartu di ponsel. */
+export function ReportTable({ head, rows, right = [], wide = [], foot }: { head: string[]; rows: { key: string | number; cells: ReactNode[] }[]; right?: number[]; wide?: number[]; foot?: ReactNode[] }) {
+    const align = (i: number) => clsx('py-1.5 pr-3 align-top print:py-1 last:pr-0', right.includes(i) && 'text-right tabular-nums max-sm:text-left');
+    // Di ponsel tiap baris ditumpuk tiga kolom dengan nama kolomnya, supaya tidak ada yang terpotong di kanan.
+    const stacked = 'max-sm:grid max-sm:grid-cols-3 max-sm:gap-x-3 max-sm:gap-y-1.5 max-sm:py-2.5';
+    const cell = (i: number) =>
+        clsx(align(i), 'max-sm:min-w-0 max-sm:p-0', i === 0 || wide.includes(i) ? 'max-sm:col-span-3' : '', i > 0 && 'max-sm:before:block max-sm:before:font-normal max-sm:before:text-caption-foreground max-sm:before:content-[attr(data-label)]');
     return (
-        <div className="overflow-x-auto print:overflow-visible">
-            <table className="w-full border-collapse text-left max-sm:min-w-lg">
-                <thead>
+        <div>
+            <table className="w-full border-collapse text-left max-sm:block">
+                <thead className="max-sm:sr-only">
                     <tr className="border-b border-border-strong text-caption-foreground">
                         {head.map((h, i) => (
                             <th key={h} scope="col" className={clsx(align(i), 'font-medium')}>
@@ -90,11 +94,11 @@ export function ReportTable({ head, rows, right = [], foot }: { head: string[]; 
                         ))}
                     </tr>
                 </thead>
-                <tbody>
+                <tbody className="max-sm:block">
                     {rows.map((r) => (
-                        <tr key={r.key} className="break-inside-avoid border-b border-border-faint">
+                        <tr key={r.key} className={clsx('break-inside-avoid border-b border-border-faint', stacked)}>
                             {r.cells.map((c, i) => (
-                                <td key={i} className={align(i)}>
+                                <td key={i} data-label={head[i]} className={cell(i)}>
                                     {c}
                                 </td>
                             ))}
@@ -102,10 +106,10 @@ export function ReportTable({ head, rows, right = [], foot }: { head: string[]; 
                     ))}
                 </tbody>
                 {foot && (
-                    <tfoot className="table-row-group font-semibold">
-                        <tr className="break-inside-avoid">
+                    <tfoot className="table-row-group font-semibold max-sm:block">
+                        <tr className={clsx('break-inside-avoid', stacked)}>
                             {foot.map((c, i) => (
-                                <td key={i} className={align(i)}>
+                                <td key={i} data-label={head[i]} className={cell(i)}>
                                     {c}
                                 </td>
                             ))}
@@ -121,6 +125,7 @@ export function WaitingTable({ waiting, named }: { waiting: Waiting[]; named?: b
     return (
         <ReportTable
             head={[...(named ? ['Project'] : []), 'Request', 'Detail', 'Pending sejak']}
+            wide={[named ? 2 : 1]}
             rows={waiting.map((w) => ({ key: w.id, cells: [...(named ? [<span className="font-medium">{w.project}</span>] : []), w.title, w.change.replaceAll('Rp ', 'Rp\u00a0'), <span className="whitespace-nowrap">{date(w.since)}</span>] }))}
         />
     );

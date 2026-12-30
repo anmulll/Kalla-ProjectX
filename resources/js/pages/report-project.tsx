@@ -77,6 +77,7 @@ export default function ReportProject({ at, project, tasks, risks, waiting, meet
                         <>
                             <ReportTable
                                 head={['Task', 'PIC', 'Deadline', 'Status', 'Issue']}
+                                wide={[4]}
                                 rows={trouble.slice(0, SHOWN).map((t) => ({
                                     key: t.id,
                                     cells: [
@@ -103,6 +104,7 @@ export default function ReportProject({ at, project, tasks, risks, waiting, meet
                 <ReportSection title="Risk">
                     <ReportTable
                         head={['Risk', 'Level', 'Mitigation']}
+                        wide={[2]}
                         rows={risks.slice(0, RISKS).map((r) => ({
                             key: r.id,
                             cells: [
@@ -139,6 +141,7 @@ export default function ReportProject({ at, project, tasks, risks, waiting, meet
                 <ReportSection title="Aktivitas terakhir">
                     <ReportTable
                         head={['Waktu', 'Aktivitas']}
+                        wide={[1]}
                         rows={logs.map((l) => ({
                             key: l.id,
                             cells: [
