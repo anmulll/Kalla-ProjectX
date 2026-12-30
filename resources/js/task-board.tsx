@@ -30,6 +30,9 @@ export function TaskBoard({ tasks, done }: { tasks: Task[]; done: (Task & { at: 
     const [over, setOver] = useState<TaskStatus | null>(null);
     const [move, setMove] = useState<{ task: Task; to: TaskStatus; key: number } | null>(null);
 
+    // Nilainya diterima sudah dibaca: morph menunda pembaruan, dan saat itu React sudah mengembalikan dropdown ke nilai lama.
+    const pick = (set: (id: number) => void, value: string) => morph(() => set(Number(value)));
+
     const all: BoardTask[] = [...tasks, ...done];
     const projects = byName(all.map((t) => [t.projectId, t.project]));
     const people = byName([[user!.id, user!.name], ...all.map((t): [number, string] => [t.assigneeId, t.assignee])]);
@@ -41,7 +44,7 @@ export function TaskBoard({ tasks, done }: { tasks: Task[]; done: (Task & { at: 
     return (
         <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
-                <select aria-label="Filter project" className="control w-full! sm:w-64!" value={project} onChange={(e) => morph(() => setProject(Number(e.target.value)))}>
+                <select aria-label="Filter project" className="control w-full! sm:w-64!" value={project} onChange={(e) => pick(setProject, e.target.value)}>
                     <option value={0}>Semua project</option>
                     {projects.map(([id, name]) => (
                         <option key={id} value={id}>
@@ -49,7 +52,7 @@ export function TaskBoard({ tasks, done }: { tasks: Task[]; done: (Task & { at: 
                         </option>
                     ))}
                 </select>
-                <select aria-label="Filter orang" className="control w-full! sm:w-56!" value={person} onChange={(e) => morph(() => setPerson(Number(e.target.value)))}>
+                <select aria-label="Filter orang" className="control w-full! sm:w-56!" value={person} onChange={(e) => pick(setPerson, e.target.value)}>
                     <option value={0}>Semua orang</option>
                     {people.map(([id, name]) => (
                         <option key={id} value={id}>

@@ -100,6 +100,7 @@ export const BarValue = ({ children }: { children: ReactNode }) => (
 
 /** Yang berubah berpindah ke tempat barunya, bukan hilang lalu muncul. Browser yang belum mendukung langsung menampilkan hasilnya. */
 export function morph(change: () => void) {
+    // change() berjalan belakangan: baca nilai dari event sebelum memanggil morph.
     if (!('startViewTransition' in document) || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
     document.startViewTransition(() => flushSync(change));
 }
