@@ -332,7 +332,7 @@ function Breakdown({ projects, filter, by, className }: { projects: Project[]; f
 function Legend({ fill, children }: { fill: string; children: ReactNode }) {
     return (
         <span className="flex items-center gap-1.5">
-            <span aria-hidden className={clsx('size-2.5 rounded-xs', fill)} />
+            <span aria-hidden className={clsx('size-1.5 rounded-full', fill)} />
             {children}
         </span>
     );
@@ -371,7 +371,7 @@ type Due = 'selesai' | 'lewat' | 'akan' | 'terhambat';
 const DUE: Record<Due, { label: string; fill: string; bar: string; icon: LucideIcon; tone: string }> = {
     selesai: { label: 'Done', fill: 'bg-primary', bar: 'border bar-active shadow-none!', icon: CheckCircle2, tone: 'text-primary-icon' },
     lewat: { label: 'Overdue', fill: 'bg-destructive', bar: 'bar-danger', icon: Clock, tone: 'text-destructive-text' },
-    akan: { label: 'Upcoming', fill: 'bar-pattern', bar: 'bar-pattern', icon: Circle, tone: 'text-caption-foreground' },
+    akan: { label: 'Upcoming', fill: 'bar-pattern size-2!', bar: 'bar-pattern', icon: Circle, tone: 'text-caption-foreground' },
     terhambat: { label: 'Blocked', fill: 'bg-accent', bar: 'bar-gold shadow-none!', icon: TriangleAlert, tone: 'text-accent-text' },
 };
 const LIST_ORDER: Due[] = ['terhambat', 'lewat', 'akan', 'selesai'];

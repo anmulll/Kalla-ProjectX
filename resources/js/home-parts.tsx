@@ -144,7 +144,7 @@ function Columns({ items, label, className }: { items: { key: string; top: strin
                         {i.value > 0 && <span className="fade-in text-xs font-semibold" style={{ animationDelay: `${500 + n * 60}ms` }}>{i.value}</span>}
                         <span
                             aria-hidden
-                            className={clsx('w-4/5 max-w-8 shrink-0 rounded-t-md rise-in', !i.value ? 'bg-track' : i.late ? 'bar-danger' : 'bar-active')}
+                            className={clsx('w-4/5 max-w-[34px] shrink-0 rounded-t-lg rise-in', !i.value ? 'bg-track' : ['border border-b-0', i.late ? 'bar-danger' : 'bar-active'])}
                             style={{ height: i.value ? `${(i.value / max) * 65}%` : 4, minHeight: 4, animationDelay: `${n * 60}ms`, animationFillMode: 'backwards' }}
                         />
                     </span>
@@ -211,9 +211,9 @@ export function TeamLoad({ people }: { people: Omit<Load, 'tasks'>[] }) {
     const sorted = [...people].sort((a, b) => week([b]).booked / b.weekly - week([a]).booked / a.weekly || a.name.localeCompare(b.name));
     const share = people.map((p) => week([p]).booked / p.weekly);
     const loads = [
-        { name: 'di bawah 50%', count: share.filter((v) => v < 0.5).length, dot: 'bg-primary', bar: 'bar-active' },
-        { name: '50–100%', count: share.filter((v) => v >= 0.5 && v <= 1).length, dot: 'bg-accent', bar: 'bar-gold' },
-        { name: 'over capacity', count: share.filter((v) => v > 1).length, dot: 'bg-destructive', bar: 'bar-danger' },
+        { name: 'di bawah 50%', count: share.filter((v) => v < 0.5).length, dot: 'bg-primary', bar: 'glow-brand' },
+        { name: '50–100%', count: share.filter((v) => v >= 0.5 && v <= 1).length, dot: 'bg-accent', bar: 'glow-gold' },
+        { name: 'over capacity', count: share.filter((v) => v > 1).length, dot: 'bg-destructive', bar: 'glow-danger' },
     ].filter((l) => l.count);
     return (
         <Block title="Workload tim, lima hari kerja" footer={{ href: '/tim', text: people.length > 5 ? `Lihat semua ${people.length} orang` : 'Buka halaman tim' }}>
@@ -227,9 +227,9 @@ export function TeamLoad({ people }: { people: Omit<Load, 'tasks'>[] }) {
                             </span>
                         ))}
                     </p>
-                    <div aria-hidden className="mb-2 flex h-2.5 shrink-0 grow-in gap-0.5 overflow-hidden rounded-full">
-                        {loads.map((l) => (
-                            <span key={l.name} className={l.bar} style={{ flexGrow: l.count }} />
+                    <div aria-hidden className="mb-2 flex h-1.5 shrink-0 grow-in gap-0.5">
+                        {loads.filter((l) => l.count).map((l) => (
+                            <span key={l.name} className={clsx('first:rounded-l-full last:rounded-r-full', l.bar)} style={{ flexGrow: l.count }} />
                         ))}
                     </div>
                 </>
@@ -421,7 +421,7 @@ export function WaitingList({ waiting, decides, className }: { waiting: Waiting[
                                 <span className="w-1/3 shrink-0">
                                     <span className="block text-right text-xs font-semibold tabular-nums">{age(w.days)}</span>
                                     <span aria-hidden className="mt-1 block h-1.5 rounded-full bg-track">
-                                        <span className="block h-full grow-in rounded-full bar-gold" style={{ width: `${(w.days / longest) * 100}%`, ...later(i), animationFillMode: 'backwards' }} />
+                                        <span className="block h-full grow-in rounded-full glow-gold" style={{ width: `${(w.days / longest) * 100}%`, ...later(i), animationFillMode: 'backwards' }} />
                                     </span>
                                 </span>
                             </li>

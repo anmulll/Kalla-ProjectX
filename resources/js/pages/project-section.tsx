@@ -105,7 +105,7 @@ export default function ProjectSection({
                     <TimelineCard project={project} tasks={tasks} delays={forecast.tasks} today={today} weekStart={weekStart} action={addTask} empty={noTasks} />
                     {curve.length > 0 && (
                         <Card title="S-Curve" note={project.status === 'berjalan' && curveNote(curve)}>
-                            <Curve points={curve} today={today} table />
+                            <Curve points={curve} today={today} table area />
                         </Card>
                     )}
                 </div>
@@ -341,7 +341,7 @@ function MemberRow({ member: m, project, tasks, today, canManage, onEdit }: { me
             </div>
             {tasks.length > 0 && (
                 <div className="col-span-2 self-center md:col-span-1 md:col-start-2 xl:col-start-3 xl:row-start-1">
-                    <StepBar steps={tasks} label={`Task done ${m.name}`} className="h-2!" />
+                    <StepBar steps={tasks} label={`Task done ${m.name}`} />
                     <StepLegend steps={tasks} className="mt-2" />
                 </div>
             )}

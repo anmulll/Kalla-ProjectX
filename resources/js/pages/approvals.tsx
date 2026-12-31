@@ -143,7 +143,7 @@ function Scale({ label, value, from = 0, to, extra, tone = 'info' }: { label: st
                 <span className="min-w-0 truncate text-secondary-foreground">{label}</span>
                 <span className="shrink-0 text-caption-foreground tabular-nums">{value}</span>
             </p>
-            <span aria-hidden className="relative mt-1.5 block h-2 rounded-full bg-track">
+            <span aria-hidden className="relative mt-1.5 block h-1.5 rounded-full bg-track">
                 <span className={clsx('absolute inset-y-0 grow-in rounded-full', fill)} style={{ left: `${from}%`, width: `${Math.max(1, to - from)}%` }} />
                 {extra !== undefined && extra > to && <span className="absolute inset-y-0 grow-in rounded-r-full glow-gold" style={{ left: `${to}%`, width: `${extra - to}%` }} />}
             </span>

@@ -5,6 +5,21 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Merah menyala, saturasi 85%: 100% terlalu merah, 70% terlalu pudar. Sengaja menimpa token KALLA; belum disamakan di FigCraft. */
+:root {
+    --error-300: #f6939a;
+    --error-400: #ef3e51;
+    --error-500: #ed263d;
+    --error-600: #cf112b;
+    --error-700: #a30d22;
+    --color-destructive-soft: rgba(237, 38, 61, 0.17);
+    --shadow-glow-danger-bar: 0px 0px 24px 0px #ed263d73;
+}
+
+:root:not(.dark) {
+    --color-destructive-soft: rgba(207, 17, 43, 0.11);
+}
+
 /* Halaman dua layar (kelas `board`, isinya dua `Screen`): di layar yang cukup besar tiap bagian setinggi layar dan sekali gulir langsung pas ke bagian berikutnya. */
 @custom-variant fit {
     @media (width >= 80rem) and (height >= 40rem) {
@@ -137,7 +152,8 @@
 /* Accent yang diwarnai merah. */
 @utility bar-danger {
     border-color: transparent;
-    background-image: linear-gradient(color-mix(in srgb, var(--color-destructive) 70%, white), var(--color-destructive) 55%, color-mix(in srgb, var(--color-destructive) 12%, transparent));
+    background-image: linear-gradient(var(--error-500), var(--color-destructive) 55%, color-mix(in srgb, var(--color-destructive) 12%, transparent));
+    box-shadow: var(--shadow-glow-danger-bar);
 }
 
 /* Chart Bar "Pattern" dari KALLA: tepi putus untuk yang belum terjadi. */
@@ -170,7 +186,7 @@
 }
 @utility glow-danger {
     --core: var(--color-destructive);
-    --tip: color-mix(in srgb, var(--color-destructive) 65%, white);
+    --tip: var(--error-400);
     @apply glow-fill;
 }
 

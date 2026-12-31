@@ -41,7 +41,7 @@ export function WeekCard({ people, days, title = 'Lima hari kerja ke depan', cla
                 <ul className="flex h-full items-end">
                     {shown.map(({ day, value }, i) => (
                         <li key={day} className="group/tip relative flex h-full flex-1 items-end justify-center">
-                            <span aria-hidden className={clsx('block w-full max-w-[34px] rise-in rounded-t-lg', value ? ['border border-b-0', value > limit ? 'bar-danger' : i === 0 ? 'bar-active' : 'bar-idle group-hover/tip:bar-active'] : 'bg-track')} style={{ height: value ? `${Math.max(4, (value / max) * 100)}%` : '3px' }} />
+                            <span aria-hidden className={clsx('block w-full max-w-[34px] rise-in rounded-t-lg', value ? ['border border-b-0', value > limit ? 'bar-danger' : 'bar-active'] : 'bg-track')} style={{ height: value ? `${Math.max(4, (value / max) * 100)}%` : '3px' }} />
                             <Tip title={longDate(day)} className="left-1/2">
                                 <span>
                                     {hours(value)} dari {hours(limit)}
@@ -57,10 +57,10 @@ export function WeekCard({ people, days, title = 'Lima hari kerja ke depan', cla
                 <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-foreground/50" style={{ bottom: `${(limit / max) * 100}%` }} />
             </div>
             <ul aria-hidden className="mt-1 flex text-center text-xs tabular-nums">
-                {shown.map(({ day, value }) => (
+                {shown.map(({ day, value }, i) => (
                     <li key={day} className="flex-1">
                         <span className={clsx('block font-medium', value > limit && 'text-destructive-text')}>{number.format(value)}</span>
-                        <span className="block text-caption-foreground">{dayName(day)}</span>
+                        <span className={clsx('block', i === 0 ? 'font-semibold text-accent-text' : 'text-caption-foreground')}>{dayName(day)}</span>
                     </li>
                 ))}
             </ul>

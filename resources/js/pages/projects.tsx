@@ -242,7 +242,7 @@ function ProjectCard({ project: p, today, brief }: { project: Listed; today: str
                         {date(p.start)} – {date(p.end)}
                     </p>
                 </div>
-                <StepBar steps={p.steps} plan={planOf(p)} label="Task done" className="h-2!" />
+                <StepBar steps={p.steps} plan={planOf(p)} label="Task done" />
                 <StepLegend steps={p.steps} className="mt-2.5" />
                 {!brief && p.bars.length > 0 && <MiniPlan project={p} today={today} />}
             </div>

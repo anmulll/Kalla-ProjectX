@@ -479,7 +479,7 @@ function Trend({ months, projects, target, note, month, onMonth }: TrendProps) {
                                 className="relative flex h-full items-end justify-center rounded-md"
                             >
                                 <span
-                                    className={clsx('relative w-3/5 max-w-[34px] rounded-t-lg border border-b-0 transition-[height] duration-700 ease-in-out', low ? (on ? 'bar-gold' : 'bar-gold-idle') : on ? 'bar-active' : 'bar-idle', m.value === null && 'hidden')}
+                                    className={clsx('relative w-3/5 max-w-[34px] rounded-t-lg border border-b-0 transition-[height] duration-700 ease-in-out', low ? (on ? 'bar-gold' : 'bar-gold-idle') : on ? 'bar-active' : 'bar-active opacity-45 shadow-none!', m.value === null && 'hidden')}
                                     style={{ height: grown ? `${m.value}%` : 0 }}
                                 >
                                     {on && <BarValue>{m.value}%</BarValue>}

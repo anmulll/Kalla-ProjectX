@@ -141,7 +141,7 @@ export default function ProjectPage({
                                     </SectionLink>
                                 }
                             >
-                                <Curve points={curve} today={today} />
+                                <Curve points={curve} today={today} area />
                             </Card>
                         )}
                         <CostCard project={project} budget={budget} alone={curve.length === 0} onAdd={canRun ? () => setModal('expense') : undefined} />
@@ -322,7 +322,7 @@ function ProgressCard({ project }: { project: Project }) {
     const running = project.status === 'berjalan';
     return (
         <Figure label="Task done" value={`${project.done} dari ${project.tasks}`}>
-            <StepBar steps={project.steps} plan={running ? plan : undefined} label="Task done" className="h-2.5!" />
+            <StepBar steps={project.steps} plan={running ? plan : undefined} label="Task done" />
             <p className="text-sm text-secondary-foreground tabular-nums">{!running ? `${project.progress}% dari semua task` : project.planned > project.done ? `Seharusnya sudah ${project.planned}` : 'Sesuai plan hari ini'}</p>
         </Figure>
     );
@@ -333,7 +333,7 @@ function BudgetCard({ project }: { project: Project }) {
     const left = project.budget - project.spent;
     return (
         <Figure label="Budget terpakai" value={`${value}%`}>
-            <Progress value={value} tone={project.overBudget ? 'danger' : 'success'} label="Budget terpakai" className="h-2.5!" />
+            <Progress value={value} tone={project.overBudget ? 'danger' : 'success'} label="Budget terpakai" />
             <p className={clsx('text-sm tabular-nums', left < 0 ? 'font-semibold text-destructive-text' : 'text-secondary-foreground')}>
                 {left < 0 ? `Over ${rupiahShort(-left)}` : `Sisa ${rupiahShort(left)}`} dari {rupiahShort(project.budget)}
             </p>
@@ -348,7 +348,7 @@ function ScheduleCard({ project, initialEnd, today }: { project: Project; initia
     const passed = Math.min(100, Math.max(0, Math.floor((daysBetween(project.start, today) / length) * 100)));
     return (
         <Figure label={!running ? 'Durasi project' : left < 0 ? 'Overdue' : 'Sisa waktu'} value={`${running ? Math.abs(left) : length} hari`}>
-            {running && <Progress value={passed} tone={left < 0 ? 'danger' : 'success'} label="Waktu terpakai" className="h-2.5!" />}
+            {running && <Progress value={passed} tone={left < 0 ? 'danger' : 'success'} label="Waktu terpakai" />}
             <p className="text-sm text-secondary-foreground tabular-nums">
                 {running ? `Deadline ${date(project.end)}` : `${date(project.start)} – ${date(project.end)}`}
                 {project.end > initialEnd && `, mundur ${daysBetween(initialEnd, project.end)} hari dari plan awal`}
@@ -474,7 +474,7 @@ function TeamCard({ project, tasks, today, hours }: { project: Project; tasks: T
                             </div>
                             {held.length > 0 && (
                                 <div className="w-32 shrink-0 text-right text-sm tabular-nums">
-                                    <StepBar steps={held} label={`Task done ${m.name}`} className="mb-2 h-2!" />
+                                    <StepBar steps={held} label={`Task done ${m.name}`} className="mb-2" />
                                     {late ? <span className="font-semibold text-destructive-text">{late} overdue</span> : <span className="text-caption-foreground">{`${held.filter((t) => t.status === 'selesai').length} dari ${held.length} done`}</span>}
                                 </div>
                             )}
