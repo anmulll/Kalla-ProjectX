@@ -54,7 +54,7 @@ class ReportController extends Controller
 
     private static function waiting(Builder $approvals): Collection
     {
-        return $approvals->where('status', ApprovalStatus::Menunggu)->with(['project.unit', 'requester'])->oldest()->get()->map(fn (Approval $a) => [
+        return $approvals->where('status', ApprovalStatus::Menunggu)->with(['project.unit', 'requester'])->oldest()->orderBy('id')->get()->map(fn (Approval $a) => [
             'id' => $a->id, 'project' => $a->project->name, 'unit' => $a->project->unit->name, 'sector' => $a->project->unit->sector, 'title' => ucfirst($a->type->label()), 'change' => $a->change() ?? 'Budget '.Present::rupiah($a->project->budget),
             'since' => $a->created_at->toDateString(),
         ]);

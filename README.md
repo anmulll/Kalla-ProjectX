@@ -56,8 +56,16 @@ npx tsc --noEmit
 
   Perintah yang sama dengan `--sandi` memulihkan pengelola yang lupa kata sandinya. Untuk yang lain, pakai tombol Kata sandi sementara di menu Akun.
 - Akun pertama itu berperan Kepala ICT. Tambahkan staf ICT sebagai Manajer Proyek dan Anggota, lalu minimal satu Pengguna untuk setiap unit yang perlu memantau proyeknya.
-- Di `config/projectx.php` ada `blocked_days` (tugas terhambat dikabarkan ke Kepala ICT), `budget_warning_percent` (peringatan anggaran), dan `news_days` (tugas berjalan tanpa kabar). Pengingat dibuat saat orangnya membuka aplikasi.
-- Belum ada: SSO, notifikasi lewat email (saat ini hanya di dalam aplikasi).
+- Di `config/projectx.php` ada `blocked_days` (tugas terhambat dikabarkan ke Kepala ICT), `budget_warning_percent` (peringatan anggaran), dan `news_days` (tugas berjalan tanpa kabar).
+- **Jalankan penjadwal.** Tanpa ini email notifikasi tidak pernah terkirim, dan pengingat hanya dibuat saat orangnya membuka aplikasi. Di Linux, tambahkan baris ini ke crontab (`crontab -e`) dengan folder proyek yang benar:
+
+  ```
+  * * * * * cd /path/ke/projectx && php artisan schedule:run >> /dev/null 2>&1
+  ```
+
+  Di Windows, buat tugas di Task Scheduler yang menjalankan `php artisan schedule:run` di folder proyek, diulang tiap 1 menit. Penjadwal menjalankan `pengingat:jalankan` tiap jam (07.00 sampai 18.00) dan `notifikasi:email` tiap 5 menit.
+- Untuk email, isi `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, dan `MAIL_FROM_ADDRESS` di `.env`. Bawaannya `log`, yang hanya menulis email ke berkas log. Isi juga `APP_URL` dengan alamat aplikasi, karena tautan di email memakainya.
+- Belum ada: SSO.
 - Bukti tugas dan dokumen proyek disimpan di `storage/app/private` (`bukti` dan `dokumen`). Sertakan folder ini dalam cadangan bersama database, dan atur `upload_max_filesize` minimal 25M serta `post_max_size` minimal 55M di `php.ini`.
 
 Dokumen lain: [PRD](docs/PRD.md).

@@ -114,6 +114,8 @@ class DemoData
             ['Uji coba', 'Uji coba rute Makassar–Parepare', 'wulan', 25, 45, 'belum'],
             ['Uji coba', 'Pelatihan petugas gudang', 'wulan', 46, 58, 'belum'],
             ['Peluncuran', 'Peluncuran ke semua armada', 'rahmat', 59, 70, 'belum'],
+            ['Pengembangan', 'Pelatihan teknisi pemasang GPS', 'irfan', -16, -2, 'selesai'],
+            ['Pengembangan', 'Koordinasi pemasangan dengan vendor GPS', 'rahmat', -3, 9, 'berjalan'],
         ]],
         'Aplikasi Booking Servis' => ['toyota', 'dedi', 'berjalan', -50, 60, 640, 280, 'Pelanggan memesan jadwal servis dari ponsel.', [
             ['Analisis', 'Riset alur bengkel', 'lina', -50, -40, 'selesai'],
@@ -138,6 +140,7 @@ class DemoData
             ['Pengembangan', 'Pengiriman saat tanpa sinyal', 'yoga', -6, 14, 'terhambat', 'Contoh laporan lama dari Bumi Karsa belum lengkap.'],
             ['Uji coba', 'Uji coba di satu proyek jalan', 'sinta', 15, 38, 'belum'],
             ['Peluncuran', 'Pelatihan mandor', 'dedi', 39, 62, 'belum'],
+            ['Pengembangan', 'Daftar proyek jalan dan mandornya', 'yoga', -12, -1, 'selesai'],
         ]],
         'Penjadwalan Kapal Terpadu' => ['lines', 'nadia', 'berjalan', -30, 60, 540, 150, 'Jadwal kapal, muatan, dan bongkar muat dalam satu tampilan.', [
             ['Analisis', 'Pemetaan alur bongkar muat', 'hendra', -30, -16, 'selesai'],
@@ -145,6 +148,7 @@ class DemoData
             ['Pengembangan', 'Laporan muatan harian', 'nadia', 10, 34, 'belum'],
             ['Uji coba', 'Uji coba satu rute', 'hendra', 35, 48, 'belum'],
             ['Peluncuran', 'Pemakaian di semua rute', 'nadia', 49, 60, 'belum'],
+            ['Analisis', 'Kumpulkan format data muatan', 'nadia', -6, 5, 'berjalan'],
         ]],
         'Pemantauan Debit Air Otomatis' => ['poso', 'fikri', 'berjalan', -45, 45, 1450, 720, 'Sensor debit di lima titik sungai yang terkirim ke ruang kendali.', [
             ['Persiapan', 'Penentuan titik sensor', 'farid', -45, -32, 'selesai'],
@@ -152,6 +156,7 @@ class DemoData
             ['Instalasi', 'Pemasangan lima sensor', 'farid', -11, 12, 'berjalan'],
             ['Instalasi', 'Sambungan ke ruang kendali', 'farid', 13, 30, 'belum'],
             ['Serah terima', 'Kalibrasi', 'fikri', 31, 45, 'belum'],
+            ['Instalasi', 'Izin lokasi dari dinas pengairan', 'fikri', -4, 6, 'berjalan'],
         ]],
         'Sistem Akademik Kampus' => ['institute', 'dian', 'berjalan', -33, 66, 720, 190, 'Rencana studi, nilai, dan kehadiran mahasiswa dalam satu sistem.', [
             ['Analisis', 'Wawancara dosen dan mahasiswa', 'rizky', -33, -20, 'selesai'],
@@ -159,6 +164,7 @@ class DemoData
             ['Pengembangan', 'Nilai dan kehadiran', 'rizky', 16, 42, 'belum'],
             ['Uji coba', 'Uji coba satu program studi', 'dian', 43, 56, 'belum'],
             ['Peluncuran', 'Peluncuran semester baru', 'dian', 57, 66, 'belum'],
+            ['Desain', 'Persetujuan format nilai dan transkrip', 'dian', -2, 7, 'berjalan'],
         ]],
         'Penerimaan Siswa Baru Daring' => ['athirah', 'dian', 'persiapan', 3, 95, 380, 0, 'Pendaftaran, berkas, dan pengumuman siswa baru tanpa datang ke sekolah.', [
             ['Analisis', 'Pemetaan alur pendaftaran', 'sinta', 3, 16, 'belum'],
@@ -172,6 +178,7 @@ class DemoData
             ['Pemasangan', 'Pemasangan di cabang Makassar', 'rendi', -17, -7, 'berjalan'],
             ['Pemasangan', 'Pemasangan di cabang luar kota', 'yoga', -4, 32, 'berjalan'],
             ['Serah terima', 'Uji beban dan serah terima', 'fikri', 33, 55, 'belum'],
+            ['Serah terima', 'Dokumentasi topologi jaringan cabang', 'rendi', -1, 12, 'berjalan'],
         ]],
         'Portal Layanan Karyawan' => [null, 'dian', 'berjalan', -40, 75, 680, 240, 'Satu pintu untuk cuti, klaim, dan permintaan bantuan ICT dari semua unit.', [
             ['Analisis', 'Pemetaan layanan SDM tiap unit', 'sinta', -40, -26, 'selesai'],
@@ -192,6 +199,25 @@ class DemoData
             ['Pengembangan', 'Pembuatan situs', 'bayu', -179, -95, 'selesai'],
             ['Uji coba', 'Pengisian data rumah', 'lina', -94, -60, 'selesai'],
             ['Peluncuran', 'Peluncuran dan pelatihan admin', 'nadia', -59, -30, 'selesai'],
+        ]],
+        'Presensi Karyawan Daring' => [null, 'dedi', 'selesai', -200, -98, 260, 247, 'Absensi karyawan kantor lewat ponsel, menggantikan rekap manual.', [
+            ['Analisis', 'Pemetaan aturan jam kerja', 'sinta', -200, -178, 'selesai'],
+            ['Pengembangan', 'Aplikasi presensi di ponsel', 'yoga', -177, -150, 'selesai'],
+            ['Uji coba', 'Uji coba di dua kantor', 'sinta', -149, -128, 'selesai'],
+            ['Peluncuran', 'Peluncuran ke semua kantor', 'dedi', -127, -98, 'selesai'],
+        ]],
+        'Migrasi Server Akuntansi' => ['properti', 'fikri', 'selesai', -190, -75, 480, 462, 'Pembukuan dipindahkan ke server baru dengan cadangan harian.', [
+            ['Persiapan', 'Pendataan data pembukuan', 'farid', -190, -168, 'selesai'],
+            ['Pengadaan', 'Pembelian server baru', 'fikri', -167, -143, 'selesai'],
+            ['Penerapan', 'Pemindahan data pembukuan', 'farid', -142, -105, 'selesai'],
+            ['Serah terima', 'Pendampingan tutup buku', 'fikri', -104, -75, 'selesai'],
+        ]],
+        'Katalog Suku Cadang Daring' => ['otoxpert', 'nadia', 'selesai', -170, -46, 390, 371, 'Stok dan harga suku cadang bisa dicari dari bengkel mana pun.', [
+            ['Analisis', 'Pendataan suku cadang', 'hendra', -170, -153, 'selesai'],
+            ['Desain', 'Desain halaman katalog', 'lina', -152, -126, 'selesai'],
+            ['Pengembangan', 'Pencarian dan stok suku cadang', 'bayu', -125, -90, 'selesai'],
+            ['Uji coba', 'Uji coba di dua bengkel', 'hendra', -89, -66, 'selesai'],
+            ['Peluncuran', 'Pelatihan petugas bengkel', 'nadia', -65, -46, 'selesai'],
         ]],
         'Kartu Akses Gedung' => ['properti', 'fikri', 'ditunda', -45, 100, 540, 110, 'Satu kartu untuk pintu, lift, dan parkir gedung kantor.', [
             ['Persiapan', 'Pendataan pintu dan pemegang kartu', 'rendi', -45, -25, 'selesai'],
@@ -219,10 +245,31 @@ class DemoData
         'Penguatan Keamanan Email' => ['sinta' => 'Administrasi akun', 'yoga' => 'Teknisi keamanan'],
         'Situs Penjualan Bukit Baruga' => ['lina' => 'Desainer situs', 'bayu' => 'Pengembang'],
         'Kartu Akses Gedung' => ['rendi' => 'Teknisi perangkat'],
+        'Presensi Karyawan Daring' => ['sinta' => 'Analis kebutuhan', 'yoga' => 'Pengembang'],
+        'Migrasi Server Akuntansi' => ['farid' => 'Teknisi server'],
+        'Katalog Suku Cadang Daring' => ['hendra' => 'Analis dan penguji', 'lina' => 'Desainer situs', 'bayu' => 'Pengembang'],
     ];
 
     /** Tugas yang didahulukan. */
     private const URGENT = ['Pemasangan GPS di 20 truk', 'Surat jalan dan pengiriman', 'Pemasangan lima sensor', 'Pemesanan dari ponsel', 'Sambungan ke data stok'];
+
+    /** Jam per hari kerja untuk tugas yang sedang dikerjakan, supaya heatmap memuat semua tingkat, dari longgar sampai over capacity. */
+    private const LOAD = [
+        'Surat jalan dan pengiriman' => 3, 'Pemasangan GPS di 20 truk' => 3, 'Peta posisi armada' => 2.5, 'Pengingat jadwal servis' => 2,
+        'Formulir harian di ponsel' => 2, 'Pengiriman saat tanpa sinyal' => 1.5, 'Pemasangan di cabang luar kota' => 2, 'Masuk dengan akun perusahaan' => 1.5,
+        'Papan jadwal kapal' => 7.5, 'Pemasangan lima sensor' => 6, 'Sambungan ke data stok' => 6, 'Pemesanan dari ponsel' => 3.5,
+        'Uji tampilan harga dan stok' => 1.5, 'Pengajuan cuti dan klaim' => 3, 'Pemetaan alur pendaftaran' => 2, 'Rencana studi daring' => 4,
+        'Jadwal dan kapasitas bengkel' => 4, 'Pemasangan perangkat di tiga gudang' => 4, 'Dokumentasi topologi jaringan cabang' => 3,
+        'Koordinasi pemasangan dengan vendor GPS' => 2, 'Izin lokasi dari dinas pengairan' => 2, 'Persetujuan format nilai dan transkrip' => 2.5,
+        'Kumpulkan format data muatan' => 3,
+    ];
+
+    /** Tugas selesai yang melewati tenggatnya sekian hari. Sisanya tepat waktu, jadi trend di Kinerja naik turun dengan wajar. */
+    private const LATE = [
+        'Pemetaan aturan jam kerja' => 6, 'Uji coba di dua kantor' => 5, 'Pemindahan data pembukuan' => 8, 'Pencarian dan stok suku cadang' => 6,
+        'Pengisian data rumah' => 4, 'Penerimaan dan stok barang' => 7, 'Desain layar pemesanan' => 3, 'Pembelian sensor' => 4,
+        'Pemasangan di enam ruang pamer' => 5,
+    ];
 
     private const STEPS = ['Siapkan bahan dan kebutuhannya', 'Kerjakan dan periksa sendiri', 'Uji bersama yang memakai', 'Tulis hasil dan unggah bukti'];
 
@@ -351,6 +398,15 @@ class DemoData
         $add('Kartu Akses Gedung', 'fikri', ApprovalType::Status, ApprovalStatus::Disetujui, 5, 'Gedung sedang direnovasi, jadi pembaca kartu belum bisa dipasang.',
             ['old_value' => 'berjalan', 'new_value' => 'ditunda'] + $decided(3));
 
+        foreach ([
+            ['Katalog Suku Cadang Daring', 'nadia', 176, 174], ['Sistem Pelacakan Armada', 'rahmat', 66, 65], ['Aplikasi Booking Servis', 'dedi', 55, 53],
+            ['Portal Layanan Karyawan', 'dian', 45, 44], ['Sistem Akademik Kampus', 'dian', 38, 37], ['Penjadwalan Kapal Terpadu', 'nadia', 35, 34],
+            ['Laporan Lapangan Digital', 'dedi', 32, 30],
+        ] as [$name, $by, $asked, $approved]) {
+            $add($name, $by, ApprovalType::ProyekBaru, ApprovalStatus::Disetujui, $asked, $projects[$name]->description,
+                ['new_value' => $projects[$name]->budget] + $decided($approved));
+        }
+
         // Menunggu keputusan Kepala ICT.
         $add('Pelacakan Produksi Beton', 'dedi', ApprovalType::ProyekBaru, ApprovalStatus::Menunggu, 4, 'Kalla Beton menjawab status pesanan lewat telepon karena datanya tersebar di beberapa buku.');
         $add($screen->name, 'nadia', ApprovalType::Anggaran, ApprovalStatus::Menunggu, 3, 'Harga layar naik dan ada tambahan satu ruang pamer. Angka ini memakai penawaran terendah dari tiga pemasok.',
@@ -363,18 +419,23 @@ class DemoData
 
     private static function conversation(array $projects, $people): void
     {
+        // [proyek, penulis, hari yang lalu, isi, jawaban manajer].
         $notes = [
-            ['Pembaruan Jaringan Kantor Cabang', 'syamsul', 'Kapan jaringan di kantor Kariango diganti?', 'Dijadwalkan pekan depan, di luar jam kerja.'],
-            ['Laporan Lapangan Digital', 'hasnah', 'Apakah mandor bisa mengirim foto dari lokasi?', 'Bisa. Foto ikut terkirim begitu ada sinyal.'],
-            ['Layar Informasi Ruang Pamer', 'anwar', 'Realisasi sudah di atas anggaran. Apa rencana penutupannya?'],
-            ['Aplikasi Booking Servis', 'fitriani', 'Layar pemesanannya mudah dipahami. Lanjutkan ke uji coba.'],
+            ['Situs Penjualan Bukit Baruga', 'mulyadi', 21, 'Pengunjung sudah bisa memesan kunjungan dari situs.', 'Terima kasih, kami pantau sebulan pertama.'],
+            ['Penerimaan Siswa Baru Daring', 'rosmini', 9, 'Panitia butuh formulir yang bisa diisi orang tua dari ponsel.', 'Sudah masuk rancangan formulir.'],
+            ['Pembaruan Jaringan Kantor Cabang', 'syamsul', 5, 'Kapan jaringan di kantor Kariango diganti?', 'Dijadwalkan pekan depan, di luar jam kerja.'],
+            ['Laporan Lapangan Digital', 'hasnah', 4, 'Apakah mandor bisa mengirim foto dari lokasi?', 'Bisa. Foto ikut terkirim begitu ada sinyal.'],
+            ['Layar Informasi Ruang Pamer', 'anwar', 3, 'Realisasi sudah di atas anggaran. Apa rencana penutupannya?'],
+            ['Aplikasi Booking Servis', 'fitriani', 2, 'Layar pemesanannya mudah dipahami. Lanjutkan ke uji coba.'],
+            ['Sistem Akademik Kampus', 'muhlis', 2, 'Apakah nilai semester lalu ikut dipindahkan?'],
+            ['Sistem Gudang Terpadu', 'syamsul', 1, 'Apakah petugas gudang Kariango sudah masuk jadwal pelatihan?'],
         ];
-        foreach ($notes as $i => $note) {
-            [$project, $author, $body] = $note;
-            $reply = $note[3] ?? null;
+        foreach ($notes as $note) {
+            [$project, $author, $daysAgo, $body] = $note;
+            $reply = $note[4] ?? null;
             $projects[$project]->feedback()->forceCreate([
-                'author_id' => $people[$author], 'body' => $body, 'created_at' => now()->subDays(5 - $i),
-                'reply' => $reply, 'handled_by' => $reply ? $projects[$project]->manager_id : null, 'handled_at' => $reply ? now()->subDays(4 - $i) : null,
+                'author_id' => $people[$author], 'body' => $body, 'created_at' => now()->subDays($daysAgo),
+                'reply' => $reply, 'handled_by' => $reply ? $projects[$project]->manager_id : null, 'handled_at' => $reply ? now()->subDays($daysAgo - 1) : null,
             ]);
         }
 
@@ -405,7 +466,8 @@ class DemoData
             ['Aplikasi Booking Servis', 'dedi', 'meeting', 'Tinjauan layar pemesanan', 0, '15:00', 60, 'Daring', ['lina', 'fitriani']],
         ];
         foreach ($events as [$project, $creator, $type, $title, $offset, $time, $minutes, $location, $attendees]) {
-            $start = $day($offset)->setTimeFromTimeString($time);
+            for ($start = $day($offset); ! Workload::isWorkday($start); $start->addDays($offset < 0 ? -1 : 1));
+            $start->setTimeFromTimeString($time);
             CalendarEvent::create([
                 'project_id' => $project ? $projects[$project]->id : null, 'created_by' => $people[$creator],
                 'type' => $type, 'title' => $title, 'location' => $location,
@@ -418,8 +480,11 @@ class DemoData
     private static function estimates(): void
     {
         foreach (Task::orderBy('id')->get() as $task) {
-            $days = max(1, (int) $task->start_date->diffInWeekdays($task->due_date->copy()->addDay()));
-            $task->update(['hours' => $days * [2, 3, 4][crc32($task->title) % 3]]);
+            $days = max(1, collect($task->start_date->toPeriod($task->due_date))->filter(Workload::isWorkday(...))->count());
+            $perDay = self::LOAD[$task->title] ?? [2, 3, 4][crc32($task->title) % 3];
+            // Yang sudah lewat tenggat tinggal sisanya, karena seluruh jamnya jatuh di hari ini.
+            $late = $task->status !== TaskStatus::Selesai && $task->due_date->lt(today());
+            $task->update(['hours' => $late ? 3 : (int) round($days * $perDay)]);
             $done = match ($task->status) {
                 TaskStatus::Selesai => count(self::STEPS),
                 TaskStatus::Belum => 0,
@@ -459,7 +524,7 @@ class DemoData
             }
             if ($task->status === TaskStatus::Selesai) {
                 // Ada yang selesai lebih cepat dan ada yang lebih lambat dari tenggatnya, seperti di lapangan.
-                $end = $task->due_date->copy()->addDays([0, 4, -3, 7, -1][$task->id % 5])->max($task->start_date->copy()->addDay())->min(now()->subDay())->setTime(15, 0);
+                $end = $task->due_date->copy()->addDays(self::LATE[$task->title] ?? -($task->id % 3))->max($task->start_date->copy()->addDay())->min(now()->subDay())->setTime(15, 0);
                 $name = "Laporan hasil $task->title.pdf";
                 $content = self::pdf(['Laporan hasil pekerjaan (data contoh)', '', "Proyek: {$task->project->name}", "Tugas: $task->title", "Tahap: $task->phase", "Penanggung jawab: {$task->assignee->name}", "Selesai: {$end->translatedFormat('j F Y')}"]);
                 $path = $task->fileFolder().'/laporan-hasil.pdf';
@@ -622,12 +687,44 @@ class DemoData
             $expense = $project->expenses()->latest('spent_on')->first();
             $project->log($project->manager, 'anggaran', 'mencatat expense', $expense->summary(), $expense->created_at);
         }
+        self::returned();
+        self::activity();
         $at = now()->subDay()->setTime(14, 0);
         foreach (CalendarEvent::with(['project', 'creator', 'attendees'])->whereBetween('starts_at', [now(), today()->addDays(4)])->get() as $event) {
             $event->notify($event->attendees->modelKeys(), $event->creator, "Undangan $event->type: $event->title", null, $at);
         }
         foreach (Task::open()->with('project.manager')->where('status', TaskStatus::Belum)->whereBetween('start_date', [today(), today()->addDays(5)])->get() as $task) {
             Notice::send([$task->assignee_id], $task->project->manager, 'tugas', "Task baru: $task->title", "{$task->project->name}, deadline {$task->due_date->translatedFormat('j M Y')}", $task->url(), $task->project, $at);
+        }
+    }
+
+    /** Satu hasil yang dikembalikan manajer untuk direvisi. */
+    private static function returned(): void
+    {
+        $task = Task::with('project.manager')->where('title', 'Peta posisi armada')->sole();
+        $reason = 'Posisi truk di jalur Parepare belum muncul. Tolong cek perangkatnya.';
+        $by = $task->project->manager;
+        $at = now()->subDay()->setTime(11, 0);
+        $task->update(['returned_reason' => $reason]);
+        TaskLog::forceCreate(['task_id' => $task->id, 'user_id' => $by->id, 'type' => 'kembali', 'status' => TaskStatus::Berjalan, 'body' => $reason, 'created_at' => $at, 'updated_at' => $at]);
+        $task->project->log($by, 'tugas', "meminta revisi task $task->title", $reason, $at);
+        Notice::send([$task->assignee_id], $by, 'tugas', "Task perlu revisi: $task->title", $reason, $task->url(), $task->project, $at);
+    }
+
+    /** Catatan kerja dalam seminggu terakhir, supaya grafik aktivitas tidak kosong. Urutannya: hari ini, kemarin, dan seterusnya. */
+    private static function activity(): void
+    {
+        $perDay = [3, 6, 4, 5, 2, 2, 3];
+        $notes = ['Bagian pertama sudah selesai dan dicoba sendiri.', 'Sudah dibahas dengan unit pengguna, ada dua perubahan kecil.', 'Berjalan sesuai rencana, dilanjutkan besok.', 'Menunggu satu data dari unit sebelum diteruskan.'];
+        $tasks = Task::where('status', TaskStatus::Berjalan)->where('start_date', '<=', today()->subDays(6))
+            ->whereHas('project', fn ($q) => $q->where('status', ProjectStatus::Berjalan))->orderBy('id')->get();
+        $n = 0;
+        foreach ($perDay as $ago => $count) {
+            for ($i = 0; $i < $count; $i++, $n++) {
+                $task = $tasks[$n % $tasks->count()];
+                $at = now()->subDays($ago)->setTime(9 + $i, 20)->min(now());
+                TaskLog::forceCreate(['task_id' => $task->id, 'user_id' => $task->assignee_id, 'type' => 'catatan', 'body' => $notes[$n % count($notes)], 'created_at' => $at, 'updated_at' => $at]);
+            }
         }
     }
 

@@ -10,10 +10,12 @@ use App\Models\Notice;
 use App\Models\Project;
 use App\Models\ProjectLog;
 use App\Models\Task;
+use App\Models\TaskLog;
 use App\Models\Unit;
 use App\Models\User;
 use App\Support\DemoData;
 use App\Support\Forecast;
+use App\Support\Workload;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\TestCase;
 
@@ -40,6 +42,44 @@ class DemoTest extends TestCase
             $this->assertEqualsCanonicalizing(['terlambat', 'berisiko', 'sesuai'], $projects->map->condition()->filter()->unique()->values()->all());
             $this->assertTrue($projects->contains(fn ($p) => $p->overBudget()));
             $this->assertSame(12, $projects->firstWhere('name', 'Sistem Gudang Terpadu')->daysLate());
+        }
+    }
+
+    public function test_sample_data_fills_every_chart(): void
+    {
+        foreach (['2026-12-31', '2027-03-17'] as $day) {
+            $this->travelTo("$day 16:00:00");
+            DemoData::reset();
+            $running = fn ($query) => $query->where('status', ProjectStatus::Berjalan);
+
+            // Heatmap Tim: setiap orang ICT punya jam dalam lima hari kerja, dan ada yang melewati kapasitas.
+            $people = User::whereNotIn('role', [Role::Pengguna, Role::KepalaIct])->get();
+            $hours = Workload::hours($people, Workload::days(5));
+            $this->assertCount($people->count(), $hours, "$day: orang tanpa jam");
+            $this->assertGreaterThan(8, collect($hours)->flatten()->max(), "$day: tidak ada yang over capacity");
+
+            // Trend Kinerja: lima bulan penuh terakhir punya tugas yang jatuh tempo.
+            foreach (range(1, 5) as $n) {
+                $month = today()->startOfMonth()->subMonths($n);
+                $this->assertGreaterThanOrEqual(3, Task::whereHas('project', fn ($q) => $q->whereIn('status', [ProjectStatus::Berjalan, ProjectStatus::Selesai]))
+                    ->whereBetween('planned_due_date', [$month, $month->copy()->endOfMonth()])->count(), "$day: bulan $month");
+            }
+
+            // Aktivitas Dashboard: tujuh hari terakhir tidak ada yang kosong.
+            foreach (range(0, 6) as $ago) {
+                $this->assertTrue(TaskLog::whereDate('created_at', today()->subDays($ago))->whereHas('task.project', $running)->exists(), "$day: $ago hari lalu");
+            }
+
+            // Grafik deadline Overview: setiap minggu dari tiga minggu lalu sampai enam minggu ke depan terisi.
+            foreach (range(-3, 6) as $n) {
+                $monday = today()->startOfWeek()->addWeeks($n);
+                $this->assertTrue(Task::whereHas('project', $running)->whereBetween('planned_due_date', [$monday, $monday->copy()->endOfWeek()])->exists(), "$day: minggu $n");
+            }
+
+            // Alur manajer: ada hasil yang dikembalikan dan ada yang menunggu diperiksa.
+            $this->assertTrue(Task::whereNotNull('returned_reason')->exists());
+            $this->assertTrue(Task::where('status', TaskStatus::Selesai)->whereNull('checked_at')->whereHas('project', $running)->exists());
+            $this->assertLessThanOrEqual(3, Approval::whereNotNull('decided_at')->get()->avg(fn (Approval $a) => $a->created_at->diffInDays($a->decided_at)));
         }
     }
 
@@ -74,7 +114,7 @@ class DemoTest extends TestCase
 
     public function test_sample_approvals_are_requested_before_they_are_decided(): void
     {
-        $this->assertSame(4, Approval::whereColumn('created_at', '<', 'decided_at')->count());
+        $this->assertSame(11, Approval::whereColumn('created_at', '<', 'decided_at')->count());
         $this->assertSame(0, Approval::whereColumn('created_at', '>=', 'decided_at')->count());
     }
 
