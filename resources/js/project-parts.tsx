@@ -84,9 +84,9 @@ export const RIGHT = 'col-span-2 md:col-span-3 xl:col-span-2 xl:col-start-3';
 /** Satu baris kartu di dalam Screen. Kolomnya ditentukan baris ini, bukan kartunya: baris dalam satu Screen memakai pembagian yang sama supaya tepi kartunya sejajar. Di layar kecil pembungkus ini hilang dan kartunya langsung mengikuti GRID. */
 export const ROW = 'contents empty:hidden! fit:grid fit:auto-rows-[minmax(0,1fr)] fit:min-h-0 fit:gap-3 fit:*:col-auto! fit:*:row-auto! fit:*:only:col-span-full!';
 
-/** Halaman dua layar: isinya dua Screen. */
-export const Board = ({ children }: { children: ReactNode }) => (
-    <div className="board">
+/** Halaman dua layar: isinya dua Screen. off: tetap satu halaman yang digulir. */
+export const Board = ({ children, off }: { children: ReactNode; off?: boolean }) => (
+    <div className={clsx(!off && 'board')}>
         <div className={clsx(GRID, 'fit:block')}>{children}</div>
     </div>
 );

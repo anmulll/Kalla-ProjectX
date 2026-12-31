@@ -6,7 +6,6 @@ use App\Enums\ApprovalStatus;
 use App\Enums\ProjectStatus;
 use App\Enums\TaskStatus;
 use App\Models\Approval;
-use App\Models\CalendarEvent;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
@@ -63,9 +62,7 @@ class DashboardController extends Controller
                     'active' => $p->active_count,
                     'projectIds' => $active[$p->id]->pluck('project_id')->unique()->values(),
                 ]),
-            'events' => CalendarEvent::visibleTo($user)->where('ends_at', '>=', now())->where('starts_at', '<', today()->addDays(5))
-                ->with(['project', 'creator', 'attendees'])->orderBy('starts_at')->get()
-                ->map(fn (CalendarEvent $e) => Present::event($e, $user)),
+            'events' => Present::agenda($user),
             'waiting' => Approval::where('status', ApprovalStatus::Menunggu)
                 ->whereIn('project_id', (clone $visible)->select('id'))->with('project.unit')->get()
                 ->map(fn (Approval $a) => [

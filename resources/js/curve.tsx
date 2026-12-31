@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { date, dayNumber, daysBetween, fromDayNumber, shortMonth } from './format';
 
 export type CurvePoint = { date: string; plan: number; done: number | null; spent: number | null };
@@ -29,8 +29,16 @@ function Key({ series: s }: { series: (typeof SERIES)[number] }) {
     );
 }
 
-/** Kurva-S dengan satu sumbu persen. table: angkanya bisa dibuka, bukan hanya dibaca pembaca layar. */
-export function Curve({ points, today, table }: { points: CurvePoint[]; today: string; table?: boolean }) {
+/** Garis contoh sebuah seri, untuk keterangan yang dibuat di luar kurva. */
+export const CurveKey = ({ of }: { of: (typeof SERIES)[number]['key'] }) => <Key series={SERIES.find((s) => s.key === of)!} />;
+
+/**
+ * Kurva-S dengan satu sumbu persen. table: angkanya bisa dibuka, bukan hanya dibaca pembaca layar.
+ * Seri tanpa satu angka pun tidak digambar. head: menggantikan keterangan di atasnya. area: bidang di bawah garis progress aktual.
+ */
+export function Curve({ points, today, table, head, area }: { points: CurvePoint[]; today: string; table?: boolean; head?: ReactNode; area?: boolean }) {
+    const series = SERIES.filter((s) => points.some((p) => p[s.key] !== null));
+    const columns = (['plan', 'done', 'spent'] as const).map((key) => series.find((s) => s.key === key)).filter((s) => s !== undefined);
     const [at, setAt] = useState<number | null>(null);
     const now = latest(points);
     const from = points[0].date;
@@ -59,7 +67,7 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
     const current = points[now];
     const showToday = current && today <= points.at(-1)!.date;
     // Nama garis di titik hari ini. Yang berdekatan digeser supaya tidak bertumpuk.
-    const labels = current ? SERIES.filter((s) => s.key !== 'plan').map((s) => ({ ...s, y: y(current[s.key]!) })).sort((a, b) => a.y - b.y) : [];
+    const labels = current ? series.filter((s) => s.key !== 'plan').map((s) => ({ ...s, y: y(current[s.key]!) })).sort((a, b) => a.y - b.y) : [];
     if (labels.length === 2 && labels[1].y - labels[0].y < 9) {
         const middle = Math.min(92, Math.max(8, (labels[0].y + labels[1].y) / 2));
         [labels[0].y, labels[1].y] = [middle - 4.5, middle + 4.5];
@@ -68,10 +76,10 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
 
     const rows = (
         <table className="w-full text-left text-xs tabular-nums">
-            <caption className="sr-only">S-Curve: plan, progress berdasarkan durasi tiap task, dan budget terpakai per tanggal</caption>
+            <caption className="sr-only">S-Curve: {columns.map((s) => s.name.toLowerCase()).join(', ')} per tanggal, progress dihitung berdasarkan durasi tiap task</caption>
             <thead>
                 <tr className="border-b text-caption-foreground">
-                    {['Tanggal', 'Plan', 'Done', 'Budget'].map((h, i) => (
+                    {['Tanggal', ...columns.map((s) => s.short)].map((h, i) => (
                         <th key={h} scope="col" className={clsx('py-2 font-medium', i > 0 && 'text-right')}>
                             {h}
                         </th>
@@ -85,9 +93,9 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
                             {date(p.date)}
                             {p.date === today && ' (hari ini)'}
                         </th>
-                        {[p.plan, p.done, p.spent].map((v, i) => (
-                            <td key={i} className="py-1.5 text-right">
-                                {v === null ? '–' : `${v}%`}
+                        {columns.map((s) => (
+                            <td key={s.key} className="py-1.5 text-right">
+                                {p[s.key] === null ? '–' : `${p[s.key]}%`}
                             </td>
                         ))}
                     </tr>
@@ -98,14 +106,16 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
 
     return (
         <div className="flex grow flex-col">
-            <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-caption-foreground tabular-nums fit:gap-x-3 fit:gap-y-0.5">
-                {SERIES.map((s) => (
-                    <li key={s.key} className="inline-flex items-center gap-2 whitespace-nowrap">
-                        <Key series={s} />
-                        {s.name} {current && <strong className="font-semibold text-foreground">{current[s.key]}%</strong>}
-                    </li>
-                ))}
-            </ul>
+            {head ?? (
+                <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-caption-foreground tabular-nums fit:gap-x-3 fit:gap-y-0.5">
+                    {series.map((s) => (
+                        <li key={s.key} className="inline-flex items-center gap-2 whitespace-nowrap">
+                            <Key series={s} />
+                            {s.name} {current && <strong className="font-semibold text-foreground">{current[s.key]}%</strong>}
+                        </li>
+                    ))}
+                </ul>
+            )}
             <div className="relative mt-6 min-h-56 grow fit:mt-3 fit:min-h-24 text-xs text-caption-foreground">
                 {Array.from({ length: top / 25 + 1 }, (_, i) => i * 25).map((v) => (
                     <span key={v} aria-hidden>
@@ -118,7 +128,7 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
                 <div
                     role="group"
                     tabIndex={0}
-                    aria-label={`S-Curve. ${SERIES.map((s) => `${s.name} ${current?.[s.key] ?? 0}%`).join(', ')}. Tekan panah kiri atau kanan untuk membaca tanggal lain.`}
+                    aria-label={`S-Curve. ${series.map((s) => `${s.name} ${current?.[s.key] ?? 0}%`).join(', ')}. Tekan panah kiri atau kanan untuk membaca tanggal lain.`}
                     className="absolute inset-y-0 right-0 left-11 touch-pan-y rounded-sm"
                     onPointerMove={follow}
                     onPointerDown={follow}
@@ -128,8 +138,9 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
                 >
                     {showToday && <span aria-hidden className="absolute inset-y-0 w-px bg-accent" style={{ left: `${x(current.date)}%` }} />}
                     <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full reveal-x overflow-visible">
+                        {area && current && <polygon points={`0,100 ${points.flatMap((p) => (p.done === null ? [] : `${x(p.date)},${y(p.done)}`)).join(' ')} ${x(current.date)},100`} className="fill-chart-1" fillOpacity="0.14" />}
                         {/* Pendar garis: garis yang sama, lebih tebal dan samar, di bawahnya. */}
-                        {SERIES.map(
+                        {series.map(
                             (s) =>
                                 !('dash' in s) && (
                                     <polyline
@@ -145,7 +156,7 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
                                     />
                                 ),
                         )}
-                        {SERIES.map((s) => (
+                        {series.map((s) => (
                             <polyline
                                 key={s.key}
                                 points={points.flatMap((p) => (p[s.key] === null ? [] : `${x(p.date)},${y(p[s.key]!)}`)).join(' ')}
@@ -176,7 +187,7 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
                     {picked && (
                         <>
                             <span aria-hidden className="absolute inset-y-0 w-px bg-foreground/60" style={{ left: `${x(picked.date)}%` }} />
-                            {SERIES.map(
+                            {series.map(
                                 (s) => picked[s.key] !== null && <span key={s.key} aria-hidden className={clsx('absolute size-2 -translate-1/2 rounded-full ring-2 ring-card', 'fill' in s ? s.fill : 'bg-caption-foreground')} style={{ left: `${x(picked.date)}%`, top: `${y(picked[s.key]!)}%` }} />,
                             )}
                             <div
@@ -188,7 +199,7 @@ export function Curve({ points, today, table }: { points: CurvePoint[]; today: s
                                     {date(picked.date)}
                                     {picked.date === today && ', hari ini'}
                                 </p>
-                                {SERIES.map(
+                                {series.map(
                                     (s) =>
                                         picked[s.key] !== null && (
                                             <p key={s.key} className="flex items-center gap-2 tabular-nums">

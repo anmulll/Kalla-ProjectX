@@ -151,6 +151,23 @@ export function Figure({ label, value, children, className, hero }: { label: str
     );
 }
 
+/** Kartu di Dashboard: angkanya titik fokus, keterangan di sebelahnya, rinciannya di bawah garis. */
+export function Stat({ title, value, unit, note, children, className }: { title: string; value: number | string; unit?: string; note?: ReactNode; children: ReactNode; className?: string }) {
+    return (
+        <section aria-label={title} className={clsx('relative flex flex-col rounded-xl border bg-card p-4 sm:px-5 fit:py-3.5', className)}>
+            <h2 className="text-sm font-medium text-caption-foreground">{title}</h2>
+            <div className="mt-1.5 flex items-end gap-4">
+                <p className="shrink-0 text-focus font-bold tracking-tight tabular-nums">
+                    <CountUp value={value} />
+                    {unit && <span className="text-xl font-medium tracking-normal text-caption-foreground">{unit}</span>}
+                </p>
+                <div className="min-w-0 flex-1 text-xs">{note}</div>
+            </div>
+            <div className="mt-3 flex grow flex-col border-t border-border-faint pt-2">{children}</div>
+        </section>
+    );
+}
+
 export function PageHeader({ title, scope, children, actions }: { title: string; scope?: string; children?: ReactNode; actions?: ReactNode }) {
     return (
         <header className="mb-6 flex flex-wrap items-start justify-between gap-4 fit:mb-0 fit:flex-nowrap fit:items-center">

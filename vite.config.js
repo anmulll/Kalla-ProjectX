@@ -5,5 +5,6 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
     plugins: [laravel({ input: ['resources/css/app.css', 'resources/js/app.tsx'], refresh: true }), react(), tailwindcss()],
-    server: { port: 5183, watch: { ignored: ['**/storage/framework/views/**'] } },
+    // Folder yang tidak berisi sumber tampilan tidak dipantau: ribuan berkasnya membuat server lambat sekali sesudah dinyalakan.
+    server: { port: 5183, watch: { ignored: ['**/storage/**', '**/vendor/**', '**/video/**', '**/.*/**'] } },
 });

@@ -213,11 +213,11 @@ export function AxisDates({ from, span, visible, today }: { from: number; span: 
     );
 }
 
-/** Kontrol skala. children: saringan di depan tombolnya. zoom kosong: tidak ada yang bisa diperbesar. */
-export function ZoomControls({ zoom, children }: { zoom?: Zoom; children?: ReactNode }) {
+/** Kontrol skala. children: saringan di depan tombolnya. zoom kosong: tidak ada yang bisa diperbesar. flush: tanpa jarak bawah, untuk di baris judul kartu. */
+export function ZoomControls({ zoom, children, flush }: { zoom?: Zoom; children?: ReactNode; flush?: boolean }) {
     const icon = 'fit:size-7';
     return (
-        <div className="flex flex-wrap items-center gap-1.5 pb-3 fit:pb-1">
+        <div className={clsx('flex flex-wrap items-center gap-1.5', !flush && 'pb-3 fit:pb-1')}>
             {children}
             {zoom && (
                 <>

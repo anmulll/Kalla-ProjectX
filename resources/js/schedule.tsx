@@ -27,8 +27,9 @@ export function shifted(t: Pick<DatedTask, 'start' | 'due' | 'from' | 'to'>, gri
  * Linimasa per proyek: satu baris proyek, lalu satu baris per tugas. Batang tugas digeser untuk memindahkan jadwal, ujungnya ditarik untuk mengubah lama.
  * Latarnya digeser untuk melihat waktu lain, diperbesar dengan tombol atau Ctrl + gulir, dan tugas yang diklik terbuka di panel samping.
  * range: jumlah hari yang terlihat pada skala awal. phases: tugas dikelompokkan per tahap, dipakai halaman satu proyek.
+ * compact: kontrolnya di baris judul (menggantikan action), supaya barisnya lebih banyak terlihat.
  */
-export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, people = [], person = 0, onPerson, title = 'Timeline', action, phases, delays, className }: { projects: Project[]; tasks: DatedTask[]; today: string; range?: number; weekStart?: number; people?: Person[]; person?: number; onPerson?: (id: number) => void; title?: string; action?: ReactNode; phases?: boolean; delays?: Record<number, Delay>; className?: string }) {
+export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, people = [], person = 0, onPerson, title = 'Timeline', action, phases, delays, className, compact }: { projects: Project[]; tasks: DatedTask[]; today: string; range?: number; weekStart?: number; people?: Person[]; person?: number; onPerson?: (id: number) => void; title?: string; action?: ReactNode; phases?: boolean; delays?: Record<number, Delay>; className?: string; compact?: boolean }) {
     const [drag, setDrag] = useState<Drag | null>(null);
     /** Kotak keterangan batang yang disorot. Letaknya di layar, di luar area gulir, supaya tidak terpotong atau tertutup. */
     const [hint, setHint] = useState<{ id: number; x: number; top: number; bottom: number } | null>(null);
@@ -121,57 +122,59 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
     const row = 'grid grid-cols-[var(--label)_minmax(0,1fr)]';
     const label = 'sticky -left-px z-10 flex min-w-0 items-center gap-2 bg-card pr-3';
 
+    const controls = (rows.length > 0 || people.length > 0) && (
+        <ZoomControls zoom={rows.length ? axis.zoom : undefined} flush={compact}>
+            {people.length > 0 && (
+                <select aria-label="Tampilkan task milik" className="control w-full! py-1.5! sm:mr-1.5 sm:w-52!" value={person} onChange={(e) => onPerson!(Number(e.target.value))}>
+                    <option value={0}>Semua orang</option>
+                    {people.map((p) => (
+                        <option key={p.id} value={p.id}>
+                            {p.name}
+                        </option>
+                    ))}
+                </select>
+            )}
+        </ZoomControls>
+    );
+
     return (
         // className: kartunya mengisi sisa tinggi layar (Overview), jadi daftarnya yang digulir, bukan kartunya.
-        <Card title={title} action={action} className={className} fill={!!className} note={<span className={clsx(className && 'fit:hidden')}>{`Drag background untuk melihat waktu lain, klik task untuk detailnya${movable ? '. Drag bar untuk memindahkan, drag ujungnya untuk resize' : ''}`}</span>}>
-            {(rows.length > 0 || people.length > 0) && (
-                <ZoomControls
-                    zoom={rows.length ? axis.zoom : undefined}
-                >
-                    {people.length > 0 && (
-                        <select aria-label="Tampilkan task milik" className="control w-full! py-1.5! sm:mr-1.5 sm:w-52!" value={person} onChange={(e) => onPerson!(Number(e.target.value))}>
-                            <option value={0}>Semua orang</option>
-                            {people.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                    {p.name}
-                                </option>
-                            ))}
-                        </select>
-                    )}
-                </ZoomControls>
-            )}
+        <Card title={title} action={compact ? controls : action} className={className} fill={!!className} note={<span className={clsx(className && 'fit:hidden')}>{`Drag background untuk melihat waktu lain, klik task untuk detailnya${movable ? '. Drag bar untuk memindahkan, drag ujungnya untuk resize' : ''}`}</span>}>
+            {!compact && controls}
             {rows.length ? (
-                <div {...axis.area} tabIndex={0} role="region" aria-label={`${title}, bisa di-drag`} className={clsx('max-h-[70dvh] cursor-grab overflow-auto overscroll-x-contain select-none active:cursor-grabbing', className && 'fit:max-h-none fit:min-h-0 fit:grow fit:basis-0')}>
-                    {/* Di ponsel kolom namanya lebih sempit supaya batangnya kelihatan. */}
-                    <div className="[--floor:28rem] [--label:8rem] md:[--floor:0rem] md:[--label:13rem]" style={{ width: axis.width }}>
+                <div {...axis.area} tabIndex={0} role="region" aria-label={`${title}, bisa di-drag`} className={clsx('max-h-[70dvh] cursor-grab overflow-auto overscroll-x-none select-none active:cursor-grabbing', className && 'fit:max-h-none fit:min-h-0 fit:grow fit:basis-0')}>
+                    {/* Di ponsel kolom namanya lebih sempit supaya batangnya kelihatan. Barisnya sedikit: garis latarnya tetap sampai dasar area. */}
+                    <div className="flex min-h-full flex-col [--floor:43rem] [--label:8.75rem] md:[--floor:0rem] md:[--label:14.5rem]" style={{ width: axis.width }}>
                         <div className={clsx(row, 'sticky top-0 z-20 border-b bg-card')} aria-hidden>
-                            <span className={clsx(label, 'text-xs text-caption-foreground')}>Project</span>
+                            <span className={clsx(label, 'pl-3 text-xs text-caption-foreground md:pl-6')}>Project</span>
                             <div ref={axis.track} className="relative h-12 text-xs text-caption-foreground tabular-nums">
                                 <AxisDates from={from} span={span} visible={axis.visible} today={now} />
                             </div>
                         </div>
-                        <div className="relative">
+                        <div className="relative grow">
                             <GridLines from={from} span={span} visible={axis.visible} today={now} />
                             <ul className="relative">
                                 {rows.map(({ project: p, own }) => {
                                     const [start, end] = [dayNumber(p.start), dayNumber(p.end) + 1];
                                     const left = Math.max(0, at(start));
                                     const right = Math.min(100, at(end));
-                                    // Baris di luar layar tidak perlu ditata browser. Tingginya diperkirakan supaya gulirnya tidak melompat.
                                     return (
-                                        <li key={p.id} className="border-b border-border-faint py-3 [content-visibility:auto] last:border-b-0" style={{ containIntrinsicSize: `auto ${64 + own.length * 44}px` }}>
+                                        <li key={p.id} className="border-b border-border-faint py-3 last:border-b-0">
                                             <div className={row}>
-                                                <Link href={`/proyek/${p.id}`} className={clsx(label, 'rounded-md py-1 hover:text-primary-text')}>
+                                                <Link href={`/proyek/${p.id}`} className={clsx(label, 'rounded-md py-1 pl-3 hover:text-primary-text md:pl-6')}>
                                                     <Dot color={p.color} />
                                                     <span className="min-w-0">
-                                                        <span className="text-sm font-semibold max-md:line-clamp-2 md:block md:truncate">{p.name}</span>
+                                                        <span className="block truncate text-sm font-semibold">{p.name}</span>
                                                         <span className="block truncate text-xs text-caption-foreground">{p.unit}</span>
                                                     </span>
                                                 </Link>
-                                                <div className="@container relative">
+                                                <div className="@container relative flex items-center">
                                                     {inView(start, end) && (
-                                                        <span className="absolute top-1/2 flex h-6 -translate-y-1/2 items-center rounded-full bg-secondary px-2.5 text-xs font-medium whitespace-nowrap text-secondary-foreground tabular-nums" style={{ left: `${left}%`, width: `${right - left}%`, clipPath: `inset(0 0 0 max(0px, var(--seen, 0) * 1cqw - ${left}cqw) round 9999px)` }}>
-                                                            <span className="sticky left-[calc(var(--label)+0.5rem)] truncate">
+                                                        <span className="sticky left-(--label) flex h-6 shrink-0 items-center overflow-hidden rounded-full bg-secondary px-2.5 text-xs font-medium whitespace-nowrap text-secondary-foreground tabular-nums" style={{ marginLeft: `${left}%`, width: `max(${right}cqw - max(${left}cqw, var(--seen, 0) * 1cqw), clamp(0px, (var(--seen, 0) - ${left}) * 100cqw, 11rem))` }}>
+                                                            <span aria-hidden className="flex shrink-0 overflow-hidden" style={{ width: `clamp(0px, (var(--seen, 0) - ${left}) * 100cqw, 1rem)` }}>
+                                                                <ChevronLeft className="size-3.5 shrink-0" />
+                                                            </span>
+                                                            <span className="truncate">
                                                                 {p.done}/{p.tasks} done,  {end - start} hari
                                                             </span>
                                                         </span>
@@ -185,19 +188,20 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
                                                 const y = Math.min(100, at(b.last));
                                                 const solid = Math.min(100, Math.max(0, at(b.solid)));
                                                 const grip = 'absolute inset-y-0 w-2 cursor-ew-resize rounded-full bg-foreground/25 opacity-0 group-hover/tip:opacity-100';
-                                                // Batang tidak pernah masuk ke bawah kolom nama: yang sudah terlewat menempel utuh di tepi kiri, bertanda panah. cqw: persen lebar sumbu.
+                                                // Batang tidak pernah masuk ke bawah kolom nama: yang sudah terlewat menempel utuh di tepi kiri, bertanda panah. Menempelnya lewat sticky
+                                                // supaya tidak bergetar saat digulir; `left` di bawah hanya untuk menghitung lebar dan isinya. cqw: persen lebar sumbu.
                                                 const seen = 'var(--seen, 0)';
                                                 const left = `max(${x}cqw, ${seen} * 1cqw)`;
                                                 return (
                                                     <Fragment key={t.id}>
                                                         {phases && t.phase !== own[i - 1]?.task.phase && (
                                                             <div className={row}>
-                                                                <h3 className={clsx(label, 'pt-3 pb-1 text-xs font-semibold text-caption-foreground')}>{t.phase}</h3>
+                                                                <h3 className={clsx(label, 'pt-3 pb-1 pl-3 text-xs font-semibold md:pl-6 text-caption-foreground')}>{t.phase}</h3>
                                                             </div>
                                                         )}
                                                         <div className={row}>
-                                                            <Link href={taskUrl(t)} tabIndex={-1} draggable={false} onClick={(e) => openTask(e, taskUrl(t))} className={clsx(label, 'py-1 pl-4.5 text-xs text-secondary-foreground hover:text-primary-text')}>
-                                                                <span className="max-md:line-clamp-2 md:truncate">{t.title}</span>
+                                                            <Link href={taskUrl(t)} tabIndex={-1} draggable={false} onClick={(e) => openTask(e, taskUrl(t))} className={clsx(label, 'py-1 pl-7.5 text-xs md:pl-10.5 text-secondary-foreground hover:text-primary-text')}>
+                                                                <span className="truncate">{t.title}</span>
                                                             </Link>
                                                             {/* isolate: batang yang disorot atau digeser tetap lewat di bawah kolom nama dan baris tanggal. */}
                                                             <div data-track className="@container relative isolate h-11">
@@ -212,11 +216,11 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
                                                                     onBlur={() => setHint(null)}
                                                                     // Klik dari mouse sudah ditangani saat tombolnya dilepas. Sentuhan dan keyboard tetap lewat tautan.
                                                                     onClickCapture={(e) => t.canSchedule && e.detail > 0 && !e.ctrlKey && !e.metaKey && (e.nativeEvent as globalThis.PointerEvent).pointerType !== 'touch' && (e.preventDefault(), e.stopPropagation())}
-                                                                    className={clsx('group/tip absolute top-2 flex h-7 reveal-x items-center rounded-full border text-xs', barTones[b.late ? 'danger' : taskStates[t.status].tone], t.canSchedule && 'cursor-grab select-none active:cursor-grabbing', drag?.id === t.id && 'shadow-card')}
-                                                                    style={{ left, width: `max(${y}cqw - ${left}, clamp(1.75rem, (${seen} - ${x}) * 100cqw, 4.5rem))` }}
+                                                                    className={clsx('group/tip sticky left-(--label) mt-2 flex h-7 reveal-x items-center rounded-full border text-xs', barTones[b.late ? 'danger' : taskStates[t.status].tone], t.canSchedule && 'cursor-grab select-none active:cursor-grabbing', drag?.id === t.id && 'shadow-card')}
+                                                                    style={{ marginLeft: `${x}%`, width: `max(${y}cqw - ${left}, clamp(1.75rem, (${seen} - ${x}) * 100cqw, 4.5rem))` }}
                                                                 >
                                                                     {b.late && y > solid && <span aria-hidden className="late-hatch absolute inset-y-0 right-0 rounded-r-full" style={{ width: `max(0px, ${y}cqw - max(${solid}cqw, ${seen} * 1cqw))` }} />}
-                                                                    <span aria-hidden className="flex shrink-0 justify-center overflow-hidden" style={{ width: `clamp(0px, (${seen} - ${x}) * 100cqw, 1rem)` }}>
+                                                                    <span aria-hidden className="relative flex shrink-0 justify-center overflow-hidden" style={{ width: `clamp(0px, (${seen} - ${x}) * 100cqw, 1rem)` }}>
                                                                         <ChevronLeft className="size-3.5 shrink-0" />
                                                                     </span>
                                                                     <span className="@container relative flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-full pr-2.5 pl-0.5 *:shrink-0">
@@ -251,9 +255,11 @@ export function Schedule({ projects, tasks, today, range = DAYS, weekStart = 1, 
                     </div>
                 </div>
             ) : (
-                <Empty icon={CalendarRange} title="Belum ada task untuk ditampilkan">
-                    Task dari project yang in progress akan muncul di timeline ini.
-                </Empty>
+                <div className="my-auto">
+                    <Empty icon={CalendarRange} title="Belum ada task untuk ditampilkan">
+                        Task dari project yang in progress akan muncul di timeline ini.
+                    </Empty>
+                </div>
             )}
             {hint && hinted && (
                 <div

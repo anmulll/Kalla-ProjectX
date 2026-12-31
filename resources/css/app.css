@@ -19,6 +19,9 @@
     /* Angka jawaban sebuah halaman atau kartu. Di atas text-metric KALLA, mengecil di layar pendek supaya Ringkasan tetap muat. */
     --text-hero: clamp(2.5rem, 5.4vh, 3rem);
     --text-hero--line-height: 1.15;
+    /* Angka di kartu Dashboard: yang pertama terbaca saat halaman dibuka. */
+    --text-focus: clamp(3.5rem, 4.2vw, 4.25rem);
+    --text-focus--line-height: 0.9;
     /* Satu kurva untuk semua gerak: pelan di awal, pelan di akhir. Juga dipakai class transition bawaan. */
     --ease-in-out: cubic-bezier(0.45, 0, 0.25, 1);
     --default-transition-timing-function: var(--ease-in-out);
@@ -269,6 +272,13 @@ html #nprogress .bar {
 ::view-transition-group(.geser) {
     animation-duration: 500ms;
     animation-timing-function: var(--ease-in-out);
+}
+
+/* Layar kedua Dashboard: animasinya ditahan di keadaan awal sampai layarnya dibuka. */
+@utility tahan {
+    & * {
+        animation-play-state: paused !important;
+    }
 }
 
 @utility grow-in {
@@ -546,6 +556,10 @@ html:has(dialog:modal) {
     body {
         background: none;
         print-color-adjust: exact;
+    }
+    /* Layar kedua Dashboard yang belum dibuka tetap tercetak utuh. */
+    .tahan * {
+        animation: none !important;
     }
 }
 

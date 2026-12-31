@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { date, dayNumber, longDate, shortDate } from './format';
 import { TaskLink } from './project-parts';
 import type { Load, LoadTask } from './types';
-import { Avatar, Card, CountUp, Tip } from './ui';
+import { Avatar, Card, Stat, Tip } from './ui';
 
 const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
 export const hours = (n: number) => `${number.format(n)} jam`;
@@ -26,13 +26,18 @@ export function WeekCard({ people, days, title = 'Lima hari kerja ke depan', cla
     const over = people.filter((p) => week([p]).booked > p.weekly);
     const unestimated = sum(people.map((p) => p.unestimated));
     return (
-        <section aria-label={title} className={clsx('flex flex-col rounded-xl border bg-card p-4 sm:p-5', className)}>
-            <h2 className="text-sm font-medium text-caption-foreground">{title}</h2>
-            <p className="mt-1 text-hero font-bold tracking-tight tabular-nums">
-                <CountUp value={number.format(booked)} />
-                <span className="text-base font-medium text-caption-foreground"> dari {hours(capacity)}</span>
-            </p>
-            <div className="relative mt-4 h-28 min-h-28 grow border-b border-border-strong">
+        <Stat
+            title={title}
+            value={number.format(booked)}
+            className={className}
+            note={
+                <>
+                    <p className="text-sm text-secondary-foreground">dari {hours(capacity)}</p>
+                    {capacity > 0 && <p className="text-caption-foreground">{Math.round((booked / capacity) * 100)}% kapasitas terpakai</p>}
+                </>
+            }
+        >
+            <div className="relative h-14 min-h-14 grow border-b border-border-strong">
                 <ul className="flex h-full items-end">
                     {shown.map(({ day, value }, i) => (
                         <li key={day} className="group/tip relative flex h-full flex-1 items-end justify-center">
@@ -51,25 +56,22 @@ export function WeekCard({ people, days, title = 'Lima hari kerja ke depan', cla
                 </ul>
                 <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-foreground/50" style={{ bottom: `${(limit / max) * 100}%` }} />
             </div>
-            <ul aria-hidden className="mt-2 flex text-center text-xs tabular-nums">
+            <ul aria-hidden className="mt-1 flex text-center text-xs tabular-nums">
                 {shown.map(({ day, value }) => (
                     <li key={day} className="flex-1">
-                        <span className={clsx('block font-semibold', value > limit && 'text-destructive-text')}>{number.format(value)}</span>
+                        <span className={clsx('block font-medium', value > limit && 'text-destructive-text')}>{number.format(value)}</span>
                         <span className="block text-caption-foreground">{dayName(day)}</span>
                     </li>
                 ))}
             </ul>
             {/* Jumlah tim bisa terlihat longgar padahal satu orang penuh. */}
             {people.length > 1 && over.length > 0 && (
-                <Link href="/tim" className="mt-3 w-fit text-xs font-semibold text-destructive-text underline-offset-4 hover:underline">
+                <Link href="/tim" className="mt-1.5 w-fit text-xs font-semibold text-destructive-text underline-offset-4 hover:underline">
                     {over.map((p) => p.name).join(', ')} over capacity
                 </Link>
             )}
-            <p className="mt-auto pt-3 text-xs text-caption-foreground">
-                {capacity > 0 && `${Math.round((booked / capacity) * 100)}% kapasitas terpakai, garis putus adalah batasnya.`}
-                {unestimated > 0 && ` ${unestimated} task belum punya estimasi jam.`}
-            </p>
-        </section>
+            {unestimated > 0 && <p className="mt-1.5 text-xs text-caption-foreground">{unestimated} task belum punya estimasi jam.</p>}
+        </Stat>
     );
 }
 

@@ -144,6 +144,14 @@ class Present
         ];
     }
 
+    /** Acara yang belum lewat dalam lima hari ke depan, untuk Overview dan Dashboard. */
+    public static function agenda(User $viewer): Collection
+    {
+        return CalendarEvent::visibleTo($viewer)->where('ends_at', '>=', now())->where('starts_at', '<', today()->addDays(5))
+            ->with(['project', 'creator', 'attendees'])->orderBy('starts_at')->get()
+            ->map(fn (CalendarEvent $e) => self::event($e, $viewer));
+    }
+
     public static function event(CalendarEvent $event, User $viewer): array
     {
         return [
